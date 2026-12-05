@@ -31,6 +31,7 @@ test("result endpoints use the authenticated principal", async () => {
     authenticationService: { authenticateAuthorizationHeader: async () => ({ type: "STUDENT", studentId: "s-1", staffId: "staff-1", assignments: [] }) },
     attemptService: {}, studentPortalService: { profile: async () => ({}), examinations: async () => [] },
     questionService: {}, examinationService: {},
+    identityReviewService: { decide: async () => ({}) },
     resultService: {
       studentResults: async ({ principal }) => { calls.push(["read", principal.studentId]); return [{ grade: "A" }]; },
       publish: async ({ principal, examinationId }) => { calls.push(["publish", principal.staffId, examinationId]); return { is_active: true }; }
