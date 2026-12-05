@@ -40,13 +40,23 @@ export function createResultRepository(pool) {
       try {
         await client.query("BEGIN");
         const exam = await client.query(
-          "SELECT id FROM examinations WHERE id = $1 FOR UPDATE",
+          "SELECT id, status, closes_at FROM examinations WHERE id = $1 FOR UPDATE",
           [examinationId]
         );
         if (!exam.rows?.length) {
           const error = new Error("EXAM_NOT_FOUND");
           error.code = "EXAM_NOT_FOUND";
           throw error;
+        }
+        const examState = exam.rows[0];
+        const closedByTime = examState.closes_at && new Date(examState.closes_at) <= new Date();
+        if (!["CLOSED", "ARCHIVED"].includes(examState.status) && !closedByTime) {
+          const error = new Error("EXAM_NOT_CLOSED");
+          error.code = "EXAM_NOT_CLOSED";
+          throw error;
+        }
+        if (closedByTime && !["CLOSED", "ARCHIVED"].includes(examState.status)) {
+          await client.query("UPDATE examinations SET status = 'CLOSED' WHERE id = $1", [examinationId]);
         }
 
         const readiness = await client.query(`
