@@ -94,3 +94,19 @@ test("question bank listing is routed through the authenticated admin service", 
   assert.equal(received.limit, 25);
   assert.equal(received.offset, 50);
 });
+
+test("authenticated administrative API executes inside the transaction context", async () => {
+  let entered = false;
+  const handler = createApiRouteHandler({
+    authenticationService: { authenticateAuthorizationHeader: async () => ({ type: "STAFF", staffId: "staff-1", assignments: [] }) },
+    attemptService: {}, studentPortalService: {}, examinationService: {},
+    questionService: { list: async () => { assert.equal(entered, true); return { total: 0, items: [] }; } },
+    resultService: {}, identityReviewService: {},
+    transactionContext: { run: async (_principal, operation) => { entered = true; try { return await operation(); } finally { entered = false; } } }
+  });
+  const courseId = "00000000-0000-4000-8000-000000000004";
+  const req = Object.assign(Readable.from([]), { method: "GET", url: `/v1/admin/courses/${courseId}/questions`, headers: { authorization: "Bearer staff" } });
+  const response = res();
+  await handler(req, response);
+  assert.equal(response.status, 200);
+});
