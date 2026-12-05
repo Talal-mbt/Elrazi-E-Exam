@@ -263,21 +263,25 @@ paths:
         '200': { description: Decision recorded and audit event created }
         '403': { description: Missing scoped identity-review permission }
         '409': { description: Case is no longer reviewable or student link conflicts }
-  /admin/examinations/{examId}/publish-results:
-    post:
+  /admin/courses/{courseId}/questions:
+    get:
       tags: [Administration]
-      summary: Publish graded results to eligible students
-      description: Requires result-publication permission, a completed grading state, and an audit event.
+      summary: List question-bank entries in the staff member's assigned scope
       parameters:
-        - name: examId
+        - name: courseId
           in: path
           required: true
           schema: { type: string, format: uuid }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
+        - name: offset
+          in: query
+          schema: { type: integer, minimum: 0, default: 0 }
       responses:
-        '200': { description: Results published }
-        '403': { description: Missing result-publication permission }
-        '409': { description: Grading is incomplete or exam is not ready }
-  /admin/courses/{courseId}/questions:
+        '200': { description: Paginated question-bank records for authorized staff }
+        '403': { description: Missing scoped question.read permission }
+        '404': { description: Course not found }
     post:
       tags: [Administration]
       summary: Create a sourced draft question
