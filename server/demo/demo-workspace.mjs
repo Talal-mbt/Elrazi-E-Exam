@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { randomInt, randomUUID } from "node:crypto";
 
 const ROLES = Object.freeze({
   DEMO_ADMIN: new Set(["demo:reset","students:read","students:import","identity:review","questions:write","questions:review","exams:write","exams:monitor","results:read","results:export","audit:read"]),
@@ -7,7 +7,7 @@ const ROLES = Object.freeze({
   DEMO_INVIGILATOR: new Set(["exams:read","exams:monitor"]),
   DEMO_STUDENT: new Set(["student:read","attempt:start","attempt:answer","attempt:submit"])
 });
-const clone = (value) => structuredClone(value);
+const clone = (value) => structuredClone(value);\nconst shuffle = (items) => { const out=[...items]; for(let i=out.length-1;i>0;i--){const j=randomInt(i+1);[out[i],out[j]]=[out[j],out[i]];} return out; };
 const fail = (code) => { throw Object.assign(new Error(code), { code }); };
 const nowIso = (clock) => new Date(clock()).toISOString();
 
@@ -145,7 +145,7 @@ export function createDemoWorkspace({env=process.env,clock=Date.now}={}) {
       const ids=clone(e.questionIds);
       const a={id:randomUUID(),examId,studentId:s.id,status:"IN_PROGRESS",startedAt:nowIso(clock),deadline:new Date(clock()+e.durationMinutes*60000).toISOString(),questionIds:ids,answers:{},submittedAt:null,score:null};
       state.attempts.push(a);audit(actor.id,"ATTEMPT_STARTED",a.id);
-      return {id:a.id,deadline:a.deadline,questions:ids.map(id=>{const q=question(id);return publicQuestion(q);})};
+      return {id:a.id,deadline:a.deadline,questions:ids.map(id=>{const q=question(id),view=publicQuestion(q);if(e.randomizeOptions)view.options=shuffle(view.options);return view;})};
     },
     saveAnswer(actor,attemptId,questionId,optionKey){
       authorize(actor,"attempt:answer");const a=attempt(attemptId);
@@ -174,7 +174,7 @@ export function createDemoWorkspace({env=process.env,clock=Date.now}={}) {
     },
     results(actor,examId){
       authorize(actor,"results:read");const e=exam(examId);if(e.status!=="CLOSED")fail("DEMO_RESULTS_NOT_READY");
-      return clone(state.attempts.filter(a=>a.examId===examId&&a.status==="GRADED").map(a=>({studentId:a.studentId,studentNumber:student(a.studentId).studentNumber,score:a.score,grade:a.grade})));
+      if(state.attempts.some(a=>a.examId===examId&&a.status==="SUBMITTED")) fail("DEMO_RESULTS_NOT_READY");\n      return clone(state.attempts.filter(a=>a.examId===examId&&a.status==="GRADED").map(a=>({studentId:a.studentId,studentNumber:student(a.studentId).studentNumber,score:a.score,grade:a.grade})));
     },
     exportResults(actor,examId){
       authorize(actor,"results:export");const rows=this.results(actor,examId);
