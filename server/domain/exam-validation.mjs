@@ -17,6 +17,7 @@ export function validateExamDraft(input) {
   const ids = Array.isArray(input.questionIds) ? input.questionIds : [];
   if (input.selectionMode === "FIXED" && ids.length !== 200) errors.push("FIXED_EXAM_REQUIRES_200_QUESTIONS");
   if ((input.selectionMode ?? "RANDOM") === "RANDOM" && ids.length < 200) errors.push("RANDOM_POOL_REQUIRES_200_QUESTIONS");
+  if (ids.length > 1000) errors.push("QUESTION_POOL_TOO_LARGE");
   if (new Set(ids).size !== ids.length) errors.push("DUPLICATE_QUESTION_IDS");
   return errors.length ? { valid: false, errors } : {
     valid: true, errors: [],
