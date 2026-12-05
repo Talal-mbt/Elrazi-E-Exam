@@ -21,7 +21,8 @@ export const MIGRATIONS = [
   ["017-question-bank-version-history", "../../docs/architecture/017-question-bank-version-history.sql"],
   ["018-api-rate-limit-buckets", "../../docs/architecture/018-api-rate-limit-buckets.sql"],
   ["019-rate-limit-actor-rls", "../../docs/architecture/019-rate-limit-actor-rls.sql"],
-  ["020-rate-limit-maintenance-function", "../../docs/architecture/020-rate-limit-maintenance-function.sql"]
+  ["020-rate-limit-maintenance-function", "../../docs/architecture/020-rate-limit-maintenance-function.sql"],
+  ["021-local-university-identity", "../../docs/architecture/021-local-university-identity.sql"]
 ];
 
 const checksum = (content) => createHash("sha256").update(content).digest("hex");
