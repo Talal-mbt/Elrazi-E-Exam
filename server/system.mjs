@@ -16,6 +16,7 @@ import { createResultService } from "./services/result-service.mjs";
 import { createStudentPortalService } from "./services/student-portal-service.mjs";
 import { createConfiguredServer } from "./bootstrap.mjs";
 import { createDatabaseContext } from "./db/transaction-context.mjs";
+import { createRateLimiter } from "./http/rate-limiter.mjs";
 
 /**
  * Compose the complete API from a trusted PostgreSQL pool and university OIDC verifier.
@@ -30,6 +31,7 @@ export function createElraziSystem({ pool, tokenVerifier, env = process.env }) {
   }
 
   const databaseContext = createDatabaseContext(pool);
+  const rateLimiter = createRateLimiter(pool);
   const repositories = {
     accounts: createAccountRepository(databaseContext.pool),
     academic: createAcademicRepository(databaseContext.pool),
@@ -66,7 +68,8 @@ export function createElraziSystem({ pool, tokenVerifier, env = process.env }) {
     resultService: services.results,
     identityReviewService: services.identityReview,
     serviceMode: "configured",
-    transactionContext: databaseContext
+    transactionContext: databaseContext,
+    rateLimiter
   });
-  return { server, repositories, services, transactionContext: databaseContext };
+  return { server, repositories, services, transactionContext: databaseContext, rateLimiter };
 }
