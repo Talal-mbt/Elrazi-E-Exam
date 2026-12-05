@@ -1,42 +1,31 @@
 import { requirePermissions } from "../domain/rbac.mjs";
 
-/**
- * Publication workflow. principal must come from verified server-side authentication.
- */
 export function createResultService({ resultRepository }) {
   if (!resultRepository ||
       typeof resultRepository.publishExamResults !== "function" ||
-      typeof resultRepository.listPublishedResultsForStudent !== "function") {
-    throw new TypeError("A complete resultRepository is required.");
+      typeof resultRepository.listPublishedResultsForStudent !== "function" ||
+      typeof resultRepository.getExamScope !== "function") {
+    throw new TypeError("A complete resultRepository with trusted exam scope lookup is required.");
   }
   return {
-    async publish({ principal, examinationId, scope }) {
+    async publish({ principal, examinationId }) {
       if (!principal?.staffId || !Array.isArray(principal.assignments)) {
-        const error = new Error("AUTHENTICATION_REQUIRED");
-        error.code = "AUTHENTICATION_REQUIRED";
-        throw error;
+        throw Object.assign(new Error("AUTHENTICATION_REQUIRED"), { code: "AUTHENTICATION_REQUIRED" });
       }
+      const scope = await resultRepository.getExamScope({ examinationId });
+      if (!scope) throw Object.assign(new Error("EXAM_NOT_FOUND"), { code: "EXAM_NOT_FOUND" });
       const auth = requirePermissions({
         assignments: principal.assignments,
         permissions: ["result.publish"],
-        collegeId: scope?.collegeId ?? null,
-        departmentId: scope?.departmentId ?? null
+        collegeId: scope.college_id ?? null,
+        departmentId: scope.department_id ?? null
       });
-      if (!auth.allowed) {
-        const error = new Error("FORBIDDEN");
-        error.code = "FORBIDDEN";
-        throw error;
-      }
-      return resultRepository.publishExamResults({
-        examinationId, publishedBy: principal.staffId
-      });
+      if (!auth.allowed) throw Object.assign(new Error("FORBIDDEN"), { code: "FORBIDDEN" });
+      return resultRepository.publishExamResults({ examinationId, publishedBy: principal.staffId });
     },
-
-    async studentResults({ principal, studentId }) {
-      if (!principal?.studentId || principal.studentId !== studentId) {
-        const error = new Error("FORBIDDEN");
-        error.code = "FORBIDDEN";
-        throw error;
+    async studentResults({ principal }) {
+      if (principal?.type !== "STUDENT" || !principal.studentId) {
+        throw Object.assign(new Error("AUTHENTICATION_REQUIRED"), { code: "AUTHENTICATION_REQUIRED" });
       }
       return resultRepository.listPublishedResultsForStudent({ studentId: principal.studentId });
     }
