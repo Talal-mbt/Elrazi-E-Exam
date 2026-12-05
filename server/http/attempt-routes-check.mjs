@@ -59,3 +59,21 @@ test("exam attempt write routes reject cross-site browser requests", async () =>
   assert.equal(JSON.parse(res.body).error, "ORIGIN_NOT_ALLOWED");
   assert.equal(called, false);
 });
+
+test("attempt answer route rejects malformed answer and flag payload types", async () => {
+  let called = false;
+  const handler = createAttemptRouteHandler({
+    authenticationService: { authenticateAuthorizationHeader: async () => ({ type: "STUDENT", studentId: "student-1" }) },
+    attemptService: { answer: async () => { called = true; return {}; } }
+  });
+  const req = Object.assign(Readable.from([Buffer.from(JSON.stringify({ selectedOptionKey: 4, flagged: "yes" }))]), {
+    method: "PUT",
+    url: "/v1/attempts/00000000-0000-4000-8000-000000000001/answers/00000000-0000-4000-8000-000000000002",
+    headers: { authorization: "Bearer student", "idempotency-key": "invalid-payload-event-001" }
+  });
+  const res = response();
+  await handler(req, res);
+  assert.equal(res.status, 400);
+  assert.equal(JSON.parse(res.body).error, "INVALID_ANSWER_PAYLOAD");
+  assert.equal(called, false);
+});
