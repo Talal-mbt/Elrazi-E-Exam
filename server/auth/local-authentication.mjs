@@ -23,7 +23,7 @@ function accountPrincipal(account) {
     return Object.freeze({ type: "STUDENT", studentId: account.studentId, studentNumber: account.studentNumber ?? null });
   }
   if (account.accountType === "STAFF") {
-    if (!account.staffId || account.staffActive === false) throw fail("ACCOUNT_INACTIVE_OR_UNLINKED");
+    if (!account.staffId || account.staffActive !== true) throw fail("ACCOUNT_INACTIVE_OR_UNLINKED");
     return Object.freeze({
       type: "STAFF",
       staffId: account.staffId,
