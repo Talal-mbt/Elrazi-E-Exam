@@ -17,9 +17,8 @@ const policies = Object.freeze({
   examinations: { limit: 60, windowSeconds: 60 }
 });
 
-export function createRateLimiter(pool, { cleanupEvery = 1000 } = {}) {
+export function createRateLimiter(pool) {
   if (!pool || typeof pool.query !== "function") throw new TypeError("A PostgreSQL pool is required.");
-  let calls = 0;
   return {
     async consume({ principal, routeKey }) {
       const actorType = principal?.type;
@@ -44,10 +43,6 @@ export function createRateLimiter(pool, { cleanupEvery = 1000 } = {}) {
       `, [actorType, actorId, routeKey, policy.windowSeconds]);
       const row = result.rows?.[0];
       if (!row) throw Object.assign(new Error("RATE_LIMIT_STORAGE_UNAVAILABLE"), { code: "RATE_LIMIT_STORAGE_UNAVAILABLE" });
-      calls += 1;
-      if (calls % cleanupEvery === 0) {
-        void pool.query("DELETE FROM api_rate_limit_buckets WHERE expires_at < now()").catch(() => undefined);
-      }
       const retryAfterSeconds = Math.max(1, Math.ceil((new Date(row.expires_at).getTime() - Date.now()) / 1000));
       return { allowed: Number(row.hit_count) <= policy.limit, limit: policy.limit, remaining: Math.max(0, policy.limit - Number(row.hit_count)), retryAfterSeconds };
     }
