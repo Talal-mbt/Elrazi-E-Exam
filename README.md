@@ -44,7 +44,7 @@ The student examination screen follows the supplied Elrazi University reference:
 - Browser clients never receive answer keys, service-role credentials or unpublished results.
 - The server is authoritative for identity approval, academic eligibility, attempt limits, deadlines, answer persistence and grading.
 - Mutating actions are transactional, idempotent where applicable and audited.
-- The database is deny-by-default with row-level security and server-only access to sensitive records.
+- Production database access must be deny-by-default with row-level security and server-only access to sensitive records; the initial schema migration does not yet enable or define those policies.
 - Private identity photos and documents are never placed in public assets.
 - National identifiers and document numbers are stored as strings to preserve leading zeroes; sensitive values require encryption and protected duplicate-detection fingerprints.
 
