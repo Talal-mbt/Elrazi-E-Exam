@@ -99,6 +99,20 @@ try {
   }
   await client.query("COMMIT");
   await client.query("DELETE FROM api_rate_limit_buckets WHERE actor_id = ANY($1::uuid[])", [[rateActor, actorB]]);
+  const cleanupActor = randomUUID();
+  await client.query(`
+    INSERT INTO api_rate_limit_buckets
+      (actor_type, actor_id, route_key, window_start, hit_count, expires_at)
+    VALUES
+      ('STUDENT',$1,'cleanup-expired',now()-interval '2 hours',1,now()-interval '1 hour'),
+      ('STUDENT',$1,'cleanup-live',now(),1,now()+interval '1 hour')
+  `, [cleanupActor]);
+  const cleanupResult = await client.query("SELECT public.cleanup_expired_rate_limit_buckets() AS deleted");
+  if (Number(cleanupResult.rows[0]?.deleted) < 1) throw new Error("RATE_LIMIT_MAINTENANCE_FUNCTION_FAILED");
+  const liveBucket = await client.query("SELECT COUNT(*)::integer AS count FROM api_rate_limit_buckets WHERE actor_id=$1 AND route_key='cleanup-live'", [cleanupActor]);
+  if (Number(liveBucket.rows[0]?.count) !== 1) throw new Error("RATE_LIMIT_MAINTENANCE_DELETED_LIVE_BUCKET");
+  await client.query("DELETE FROM api_rate_limit_buckets WHERE actor_id=$1", [cleanupActor]);
+
   process.stdout.write("PostgreSQL security integration checks passed: actor RLS isolation, denied writes, missing context, actor type, and atomic per-actor rate limits.\\n");
 } finally {
   try { await client.query("ROLLBACK"); } catch { /* no open transaction */ }
