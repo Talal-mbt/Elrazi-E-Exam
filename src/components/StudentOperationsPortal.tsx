@@ -27,7 +27,13 @@ export default function StudentOperationsPortal({ onAdmin }: { onAdmin: () => vo
 
   if (activeExamId) return <RealExam examinationId={activeExamId} onExit={() => setActiveExamId(null)} />;
   return <main className="student-live-portal">
-    <header><div><span>ELRAZI UNIVERSITY · STUDENT PORTAL</span><h1>My examination portal</h1><p>Authenticated student access · official data from the university API</p></div><button onClick={onAdmin}>Control Center</button></header>
+    <header>
+      <div className="student-live-brand">
+        <img src="/assets/elrazi-logo.webp" alt="Elrazi University crest" />
+        <div><span>ELRAZI UNIVERSITY</span><h1>Student examination portal</h1><p>Secure access to your academic examinations</p></div>
+      </div>
+      <div className="student-live-header-actions"><span className="student-live-session"><i /> University session</span><button onClick={onAdmin}>Control Center <b>↗</b></button></div>
+    </header>
     {loading && <section className="student-live-state">Loading your verified academic profile and examination eligibility…</section>}
     {error && <section className="student-live-error" role="alert">{error === "AUTHENTICATION_REQUIRED" ? "Your university sign-in session is missing. Sign in through the approved university identity provider." : error}</section>}
     {!loading && profile && <>
