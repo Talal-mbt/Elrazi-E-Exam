@@ -39,6 +39,14 @@ export default function AdminExamManager({ courseOfferingId, courseId, courseNam
 
   const create = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (opensAt && closesAt) {
+      const openingTime = Date.parse(opensAt);
+      const closingTime = Date.parse(closesAt);
+      if (!Number.isFinite(openingTime) || !Number.isFinite(closingTime) || closingTime <= openingTime) {
+        setError("The closing time must be later than the opening time.");
+        return;
+      }
+    }
     setSaving(true);
     setError("");
     setNotice("");
