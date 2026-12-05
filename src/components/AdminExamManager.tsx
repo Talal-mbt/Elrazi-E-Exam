@@ -4,9 +4,9 @@ import "./AdminExamManager.css";
 
 type Question = { id: string; question_text: string; status: string; options: Array<{ key: string; text: string }> };
 
-type Props = { courseOfferingId: string; courseName?: string };
+type Props = { courseOfferingId: string; courseId: string; courseName?: string };
 
-export default function AdminExamManager({ courseOfferingId, courseName }: Props) {
+export default function AdminExamManager({ courseOfferingId, courseId, courseName }: Props) {
   const [questions, setQuestions] = useState<Question[]>([]);
   const [selected, setSelected] = useState<string[]>([]);
   const [title, setTitle] = useState("");
@@ -22,7 +22,7 @@ export default function AdminExamManager({ courseOfferingId, courseName }: Props
   useEffect(() => {
     let active = true;
     setLoading(true);
-    Promise.all([0, 1, 2, 3].map((page) => adminApi.listQuestions(courseOfferingId, page)))
+    Promise.all([0, 1, 2, 3].map((page) => adminApi.listQuestions(courseId, page)))
       .then((pages) => {
         if (!active) return;
         const unique = new Map<string, Question>();
@@ -32,7 +32,7 @@ export default function AdminExamManager({ courseOfferingId, courseName }: Props
       .catch((cause: unknown) => { if (active) setError(cause instanceof Error ? cause.message : "QUESTION_POOL_FAILED"); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [courseOfferingId]);
+  }, [courseId]);
 
   const selectedQuestions = useMemo(() => questions.filter((question) => selected.includes(question.id)), [questions, selected]);
   const toggle = (id: string) => setSelected((current) => current.includes(id) ? current.filter((value) => value !== id) : current.length >= 200 ? current : [...current, id]);
