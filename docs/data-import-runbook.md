@@ -14,7 +14,7 @@ A small fictitious academic hierarchy can be seeded only into a dedicated databa
 2. **Agree the official mapping.** Map the university's actual names and codes to colleges, departments, programmes, cohorts, academic years, semesters, courses, course offerings, students and course registrations. Do not invent missing institutional codes or infer academic year from admission year.
 3. **Normalize without losing identifiers.** Treat student numbers, national/document numbers, course codes and cohort codes as strings. Preserve leading zeroes. Keep Arabic and English names in separate fields and preserve their original spelling. Dates require an agreed format and timezone.
 4. **Dry-run validation.** Map the source to canonical row shapes and run `validateImportRows`. Review row numbers, field names and error codes only; do not print personal values into logs, CI output or support tickets. Resolve duplicate identifiers with the registry before import.
-5. **Encrypt staging payloads.** Before inserting any source row into `data_import_records`, encrypt the complete normalized payload using an approved envelope-encryption design. Store ciphertext, nonce and key version only. Keys belong in a managed secret/key service, never in source control or the database. The import tables are not a substitute for encryption implementation.
+5. **Encrypt staging payloads.** Before inserting any source row into `data_import_records`, encrypt the complete normalized payload using an approved envelope-encryption design. Store ciphertext, nonce and key version only. Keys belong in a managed secret/key service, never in source control or the database. The service now requires an injected encryption provider and fails closed if one is absent. The provider is not yet connected to a production KMS, and the import endpoints are not enabled. The import tables are not a substitute for encryption implementation.
 6. **Review and approve.** An authorized registry owner confirms counts, mapping, duplicates, rejected rows and the target academic year. Import is blocked if the batch is not fully validated and approved.
 7. **Commit to canonical tables.** Apply the batch using database transactions and stable external identifiers. Use upserts only where the mapping explicitly defines a safe natural key. Record source-to-target IDs and audit events. Do not overwrite verified identity data or published academic history silently.
 8. **Reconcile.** Compare source totals with inserted, updated, skipped and rejected counts; verify cohort/course registration counts and representative student academic profiles. Obtain written sign-off from the university data owner.
@@ -38,6 +38,10 @@ These files contain headers only. They are examples for preparing a mapping, not
 - `QUESTION_BANK`: `course_code`, `stem`, 4–5 uniquely keyed `options`, `correct_option_key`, `source_reference`.
 
 The validator accepts already-mapped normalized rows. It does not parse arbitrary Excel workbooks, decide ambiguous mappings, create official records, or import identity documents. Those stages require the university's actual sample headers and approved mapping.
+
+## Current implementation boundary
+
+The repository now contains a row validator, permission-gated import service, transactional encrypted-record repository, schema migrations, and blank CSV headers. These are building blocks only: there is no upload endpoint, no production encryption/KMS adapter, no batch approval/commit endpoint, and no real university data loaded. `data.import.manage` and `data.import.approve` are permission vocabulary; an authorized university administrator must assign them after the actual registry workflow is agreed.
 
 ## Production blockers
 
