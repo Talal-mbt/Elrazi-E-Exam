@@ -1,12 +1,10 @@
 import { createServer as createHttpServer } from "node:http";
+import { securityHeaders } from "./http/security-headers.mjs";
 
 const json = (response, status, payload) => {
   response.writeHead(status, {
     "content-type": "application/json; charset=utf-8",
-    "cache-control": "no-store",
-    "x-content-type-options": "nosniff",
-    "x-frame-options": "DENY",
-    "referrer-policy": "no-referrer"
+    ...securityHeaders({ production: process.env.NODE_ENV === "production" })
   });
   response.end(JSON.stringify(payload));
 };
