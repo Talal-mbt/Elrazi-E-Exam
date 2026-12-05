@@ -6,10 +6,20 @@ Elrazi E-Exam is a dedicated examination system, separate from Ultimate Medical 
 
 ## Product modules
 
-- **Student Exam Portal** — student sign-in, assigned examinations, timed MCQ sessions, answer review, submission and published results.
-- **Elrazi Control Center** — scoped administrative access for student provisioning, question-bank review, exam preparation, live monitoring, result approval and publication.
+- **Student Exam Portal** — identity enrollment from the student's own device, approved student sign-in, assigned examinations, timed MCQ sessions, answer review, submission and published results.
+- **Elrazi Control Center** — scoped administrative access for identity review, academic record linkage, student provisioning, question-bank review, exam preparation, live monitoring, result approval and publication.
 - **Exam engine** — server-authoritative timers, immutable attempt snapshots, randomized question/option order, idempotent answer saves and automatic grading.
 - **Operations** — audit history, notifications, exports, backups and operational monitoring.
+
+## Identity enrollment and academic eligibility
+
+- Students submit an identity enrollment request from a phone or computer and capture an accepted identity document (passport, national ID, or birth certificate).
+- The enrollment flow supports guided capture, OCR extraction, student review and a separate live-face verification step where the document supports face matching.
+- A submitted enrollment remains **PENDING** until an authorized university reviewer verifies the student against official university records.
+- Birth certificates without a portrait require an approved alternative verification path; automated face matching is not assumed.
+- Approval links the verified identity to the university student record and its current academic programme, cohort, year, semester and course registrations.
+- Only approved students with a valid academic registration and exam assignment may start an attempt.
+- Identity images and temporary verification artifacts are private, access-controlled evidence. The retention and deletion workflow must be implemented and verified before production use.
 
 ## Reference design
 
@@ -29,17 +39,20 @@ The student examination screen follows the supplied Elrazi University reference:
 
 ## Security principles
 
-- No public student self-registration. Students are provisioned by the university.
+- Student enrollment is self-service but grants no exam access until university approval.
 - Student and administrator identities are separate.
 - Browser clients never receive answer keys, service-role credentials or unpublished results.
-- The server is authoritative for eligibility, attempt limits, deadlines, answer persistence and grading.
+- The server is authoritative for identity approval, academic eligibility, attempt limits, deadlines, answer persistence and grading.
 - Mutating actions are transactional, idempotent where applicable and audited.
 - The database is deny-by-default with row-level security and server-only access to sensitive records.
 - Private identity photos and documents are never placed in public assets.
+- National identifiers and document numbers are stored as strings to preserve leading zeroes; sensitive values require encryption and protected duplicate-detection fingerprints.
 
 ## Project status
 
-This repository is being built in staged, verifiable increments. A visual/demo interface is not a production examination service. Production activation requires the server API, database migrations, administrator authentication/MFA, deployment secrets, backup/restore verification and load testing.
+This repository is being built in staged, verifiable increments. The current student exam screen and Control Center are **interface previews only**. They do not authenticate real students, verify identities, connect academic records, persist official attempts or publish official results.
+
+Production activation requires the server API, database migrations, administrator authentication/MFA, private evidence storage, verified evidence deletion, deployment secrets, backup/restore verification and load testing.
 
 ## Development
 
