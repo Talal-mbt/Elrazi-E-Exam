@@ -385,3 +385,84 @@ input:focus,select:focus,textarea:focus{outline:3px solid #dcecf9!important;bord
     border: 2px solid Highlight;
   }
 }
+
+
+/* Desktop-first university website layout — 2026-12-05 */
+@media (min-width: 1101px) {
+  body { min-width: 1024px; }
+  .workspace { width: 100%; min-height: 100vh; }
+  .workspace-top { min-height: 86px; padding-inline: clamp(28px, 3.2vw, 64px); }
+  .brand-lockup img { width: 56px; height: 60px; }
+  .brand-lockup strong { font-size: 19px; }
+  .brand-lockup span { font-size: 10px; }
+  .workspace-layout {
+    width: 100%;
+    max-width: none;
+    min-height: calc(100vh - 86px);
+    margin: 0;
+    grid-template-columns: 286px minmax(0, 1fr);
+    gap: 0;
+  }
+  .side-nav {
+    position: sticky;
+    top: 86px;
+    height: calc(100vh - 86px);
+    padding: 30px 18px;
+  }
+  .side-nav > button { min-height: 48px; padding-inline: 15px; font-size: 14px; }
+  .side-nav > button span { width: 28px; font-size: 18px; }
+  .workspace-content {
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    padding: 38px clamp(30px, 3.4vw, 68px) 64px;
+  }
+  .page-heading { margin-bottom: 30px; padding-bottom: 24px; }
+  .page-heading h1 { font-size: 36px; }
+  .page-heading p { font-size: 14px; }
+  .panel { padding: 26px; border-radius: 16px; }
+  .panel-toolbar h2 { font-size: 20px; }
+  .panel-toolbar p { font-size: 13px; }
+  .metric-grid { gap: 18px; }
+  .metric-card { min-height: 132px; padding: 23px; }
+  .metric-card strong { font-size: 34px; }
+  .dashboard-grid { gap: 20px; }
+  .quick-grid { gap: 14px; }
+  .data-table th { padding: 15px 16px; font-size: 11px; }
+  .data-table td { padding: 16px; font-size: 13px; }
+  .student-filter-row { gap: 14px; margin: 16px 0 20px; }
+  .student-filter-row label { font-size: 11px; }
+  .student-filter-row select { min-width: 180px; min-height: 42px; font-size: 12px; }
+  .primary-btn, .outline-btn, .soft-btn { min-height: 43px; padding-inline: 17px; font-size: 12px; }
+  .student-live-portal { max-width: none; width: 100%; padding: 30px clamp(30px, 4vw, 76px) 64px; }
+  .student-live-portal > header, .student-live-state, .student-live-error,
+  .student-live-profile, .student-live-exams, .student-live-privacy { max-width: 1660px; }
+  .student-live-portal > header { min-height: 104px; padding: 24px 30px; }
+  .student-live-brand img { width: 68px; height: 72px; }
+  .student-live-brand h1 { font-size: 30px; }
+  .student-live-profile { min-height: 116px; }
+  .student-live-profile div { padding: 22px 24px; }
+  .student-live-exams { padding: 30px 34px; }
+  .student-live-exams article { padding: 24px 8px; }
+  .student-live-exams article h3 { font-size: 18px; }
+  .student-live-exams article p, .student-live-exams article small { font-size: 13px; }
+  .student-live-exam-action { min-width: 230px; }
+  .real-exam-shell { padding: 32px clamp(30px, 4vw, 76px); }
+  .real-exam-header, .real-exam-statusbar, .real-exam-layout, .real-exam-alert { max-width: 1720px; }
+  .real-exam-layout { grid-template-columns: minmax(0, 1fr) 360px; gap: 22px; }
+  .real-exam-question, .real-exam-sidebar { padding: 30px; }
+  .real-exam-question h2 { font-size: 25px; }
+  .real-exam-option { min-height: 66px; padding: 17px 19px; font-size: 17px; }
+}
+@media (min-width: 1600px) {
+  .workspace-layout { grid-template-columns: 310px minmax(0, 1fr); }
+  .workspace-content { padding-inline: clamp(54px, 4vw, 90px); }
+  .side-nav { padding-inline: 22px; }
+  .metric-grid { grid-template-columns: repeat(4, minmax(220px, 1fr)); }
+}
+
+/* Keep smaller-screen support as a fallback, not the primary information architecture. */
+@media (max-width: 1100px) and (min-width: 901px) {
+  .workspace-layout { grid-template-columns: 230px minmax(0, 1fr); }
+  .workspace-content { padding: 26px 22px; }
+}
