@@ -1,4 +1,4 @@
-import { createAccountRepository } from "./repositories/account-repository.mjs";
+import { createIdentityAccountRepository } from "./auth/identity-account-repository.mjs";
 import { createAcademicRepository } from "./repositories/academic-repository.mjs";
 import { createAttemptRepository } from "./repositories/attempt-repository.mjs";
 import { createExaminationRepository } from "./repositories/examination-repository.mjs";
@@ -6,7 +6,8 @@ import { createIdentityRepository } from "./repositories/identity-repository.mjs
 import { createQuestionRepository } from "./repositories/question-repository.mjs";
 import { createResultRepository } from "./repositories/result-repository.mjs";
 import { createStudentRepository } from "./repositories/student-repository.mjs";
-import { createAuthenticationService } from "./auth/authentication.mjs";
+import { createLocalAuthenticationService } from "./auth/local-authentication.mjs";
+import { createPasswordHasher } from "./auth/password-hasher.mjs";
 import { createAttemptService } from "./services/attempt-service.mjs";
 import { createExamEligibilityService } from "./services/exam-eligibility-service.mjs";
 import { createExaminationService } from "./services/examination-service.mjs";
@@ -22,18 +23,15 @@ import { createRateLimiter } from "./http/rate-limiter.mjs";
  * Compose the complete API from a trusted PostgreSQL pool and university OIDC verifier.
  * The verifier is deliberately injected; no development or bypass verifier is provided.
  */
-export function createElraziSystem({ pool, tokenVerifier, env = process.env }) {
+export function createElraziSystem({ pool, encryptionProvider = null, passwordHasher = createPasswordHasher(), env = process.env }) {
   if (!pool || typeof pool.query !== "function" || typeof pool.connect !== "function") {
     throw new TypeError("A PostgreSQL pool is required.");
-  }
-  if (!tokenVerifier || typeof tokenVerifier.verify !== "function") {
-    throw new TypeError("A verified university OIDC tokenVerifier is required.");
   }
 
   const databaseContext = createDatabaseContext(pool);
   const rateLimiter = createRateLimiter(databaseContext.pool);
   const repositories = {
-    accounts: createAccountRepository(databaseContext.pool),
+    identityAccounts: createIdentityAccountRepository(databaseContext.pool),
     academic: createAcademicRepository(databaseContext.pool),
     attempts: createAttemptRepository(databaseContext.pool),
     examinations: createExaminationRepository(databaseContext.pool),
@@ -43,7 +41,7 @@ export function createElraziSystem({ pool, tokenVerifier, env = process.env }) {
     students: createStudentRepository(databaseContext.pool)
   };
   const services = {
-    authentication: createAuthenticationService({ tokenVerifier, accountRepository: repositories.accounts }),
+    authentication: createLocalAuthenticationService({ identityRepository: repositories.identityAccounts, passwordHasher, encryptionProvider }),
     eligibility: createExamEligibilityService({ studentRepository: repositories.students }),
     studentPortal: createStudentPortalService({ academicRepository: repositories.academic }),
     attempts: null,
