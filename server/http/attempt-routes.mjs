@@ -47,11 +47,12 @@ const statusFor = (code) => ({
   IDEMPOTENCY_KEY_REUSED: 409,
   IDEMPOTENCY_REQUEST_IN_PROGRESS: 409,
   INVALID_JSON: 400,
+  RATE_LIMIT_EXCEEDED: 429, RATE_LIMIT_STORAGE_UNAVAILABLE: 503, RATE_LIMIT_PRINCIPAL_INVALID: 401,
   PAYLOAD_TOO_LARGE: 413
 }[code] ?? 400);
 
 /** Protected route adapter. Supply only verified authentication and service instances. */
-export function createAttemptRouteHandler({ authenticationService, attemptService, transactionContext = null }) {
+export function createAttemptRouteHandler({ authenticationService, attemptService, transactionContext = null, rateLimiter = null }) {
   if (!authenticationService || !attemptService) throw new TypeError("authenticationService and attemptService are required.");
   return async function handleAttemptRoute(req, res) {
     const url = new URL(req.url ?? "/", "http://localhost");
@@ -78,6 +79,14 @@ export function createAttemptRouteHandler({ authenticationService, attemptServic
     }
     try {
       const principal = await authenticationService.authenticateAuthorizationHeader(req.headers?.authorization);
+      if (rateLimiter) {
+        const limit = await rateLimiter.consume({ principal, routeKey: start ? "attempt-start" : answer ? "attempt-answer" : submit ? "attempt-submit" : "attempt-grade" });
+        if (!limit.allowed) {
+          res.setHeader?.("retry-after", String(limit.retryAfterSeconds));
+          send(res, 429, { error: "RATE_LIMIT_EXCEEDED", retryAfterSeconds: limit.retryAfterSeconds });
+          return true;
+        }
+      }
       const body = await readJson(req);
       let result;
       if (start) {
