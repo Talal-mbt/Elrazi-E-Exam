@@ -22,7 +22,7 @@ export default function AdminExamManager({ courseOfferingId, courseId, courseNam
   useEffect(() => {
     let active = true;
     setLoading(true);
-    Promise.all([0, 1, 2, 3].map((page) => adminApi.listQuestions(courseId, page)))
+    Promise.all(Array.from({ length: 20 }, (_, page) => adminApi.listQuestions(courseId, page)))
       .then((pages) => {
         if (!active) return;
         const unique = new Map<string, Question>();
@@ -35,7 +35,7 @@ export default function AdminExamManager({ courseOfferingId, courseId, courseNam
   }, [courseId]);
 
   const selectedQuestions = useMemo(() => questions.filter((question) => selected.includes(question.id)), [questions, selected]);
-  const toggle = (id: string) => setSelected((current) => current.includes(id) ? current.filter((value) => value !== id) : current.length >= 200 ? current : [...current, id]);
+  const toggle = (id: string) => setSelected((current) => current.includes(id) ? current.filter((value) => value !== id) : current.length >= 1000 ? current : [...current, id]);
 
   const create = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -88,10 +88,10 @@ export default function AdminExamManager({ courseOfferingId, courseId, courseNam
       <label>Examination title<input required minLength={3} maxLength={200} value={title} onChange={(event) => setTitle(event.target.value)} placeholder="e.g. Human Anatomy — Semester 1 Final" /></label>
       <div className="exam-manager-row"><label>Selection mode<select value={selectionMode} onChange={(event) => setSelectionMode(event.target.value as "FIXED" | "RANDOM")}><option value="FIXED">Fixed question set</option><option value="RANDOM">Random selection from approved pool</option></select></label><label>Duration<input value="120 minutes" readOnly /></label></div>
       <div className="exam-manager-row"><label>Opens at<input type="datetime-local" value={opensAt} onChange={(event) => setOpensAt(event.target.value)} /></label><label>Closes at<input type="datetime-local" value={closesAt} onChange={(event) => setClosesAt(event.target.value)} /></label></div>
-      <div className="exam-question-pool"><div className="exam-pool-heading"><strong>Approved question pool</strong><span>{selected.length} / 200 selected · {questions.length} available</span></div>
+      <div className="exam-question-pool"><div className="exam-pool-heading"><strong>Approved question pool</strong><span>{selected.length} selected · {questions.length} available · {selectionMode === "RANDOM" ? "randomly draw 200" : "use all 200"}</span></div>
         {loading ? <p>Loading approved questions…</p> : questions.length < 200 ? <p className="exam-pool-warning">At least 200 approved questions are required for this course. Current approved pool: {questions.length}.</p> : <div className="exam-pool-list">{questions.map((question) => <label key={question.id}><input type="checkbox" checked={selected.includes(question.id)} onChange={() => toggle(question.id)} disabled={!selected.includes(question.id) && selected.length >= 200} /><span>{question.question_text}</span><small>{question.options.length} options</small></label>)}</div>}
       </div>
-      <footer><span>Selected {selectedQuestions.length} of 200. The server revalidates approval, course scope and question count.</span><button type="submit" disabled={saving || loading || selected.length !== 200 || questions.length < 200}>{saving ? "Creating…" : "Create draft"}</button></footer>
+      <footer><span>{selectionMode === "RANDOM" ? `Selected pool: ${selectedQuestions.length} (at least 200 required; 200 will be drawn randomly).` : `Selected ${selectedQuestions.length} of exactly 200 questions.`} The server revalidates approval, course scope and question count.</span><button type="submit" disabled={saving || loading || (selectionMode === "FIXED" ? selected.length !== 200 : selected.length < 200) || questions.length < 200}>{saving ? "Creating…" : "Create draft"}</button></footer>
     </form>}
   </section>;
 }
