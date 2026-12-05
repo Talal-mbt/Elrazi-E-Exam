@@ -163,3 +163,14 @@ The repository currently contains demo/preview UI and service foundations. It is
 - [x] Kept the preview pages explicitly separate from the API-backed student portal and authenticated admin modules; this extraction does not turn demo actions into official operations.
 - [ ] Continue decomposing the large admin demonstration workspace and move each administrative route into focused page modules.
 - [ ] Complete the local university identity/session workflow before connecting authenticated routes; current API composition still depends on an externally verified OIDC token.
+
+
+## First-party local identity foundation — 2026-12-05
+
+- [x] Added a PostgreSQL identity-account repository for the independent Elrazi login store, with account-state lookup, atomic failed-login lockout, login-success reset, one-time TOTP step acceptance, one-time recovery-code consumption, opaque session creation, idle/absolute expiry refresh, and revocation.
+- [x] Added a local authentication service using the existing Argon2id password boundary and opaque SHA-256 session/CSRF digests.
+- [x] Staff authentication fails closed unless an encrypted TOTP secret is enabled and decrypted through an injected KMS-backed envelope provider; TOTP replay and recovery-code reuse are rejected.
+- [x] Added service-level tests for student login, unknown-identifier dummy Argon2 verification, failed-password handling, staff MFA/replay protection, one-time recovery codes and disabled accounts.
+- [ ] This is a tested service/repository foundation only. It is not yet wired into the HTTP login/logout/session routes, browser cookie + CSRF middleware, system composition or sign-in UI.
+- [ ] Add staff MFA enrollment and recovery lifecycle, connect the university-approved KMS adapter, add pre-authentication IP/account throttling, then run PostgreSQL integration tests under the restricted runtime role.
+- [ ] Replace the current OIDC-only API composition with the approved first-party identity boundary only after cookie/CSRF and session revocation tests pass.
