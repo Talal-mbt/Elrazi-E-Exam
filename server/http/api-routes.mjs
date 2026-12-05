@@ -19,7 +19,7 @@ async function body(req, limit = 65536) {
   catch { throw Object.assign(new Error("INVALID_JSON"), { code: "INVALID_JSON" }); }
 }
 const statusFor = (code) => ({
-  AUTHENTICATION_REQUIRED: 401, INVALID_CREDENTIALS: 401, CSRF_VALIDATION_FAILED: 403, STAFF_MFA_ENROLLMENT_REQUIRED: 403, STAFF_MFA_UNAVAILABLE: 503, MFA_REQUIRED: 401, MFA_INVALID_OR_REPLAYED: 401,
+  AUTHENTICATION_REQUIRED: 401, INVALID_CREDENTIALS: 401, PASSWORD_POLICY_VIOLATION: 422, PASSWORD_INVALID: 422, PASSWORD_CHANGE_FAILED: 409, PASSWORD_CHANGE_REQUIRED: 403, CSRF_VALIDATION_FAILED: 403, STAFF_MFA_ENROLLMENT_REQUIRED: 403, STAFF_MFA_UNAVAILABLE: 503, MFA_REQUIRED: 401, MFA_INVALID_OR_REPLAYED: 401,
   ORIGIN_NOT_ALLOWED: 403,
   HOST_NOT_ALLOWED: 403,
   MFA_REQUIRED: 403, INVALID_ACCESS_TOKEN: 401,
@@ -53,6 +53,7 @@ export function createApiRouteHandler({ authenticationService, attemptService, s
       { method: "POST", regex: /^\/v1\/auth\/login$/, key: "auth-login" },
       { method: "GET", regex: /^\/v1\/auth\/session$/, key: "auth-session" },
       { method: "POST", regex: /^\/v1\/auth\/logout$/, key: "auth-logout" },
+      { method: "POST", regex: /^\/v1\/auth\/password$/, key: "auth-password" },
       { method: "GET", regex: /^\/v1\/me\/academic-profile$/, key: "profile" },
       { method: "GET", regex: /^\/v1\/me\/examinations$/, key: "examinations" },
       { method: "GET", regex: /^\/v1\/admin\/course-offerings$/, key: "admin-offerings" },
@@ -104,7 +105,15 @@ export function createApiRouteHandler({ authenticationService, attemptService, s
           const production = process.env.NODE_ENV === "production";
           res.setHeader?.("set-cookie", [buildSessionCookie(session.sessionToken, { production, maxAgeSeconds: 30 * 60 }), buildCsrfCookie(session.csrfToken, { production, maxAgeSeconds: 30 * 60 })]);
         }
-        send(res, 200, { data: { principal: session.principal, authLevel: session.authLevel } });
+        send(res, 200, { data: { principal: session.principal, authLevel: session.authLevel, mustChangePassword: session.mustChangePassword } });
+        return true;
+      }
+      if (route.key === "auth-password") {
+        if (typeof authenticationService.authenticateRequest !== "function" || typeof authenticationService.changePassword !== "function") throw Object.assign(new Error("AUTHENTICATION_REQUIRED"), { code: "AUTHENTICATION_REQUIRED" });
+        const session = await authenticationService.authenticateRequest(req);
+        const data = await body(req);
+        const result = await authenticationService.changePassword({ sessionId: session.sessionId, currentPassword: data.currentPassword, newPassword: data.newPassword });
+        send(res, 200, { data: result });
         return true;
       }
       if (route.key === "auth-logout") {
@@ -122,6 +131,10 @@ export function createApiRouteHandler({ authenticationService, attemptService, s
         ? await authenticationService.authenticateRequest(req)
         : { principal: await authenticationService.authenticateAuthorizationHeader(req.headers?.authorization) };
       const principal = authenticated.principal;
+      if (authenticated.mustChangePassword && !["auth-session", "auth-logout", "auth-password"].includes(route.key)) {
+        send(res, 403, { error: "PASSWORD_CHANGE_REQUIRED" });
+        return true;
+      }
       if (authenticated.sessionToken && authenticated.csrfToken) {
         const production = process.env.NODE_ENV === "production";
         res.setHeader?.("set-cookie", [buildSessionCookie(authenticated.sessionToken, { production, maxAgeSeconds: 30 * 60 }), buildCsrfCookie(authenticated.csrfToken, { production, maxAgeSeconds: 30 * 60 })]);
