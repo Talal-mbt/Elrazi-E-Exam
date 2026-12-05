@@ -33,7 +33,7 @@ These files contain headers only. They are examples for preparing a mapping, not
 ## Canonical entities supported by the first validation pass
 
 - `ACADEMIC_STRUCTURE`: `COLLEGE`, `DEPARTMENT`, `PROGRAMME`, `COHORT`, `ACADEMIC_YEAR`, `SEMESTER`, `COURSE`. Rows use `record_type`, `code`, `name_ar`, `name_en`, and `parent_code` where required.
-- `STUDENT`: `student_number`, `cohort_code`, `current_academic_year`, optional `academic_status`.
+- `STUDENT`: `student_number`, `full_name_ar`, `full_name_en`, `cohort_code`, `current_academic_year`, optional `academic_status`. Both names are required and must remain separate; encrypted staging is mandatory.
 - `COURSE_REGISTRATION`: `student_number`, `course_code`, `cohort_code`, `semester_code`, optional `status`.
 - `QUESTION_BANK`: `course_code`, `stem`, 4–5 uniquely keyed `options`, `correct_option_key`, `source_reference`.
 
