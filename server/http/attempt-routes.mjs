@@ -47,7 +47,7 @@ const statusFor = (code) => ({
 }[code] ?? 400);
 
 /** Protected route adapter. Supply only verified authentication and service instances. */
-export function createAttemptRouteHandler({ authenticationService, attemptService }) {
+export function createAttemptRouteHandler({ authenticationService, attemptService, transactionContext = null }) {
   if (!authenticationService || !attemptService) throw new TypeError("authenticationService and attemptService are required.");
   return async function handleAttemptRoute(req, res) {
     const url = new URL(req.url ?? "/", "http://localhost");
@@ -69,7 +69,7 @@ export function createAttemptRouteHandler({ authenticationService, attemptServic
       const body = await readJson(req);
       let result;
       if (start) {
-        result = await attemptService.start({ principal, examinationId: start[1] });
+        result = transactionContext ? await transactionContext.run(principal, () => attemptService.start({ principal, examinationId: start[1] })) : await attemptService.start({ principal, examinationId: start[1] });
         send(res, 201, { data: result });
       } else if (answer) {
         const idempotencyKey = req.headers?.["idempotency-key"];
@@ -77,17 +77,18 @@ export function createAttemptRouteHandler({ authenticationService, attemptServic
           send(res, 400, { error: "IDEMPOTENCY_KEY_REQUIRED" });
           return true;
         }
-        result = await attemptService.answer({
+        const save = () => attemptService.answer({
           principal, attemptId: answer[1], questionId: answer[2],
           selectedOptionKey: body.selectedOptionKey, flagged: body.flagged === true,
           clientEventId: idempotencyKey
         });
+        result = transactionContext ? await transactionContext.run(principal, save) : await save();
         send(res, 200, { data: result });
       } else if (submit) {
-        result = await attemptService.submit({ principal, attemptId: submit[1] });
+        result = transactionContext ? await transactionContext.run(principal, () => attemptService.submit({ principal, attemptId: submit[1] })) : await attemptService.submit({ principal, attemptId: submit[1] });
         send(res, 200, { data: { attemptId: result.attemptId, status: result.status, submittedAt: result.submittedAt } });
       } else {
-        result = await attemptService.grade({ principal, attemptId: grade[1] });
+        result = transactionContext ? await transactionContext.run(principal, () => attemptService.grade({ principal, attemptId: grade[1] })) : await attemptService.grade({ principal, attemptId: grade[1] });
         send(res, 200, { data: result });
       }
     } catch (error) {
