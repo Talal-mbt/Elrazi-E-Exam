@@ -22,11 +22,12 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
-      - name: Check out preview branch
-        uses: actions/checkout@v4
-        with:
-          ref: refs/heads/ui/real-pages-v1
-          fetch-depth: 0
+      - name: Download preview source
+        run: |
+          curl --fail --location --retry 3 \
+            "https://codeload.github.com/Talal-mbt/Elrazi-E-Exam/tar.gz/refs/heads/ui/real-pages-v1" \
+            --output /tmp/elrazi-preview.tar.gz
+          tar -xzf /tmp/elrazi-preview.tar.gz --strip-components=1
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
