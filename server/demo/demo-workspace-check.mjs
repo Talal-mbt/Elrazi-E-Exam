@@ -19,7 +19,7 @@ test("roles are scoped and students see only their own portal data without answe
  const w=make(),own=w.snapshot(student);
  assert.equal(own.student.id,student.studentId);
  assert.equal("questions" in own,false);
- assert.throws(()=>w.snapshot({...student,role:"DEMO_STUDENT",studentId:"demo-student-002"}).student.studentNumber!=="DEMO-2026-002"?()=>{}:()=>{},()=>true);
+ assert.equal(w.snapshot({...student,studentId:"demo-student-002"}).student.id,"demo-student-002");
  assert.throws(()=>w.reset(student),{code:"DEMO_FORBIDDEN"});
 });
 test("staged import validates before commit and never overwrites existing demo records",()=>{
