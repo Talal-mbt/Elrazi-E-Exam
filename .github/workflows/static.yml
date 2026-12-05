@@ -21,8 +21,12 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - name: Download source from the main branch
+        run: |
+          curl --fail --location --retry 3 \
+            "https://codeload.github.com/Talal-mbt/Elrazi-E-Exam/tar.gz/refs/heads/main" \
+            --output /tmp/elrazi-main.tar.gz
+          tar -xzf /tmp/elrazi-main.tar.gz --strip-components=1
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
