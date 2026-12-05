@@ -150,7 +150,7 @@ export function createDemoWorkspace({env=process.env,clock=Date.now}={}) {
       if(e.status!=="PUBLISHED") fail("DEMO_EXAM_NOT_OPEN");
       const count=state.attempts.filter(a=>a.examId===examId&&a.studentId===s.id).length;
       if(count>=e.attemptLimit) fail("DEMO_ATTEMPT_LIMIT_REACHED");
-      const ids=clone(e.questionIds);
+      const ids=e.randomizeQuestions?shuffle(e.questionIds):clone(e.questionIds);
       const a={id:randomUUID(),examId,studentId:s.id,status:"IN_PROGRESS",startedAt:nowIso(clock),deadline:new Date(clock()+e.durationMinutes*60000).toISOString(),questionIds:ids,answers:{},submittedAt:null,score:null};
       state.attempts.push(a);audit(actor.id,"ATTEMPT_STARTED",a.id);
       return {id:a.id,deadline:a.deadline,questions:ids.map(id=>{const q=question(id),view=publicQuestion(q);if(e.randomizeOptions)view.options=shuffle(view.options);return view;})};
