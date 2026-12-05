@@ -19,7 +19,7 @@ async function body(req, limit = 65536) {
   catch { throw Object.assign(new Error("INVALID_JSON"), { code: "INVALID_JSON" }); }
 }
 const statusFor = (code) => ({
-  AUTHENTICATION_REQUIRED: 401, CSRF_VALIDATION_FAILED: 403, STAFF_MFA_ENROLLMENT_REQUIRED: 403, STAFF_MFA_UNAVAILABLE: 503, MFA_REQUIRED: 401, MFA_INVALID_OR_REPLAYED: 401,
+  AUTHENTICATION_REQUIRED: 401, INVALID_CREDENTIALS: 401, CSRF_VALIDATION_FAILED: 403, STAFF_MFA_ENROLLMENT_REQUIRED: 403, STAFF_MFA_UNAVAILABLE: 503, MFA_REQUIRED: 401, MFA_INVALID_OR_REPLAYED: 401,
   ORIGIN_NOT_ALLOWED: 403,
   HOST_NOT_ALLOWED: 403,
   MFA_REQUIRED: 403, INVALID_ACCESS_TOKEN: 401,
@@ -100,6 +100,10 @@ export function createApiRouteHandler({ authenticationService, attemptService, s
       if (route.key === "auth-session") {
         if (typeof authenticationService.authenticateRequest !== "function") throw Object.assign(new Error("AUTHENTICATION_REQUIRED"), { code: "AUTHENTICATION_REQUIRED" });
         const session = await authenticationService.authenticateRequest(req);
+        if (session.sessionToken && session.csrfToken) {
+          const production = process.env.NODE_ENV === "production";
+          res.setHeader?.("set-cookie", [buildSessionCookie(session.sessionToken, { production, maxAgeSeconds: 30 * 60 }), buildCsrfCookie(session.csrfToken, { production, maxAgeSeconds: 30 * 60 })]);
+        }
         send(res, 200, { data: { principal: session.principal, authLevel: session.authLevel } });
         return true;
       }
@@ -118,6 +122,10 @@ export function createApiRouteHandler({ authenticationService, attemptService, s
         ? await authenticationService.authenticateRequest(req)
         : { principal: await authenticationService.authenticateAuthorizationHeader(req.headers?.authorization) };
       const principal = authenticated.principal;
+      if (authenticated.sessionToken && authenticated.csrfToken) {
+        const production = process.env.NODE_ENV === "production";
+        res.setHeader?.("set-cookie", [buildSessionCookie(authenticated.sessionToken, { production, maxAgeSeconds: 30 * 60 }), buildCsrfCookie(authenticated.csrfToken, { production, maxAgeSeconds: 30 * 60 })]);
+      }
       if (rateLimiter) {
         const consume = () => rateLimiter.consume({ principal, routeKey: route.key });
         const limit = transactionContext ? await transactionContext.run(principal, consume) : await consume();
