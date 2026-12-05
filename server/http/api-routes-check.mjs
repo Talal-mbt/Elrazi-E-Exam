@@ -169,6 +169,7 @@ test("administrative API returns 429 and Retry-After when shared actor quota is 
     method: "POST", url: "/v1/admin/examinations", headers: { authorization: "Bearer staff" }
   });
   const response = res();
+  response.setHeader = function(name, value) { this.headers ??= {}; this.headers[name] = value; };
   await handler(req, response);
   assert.equal(response.status, 429);
   assert.equal(response.headers["retry-after"], "17");
