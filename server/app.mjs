@@ -11,14 +11,19 @@ const json = (response, status, payload) => {
   response.end(JSON.stringify(payload));
 };
 
-export function createAppServer({ env = process.env } = {}) {
-  return createHttpServer((request, response) => {
+export function createAppServer({ env = process.env, attemptRouteHandler = null } = {}) {
+  return createHttpServer(async (request, response) => {
+    const path = new URL(request.url ?? "/", "http://localhost").pathname;
+    if (path.startsWith("/v1/") && attemptRouteHandler) {
+      const handled = await attemptRouteHandler(request, response);
+      if (handled) return;
+    }
+
     if (request.method !== "GET") {
       response.setHeader("allow", "GET");
       return json(response, 405, { error: "method_not_allowed" });
     }
 
-    const path = new URL(request.url ?? "/", "http://localhost").pathname;
     if (path === "/health/live") {
       return json(response, 200, {
         status: "ok",
