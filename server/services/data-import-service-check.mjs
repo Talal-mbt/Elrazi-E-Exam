@@ -23,7 +23,8 @@ test("encrypts every row before repository persistence and returns aggregate val
       async encrypt(plaintext) {
         assert.equal(plaintext.includes("00001234"), true);
         return { ciphertext: Buffer.from("cipher:" + plaintext), nonce: Buffer.alloc(12), keyVersion: "kms-v1" };
-      }
+      },
+      async fingerprint() { return Buffer.alloc(32, 3); }
     }
   });
   const result = await service.createBatch({
@@ -46,7 +47,10 @@ test("retains invalid rows only as encrypted payload plus safe field error codes
   let captured;
   const service = createDataImportService({
     importRepository: { async createBatch(input) { captured = input; return { id: "batch-2", status: "STAGED" }; } },
-    encryptionProvider: { async encrypt() { return { ciphertext: Buffer.from("ciphertext"), nonce: Buffer.alloc(12), keyVersion: "v1" }; } }
+    encryptionProvider: {
+      async encrypt() { return { ciphertext: Buffer.from("ciphertext"), nonce: Buffer.alloc(12), keyVersion: "v1" }; },
+      async fingerprint() { return Buffer.alloc(32, 4); }
+    }
   });
   await service.createBatch({
     principal: staff, entityType: "STUDENT", sourceFilename: "students.csv",
@@ -61,7 +65,10 @@ test("retains invalid rows only as encrypted payload plus safe field error codes
 test("denies staff without import permission", async () => {
   const service = createDataImportService({
     importRepository: { async createBatch() { throw new Error("must not persist"); } },
-    encryptionProvider: { async encrypt() { throw new Error("must not encrypt"); } }
+    encryptionProvider: {
+      async encrypt() { throw new Error("must not encrypt"); },
+      async fingerprint() { throw new Error("must not fingerprint"); }
+    }
   });
   await assert.rejects(() => service.createBatch({
     principal: { ...staff, assignments: [] }, entityType: "STUDENT",
@@ -79,7 +86,10 @@ test("fails closed without an encryption provider", () => {
 test("rejects malformed source checksums and traversal filenames", async () => {
   const service = createDataImportService({
     importRepository: { async createBatch() { throw new Error("must not persist"); } },
-    encryptionProvider: { async encrypt() { throw new Error("must not encrypt"); } }
+    encryptionProvider: {
+      async encrypt() { throw new Error("must not encrypt"); },
+      async fingerprint() { throw new Error("must not fingerprint"); }
+    }
   });
   await assert.rejects(() => service.createBatch({
     principal: staff, entityType: "STUDENT", sourceFilename: "../students.csv",
