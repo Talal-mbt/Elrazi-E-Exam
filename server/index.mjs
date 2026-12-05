@@ -7,6 +7,9 @@ if (!Number.isInteger(port) || port < 1 || port > 65535) {
   throw new Error("API_PORT must be a valid TCP port.");
 }
 
+if (process.env.NODE_ENV === "production" && !process.env.API_ALLOWED_ORIGINS) {
+  throw new Error("API_ALLOWED_ORIGINS is required in production; configure the exact HTTPS browser origins.");
+}
 if (process.env.NODE_ENV === "production" && !process.env.API_DATABASE_URL) {
   throw new Error("API_DATABASE_URL is required in production; do not run the API with migration credentials.");
 }
