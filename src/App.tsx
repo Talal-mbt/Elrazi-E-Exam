@@ -62,8 +62,18 @@ function Logo({ compact = false }: { compact?: boolean }) {
 function PreviewNotice() { return <div className="demo-strip"><span>DEMO ENVIRONMENT</span> Sample data only · Not connected to official student records</div>; }
 function Status({ children }: { children: string }) { return <span className={"status-pill " + children.toLowerCase().replaceAll(" ", "-")}>{children}</span>; }
 
+function getInitialView(): "student" | "admin" | "exam" {
+  const requested = new URLSearchParams(window.location.search).get("view");
+  return requested === "admin" || requested === "exam" ? requested : "student";
+}
+function updatePreviewView(view: "student" | "admin" | "exam") {
+  const url = new URL(window.location.href);
+  url.searchParams.set("view", view);
+  window.history.replaceState({}, "", url);
+}
+
 export default function App() {
-  const [surface, setSurface] = useState<"student" | "admin">("student");
+  const [surface, setSurface] = useState<"student" | "admin">(() => getInitialView() === "admin" ? "admin" : "student");
   const [adminSection, setAdminSection] = useState<Section>("Overview");
   const [students, setStudents] = useState(initialStudents);
   const [questions, setQuestions] = useState(initialQuestions);
@@ -82,7 +92,7 @@ export default function App() {
   const [notice, setNotice] = useState("");
   const [identityStatus, setIdentityStatus] = useState(["Pending review", "Pending review"]);
   const [published, setPublished] = useState(false);
-  const [examMode, setExamMode] = useState(false);
+  const [examMode, setExamMode] = useState(() => getInitialView() === "exam");
   const filteredStudents = useMemo(() => students.filter(s => [s.name, s.number, s.college, s.batch].join(" ").toLowerCase().includes(search.toLowerCase()) && (studentCollegeFilter === "All faculties" || s.college === studentCollegeFilter) && (studentYearFilter === "All years" || s.year === studentYearFilter) && (studentStatusFilter === "All statuses" || s.status === studentStatusFilter)), [students, search, studentCollegeFilter, studentYearFilter, studentStatusFilter]);
   const studentPageCount = Math.max(1, Math.ceil(filteredStudents.length / studentPageSize));
   const visibleStudents = useMemo(() => filteredStudents.slice((studentPage - 1) * studentPageSize, studentPage * studentPageSize), [filteredStudents, studentPage, studentPageSize]);
@@ -90,10 +100,12 @@ export default function App() {
   const filteredExams = useMemo(() => exams.filter(e => [e.title, e.subject, e.id].join(" ").toLowerCase().includes(search.toLowerCase())), [exams, search]);
   function flash(message: string) { setNotice(message); window.setTimeout(() => setNotice(""), 2800); }
 
-  if (examMode) return <ExamPreview onExit={() => setExamMode(false)} />;
-  if (surface === "student") return hasApiAccessToken() ? <StudentOperationsPortal onAdmin={() => setSurface("admin")} /> : <StudentPortal onAdmin={() => setSurface("admin")} onStartExam={() => setExamMode(true)} />;
+  if (examMode) return <ExamPreview onExit={() => { setExamMode(false); setSurface("student"); updatePreviewView("student"); }} />;
+  if (surface === "student") return hasApiAccessToken()
+    ? <StudentOperationsPortal onAdmin={() => { setSurface("admin"); updatePreviewView("admin"); }} />
+    : <StudentPortal onAdmin={() => { setSurface("admin"); updatePreviewView("admin"); }} onStartExam={() => { setExamMode(true); updatePreviewView("exam"); }} />;
   return <main className="workspace"><PreviewNotice />
-    <header className="workspace-top"><Logo /><div className="top-actions"><span className="secure-label">◈ University workspace</span><button className="outline-btn" onClick={() => setSurface("student")}>Student Portal ↗</button><div className="user-chip"><span>SA</span><div><b>System Administrator</b><small>Preview account</small></div></div></div></header>
+    <header className="workspace-top"><Logo /><div className="top-actions"><span className="secure-label">◈ University workspace</span><button className="outline-btn" onClick={() => { setSurface("student"); updatePreviewView("student"); }}>Student Portal ↗</button><div className="user-chip"><span>SA</span><div><b>System Administrator</b><small>Preview account</small></div></div></div></header>
     <div className="workspace-layout">
       <aside className="side-nav"><div className="nav-caption">UNIVERSITY MANAGEMENT</div>{menu.map(item => <button key={item.section} className={adminSection === item.section ? "selected" : ""} onClick={() => { setAdminSection(item.section); setSearch(""); }}><span>{item.icon}</span>{item.section}</button>)}<div className="side-foot">ELRAZI E-EXAM PLATFORM<br/>Version 0.2 · Preview</div></aside>
       <section className="workspace-content">
