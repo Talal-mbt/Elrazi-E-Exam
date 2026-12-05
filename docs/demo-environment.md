@@ -24,9 +24,13 @@ The version 1.0.0 seed creates:
 - Academic-history snapshots for each student for every year from admission through 2026/27.
 - A small, deterministic suspended-student subset to test eligibility restrictions.
 
-The CI pipeline provisions a temporary PostgreSQL 17 service, applies all 12 migrations, runs this seed and verifies the exact row counts and programme/course links. This proves the migration and seed work together in a clean test database; it does not create a persistent hosted database for the university.
+The CI pipeline provisions a temporary PostgreSQL 17 service, applies all 13 migrations, runs this seed and verifies the exact row counts and programme/course links. This proves the migration and seed work together in a clean test database; it does not create a persistent hosted database for the university.
 
 All student numbers begin with `DEMO-`. No real names, national identifiers, phone numbers, addresses, photographs or identity documents are generated.
+
+## Registration model
+
+Individual registration and controlled bulk registration are specified in [Student registration and lifecycle](student-registration-workflow.md). Migration 013 adds registration provenance and academic lifecycle events. Bulk import continues to rely on encrypted staging and independent approval; it must remain disabled for real student data until production KMS-backed encryption and private storage are configured and tested.
 
 ## Refresh and cleanup
 
