@@ -164,3 +164,10 @@ Identity review decisions are exposed at `POST /v1/admin/identity-cases/{caseId}
 - The import and cutover procedure is documented in [docs/data-import-runbook.md](docs/data-import-runbook.md). The university's official spreadsheet headers and academic hierarchy must be mapped before any real import.
 - A fictitious academic reference dataset is available only for a dedicated database whose name includes a `demo` segment. After migrations, run `npm run db:seed:demo` only with `ELRAZI_ENV=development` and `ELRAZI_DEMO_SEED_CONFIRM=CONFIRM_DEMO_ONLY`. The seed runner checks the actual database name and creates no real student, identity or staff records. For reset, recreate the disposable demo database.
 - No real student data has been loaded and no live database has been configured.
+
+
+## 2026 reference architecture and quality standard
+
+The product and engineering direction is documented in [Elrazi 2026 Reference Architecture](docs/architecture/ELRAZI-2026-REFERENCE-ARCHITECTURE.md). It consolidates the lessons to adopt from Inspera Assessment, TAO Testing and Moodle Quiz into Elrazi-specific workflows, role separation, question governance, exam lifecycle, security boundaries, capacity testing and staged delivery gates.
+
+The shared UI stylesheet now includes the initial Elrazi design tokens and accessibility foundations (visible keyboard focus, reduced-motion handling and forced-colors support). This is a foundation for incremental component-level adoption, not a claim that every screen is already WCAG 2.2 AA compliant.
