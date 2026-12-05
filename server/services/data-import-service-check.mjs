@@ -48,7 +48,7 @@ test("retains invalid rows only as encrypted payload plus safe field error codes
   const service = createDataImportService({
     importRepository: { async createBatch(input) { captured = input; return { id: "batch-2", status: "STAGED" }; } },
     encryptionProvider: {
-      async encrypt() { return { ciphertext: Buffer.from("ciphertext"), nonce: Buffer.alloc(12), keyVersion: "v1" }; },
+      async encrypt() { return { ciphertext: Buffer.alloc(32, 9), nonce: Buffer.alloc(12), keyVersion: "v1" }; },
       async fingerprint() { return Buffer.alloc(32, 4); }
     }
   });
