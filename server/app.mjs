@@ -29,8 +29,8 @@ export function createAppServer({ env = process.env } = {}) {
 
     if (path === "/health/ready") {
       const databaseConfigured = Boolean(env.DATABASE_URL);
-      return json(response, databaseConfigured ? 200 : 503, {
-        status: databaseConfigured ? "configured" : "not_ready",
+      return json(response, 503, {
+        status: "not_ready",
         checks: {
           database: databaseConfigured ? "configured_not_verified" : "missing_configuration"
         },
