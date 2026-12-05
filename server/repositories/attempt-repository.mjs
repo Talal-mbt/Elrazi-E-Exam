@@ -76,6 +76,7 @@ export function createAttemptRepository(pool) {
             attempt_number: activeAttempt.attempt_number,
             started_at: activeAttempt.started_at,
             deadline_at: activeAttempt.deadline_at,
+            server_now: instant.toISOString(),
             status: activeAttempt.status,
             examinationId,
             title: exam.title,
@@ -156,6 +157,7 @@ export function createAttemptRepository(pool) {
           ...attempt,
           examinationId,
           title: exam.title,
+          server_now: instant.toISOString(),
           questions: snapshot.map(({ correctOptionKey, explanation, ...safe }) => safe),
           savedAnswers: []
         };
