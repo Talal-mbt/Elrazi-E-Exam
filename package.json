@@ -23,7 +23,8 @@
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "pg": "^8.16.3",
-    "argon2": "^0.44.0"
+    "argon2": "^0.44.0",
+    "@aws-sdk/client-kms": "^3.900.0"
   },
   "devDependencies": {
     "@types/react": "^19.0.0",
