@@ -51,3 +51,34 @@ test("question bank listing requires scoped question.read permission", async () 
   });
   assert.deepEqual(result, { courseId: "course-1", limit: 100, offset: 0 });
 });
+
+test("question draft editing requires scoped question.write permission", async () => {
+  let updated = false;
+  const service = createQuestionService({ questionRepository: {
+    getCourseScope: async () => ({ college_id: "c1", department_id: "d1" }),
+    getQuestionScope: async () => ({ college_id: "c1", department_id: "d1" }),
+    listForCourse: async () => ({ total: 0, items: [] }),
+    updateDraft: async (input) => { updated = true; return input; }
+  }});
+  const principal = { staffId: "staff-1", assignments: [{ isActive: true, collegeId: "c1", departmentId: "d1", permissions: ["question.write"] }] };
+  const result = await service.updateDraft({ principal, questionId: "q1", draft: { questionText: "A valid clinical question?", options: [], correctOptionKey: "A", sourceReference: "Reference" } });
+  assert.equal(updated, true);
+  assert.equal(result.staffId, "staff-1");
+});
+
+test("question retirement requires a separate scoped question.retire permission", async () => {
+  let retired = false;
+  const service = createQuestionService({ questionRepository: {
+    getCourseScope: async () => ({ college_id: "c1", department_id: "d1" }),
+    getQuestionScope: async () => ({ college_id: "c1", department_id: "d1" }),
+    listForCourse: async () => ({ total: 0, items: [] }),
+    retire: async (input) => { retired = true; return input; }
+  }});
+  const writerOnly = { staffId: "staff-1", assignments: [{ isActive: true, collegeId: "c1", departmentId: "d1", permissions: ["question.write"] }] };
+  await assert.rejects(() => service.retire({ principal: writerOnly, questionId: "q1" }), { code: "FORBIDDEN" });
+  assert.equal(retired, false);
+  const reviewer = { staffId: "staff-2", assignments: [{ isActive: true, collegeId: "c1", departmentId: "d1", permissions: ["question.retire"] }] };
+  const result = await service.retire({ principal: reviewer, questionId: "q1", reason: "Outdated reference" });
+  assert.equal(retired, true);
+  assert.equal(result.staffId, "staff-2");
+});
