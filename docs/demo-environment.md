@@ -10,7 +10,7 @@ Never import real student data into this dataset. Live conversion must use a sep
 
 The version 1.0.0 seed creates:
 
-- 9 demo colleges (8 undergraduate faculties plus Graduate Studies) and 9 demo departments.
+- 9 demo colleges (8 undergraduate faculties plus Graduate Studies) and 9 demo departments.\n- 8 draft curriculum versions and 8 generic demo specialization tracks; these are not approved academic plans.
 - 8 undergraduate demo programmes, each with a draft curriculum version and a generic demo track.
 - 35 intake cohorts spanning 2022–2026.
 - Exactly 12,000 synthetic students: 1,500 per programme.
@@ -21,7 +21,7 @@ The version 1.0.0 seed creates:
 - Historical course offerings for the relevant cohort/year/semester combinations.
 - Four current-semester course registrations per student (48,000 registrations).
 - Academic-history snapshots for each student for every year from admission through 2026/27.
-- A small, deterministic suspended-student subset to test eligibility restrictions.
+- A small, deterministic suspended-student subset to test eligibility restrictions.\n\nThe CI pipeline provisions a temporary PostgreSQL 17 service, applies all 12 migrations, runs this seed and verifies the exact row counts and programme/course links. This proves the migration and seed work together in a clean test database; it does not create a persistent hosted database for the university.
 
 All student numbers begin with `DEMO-`. No real names, national identifiers, phone numbers, addresses, photographs or identity documents are generated.
 
