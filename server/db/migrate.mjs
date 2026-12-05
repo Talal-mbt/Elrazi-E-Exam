@@ -6,7 +6,8 @@ export const MIGRATIONS = [
   ["002-integrity-and-history", "../../docs/architecture/002-integrity-and-history.sql"],
   ["003-authentication", "../../docs/architecture/003-authentication.sql"],
   ["004-attempt-hardening", "../../docs/architecture/004-attempt-hardening.sql"],
-  ["005-question-provenance", "../../docs/architecture/005-question-provenance.sql"]
+  ["005-question-provenance", "../../docs/architecture/005-question-provenance.sql"],
+  ["006-encrypted-import-staging", "../../docs/architecture/006-encrypted-import-staging.sql"]
 ];
 
 const checksum = (content) => createHash("sha256").update(content).digest("hex");
