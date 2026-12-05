@@ -28,6 +28,11 @@ jobs:
       - run: npm run test:api
       - run: npm run test:demo-workspace
       - run: npm run build
+      - name: Verify GitHub Pages build and SPA fallback
+        run: |
+          npm run build -- --mode github-pages
+          node scripts/prepare-github-pages.mjs
+          cp dist/index.html dist/404.html
 
   demo-database-check:
     runs-on: ubuntu-latest
