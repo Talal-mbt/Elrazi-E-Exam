@@ -24,3 +24,10 @@
 ## Academic data dependency
 
 The registrar must provide the authoritative list of colleges, departments, programmes, year levels, semesters, batches/cohorts, courses and course offerings. Do not infer or seed production academic structure from the demonstration examples.
+
+
+## 12,000-student demonstration view
+
+The browser preview now generates 12,000 deterministic fictional student rows across the eight demo programme models, with faculty, intake batch, year level and a small suspended subset. The student directory uses search, faculty/year/status filters and 25/50/100-row pagination to avoid rendering all rows at once. The academic-structure screen displays the researched demo catalogue and flags provisional programme durations.
+
+This is an in-browser demonstration generator, not a live database query. The PostgreSQL seed script separately creates the same 12,000-student population, academic history and course registrations in an isolated demo database. The UI still does not call the database API until the API integration phase is completed.
