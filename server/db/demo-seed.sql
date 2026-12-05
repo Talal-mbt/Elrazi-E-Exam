@@ -1,48 +1,188 @@
--- Disposable reference-only demo dataset. All codes and names are fictitious.
+-- Synthetic, disposable Elrazi E-Exam reference dataset.
+-- Exactly 12,000 fictional students across eight undergraduate programme models.
+-- Do not use in a production database. Run only through the guarded demo seeder.
 BEGIN;
 
-INSERT INTO colleges (id, code, name_ar, name_en)
-VALUES ('10000000-0000-4000-8000-000000000001', 'DEMO-MED', 'كلية تجريبية', 'Demo College')
+CREATE TEMP TABLE demo_programmes (
+  code text PRIMARY KEY,
+  name_ar text NOT NULL,
+  name_en text NOT NULL,
+  duration_years smallint NOT NULL,
+  duration_is_provisional boolean NOT NULL,
+  duration_source text NOT NULL,
+  students_per_intake integer NOT NULL
+) ON COMMIT DROP;
+
+INSERT INTO demo_programmes VALUES
+ ('DEMO-MED','الطب البشري','Medicine',5,false,'2023 Sudan Higher Education admission guide; verify current university plan',300),
+ ('DEMO-DEN','طب وجراحة الأسنان','Dentistry',5,false,'2023 Sudan Higher Education admission guide; verify current university plan',300),
+ ('DEMO-PHA','الصيدلة','Pharmacy',5,false,'2023 Sudan Higher Education admission guide; verify current university plan',300),
+ ('DEMO-LAB','علوم المختبرات الطبية','Medical Laboratory Sciences',4,false,'2023 Sudan Higher Education admission guide; verify current university plan',375),
+ ('DEMO-IT','تقنية المعلومات','Information Technology',4,false,'2023 Sudan Higher Education admission guide; verify current university plan',375),
+ ('DEMO-BUS','إدارة الأعمال','Business Administration',4,false,'2023 Sudan Higher Education admission guide; verify current university plan',375),
+ ('DEMO-RAD','علوم الأشعة الطبية','Medical Radiologic Sciences',4,true,'Provisional demo duration; current registrar confirmation required',375),
+ ('DEMO-DT','تقنية الأسنان','Dental Technology',4,true,'Provisional demo duration; current registrar confirmation required',375);
+
+-- Faculties/colleges.
+INSERT INTO colleges (id, code, name_ar, name_en, is_active, is_demo)
+SELECT md5('college:'||p.code)::uuid, p.code, p.name_ar, p.name_en, true, true
+FROM demo_programmes p
+ON CONFLICT (id) DO UPDATE SET name_ar=EXCLUDED.name_ar, name_en=EXCLUDED.name_en, is_demo=true, is_active=true;
+
+-- One demo department and one demo programme per college. Real structures can later have
+-- multiple departments/programmes without changing this data model.
+INSERT INTO departments (id, college_id, code, name_ar, name_en, is_active, is_demo)
+SELECT md5('department:'||p.code)::uuid, c.id, p.code||'-DEPT',
+       'القسم التجريبي - '||p.name_ar, 'Demo Department - '||p.name_en, true, true
+FROM demo_programmes p JOIN colleges c ON c.code=p.code
+ON CONFLICT (id) DO UPDATE SET name_ar=EXCLUDED.name_ar, name_en=EXCLUDED.name_en, is_demo=true, is_active=true;
+
+INSERT INTO programmes (id, department_id, code, name_ar, name_en, duration_years,
+                        duration_is_provisional, duration_source, is_active, is_demo)
+SELECT md5('programme:'||p.code)::uuid, d.id, p.code||'-BSC', p.name_ar, p.name_en,
+       p.duration_years, p.duration_is_provisional, p.duration_source, true, true
+FROM demo_programmes p
+JOIN departments d ON d.code=p.code||'-DEPT'
+ON CONFLICT (id) DO UPDATE SET
+  name_ar=EXCLUDED.name_ar, name_en=EXCLUDED.name_en,
+  duration_years=EXCLUDED.duration_years,
+  duration_is_provisional=EXCLUDED.duration_is_provisional,
+  duration_source=EXCLUDED.duration_source, is_demo=true, is_active=true;
+
+-- Five-year programmes receive 2022-2026 cohorts; four-year programmes receive 2023-2026.
+INSERT INTO cohorts (id, programme_id, code, name, admission_year, is_active, is_demo)
+SELECT md5('cohort:'||p.code||':'||y.admission_year)::uuid,
+       pr.id, p.code||'-'||y.admission_year,
+       'Demo intake '||y.admission_year||' - '||p.name_en,
+       y.admission_year, true, true
+FROM demo_programmes p
+JOIN programmes pr ON pr.code=p.code||'-BSC'
+CROSS JOIN LATERAL generate_series(2026-p.duration_years+1, 2026) AS y(admission_year)
+ON CONFLICT (id) DO UPDATE SET name=EXCLUDED.name, is_demo=true, is_active=true;
+
+-- Academic years and two semesters per year, 2022/23 through 2026/27.
+INSERT INTO academic_years (id, label, starts_on, ends_on, is_current, is_demo)
+SELECT md5('academic-year:'||y)::uuid, y||'/'||(y+1),
+       make_date(y,9,1), make_date(y+1,8,31), y=2026, true
+FROM generate_series(2022,2026) AS y
+ON CONFLICT (id) DO UPDATE SET is_current=EXCLUDED.is_current, is_demo=true;
+
+INSERT INTO semesters (id, academic_year_id, code, name, starts_on, ends_on, is_current, is_demo)
+SELECT md5('semester:'||y||':'||s.code)::uuid, ay.id, s.code, s.name,
+       s.start_date, s.end_date, y=2026 AND s.code='S1', true
+FROM generate_series(2022,2026) AS y
+JOIN academic_years ay ON ay.label=y||'/'||(y+1)
+CROSS JOIN (VALUES
+  ('S1','Semester 1', make_date(y,9,1), make_date(y+1,1,31)),
+  ('S2','Semester 2', make_date(y+1,2,1), make_date(y+1,6,30))
+) AS s(code,name,start_date,end_date)
+ON CONFLICT (id) DO UPDATE SET is_current=EXCLUDED.is_current, is_demo=true;
+
+-- Four synthetic courses per academic year level. Course codes are intentionally marked DEMO.
+INSERT INTO courses (id, programme_id, code, name_ar, name_en, academic_year_level, is_active, is_demo)
+SELECT md5('course:'||p.code||':'||lvl||':'||n)::uuid, pr.id,
+       p.code||'-Y'||lvl||'-C'||lpad(n::text,2,'0'),
+       'مقرر تجريبي '||lvl||' - '||n||' - '||p.name_ar,
+       'Demo Course '||lvl||'.'||n||' - '||p.name_en,
+       lvl, true, true
+FROM demo_programmes p
+JOIN programmes pr ON pr.code=p.code||'-BSC'
+CROSS JOIN LATERAL generate_series(1,p.duration_years) AS levels(lvl)
+CROSS JOIN generate_series(1,4) AS courses(n)
+ON CONFLICT (id) DO UPDATE SET name_ar=EXCLUDED.name_ar, name_en=EXCLUDED.name_en, is_demo=true, is_active=true;
+
+-- Course offerings across the correct historical academic years and both semesters.
+INSERT INTO course_offerings (id, course_id, semester_id, cohort_id, is_demo)
+SELECT md5('offering:'||co.code||':'||cr.code||':'||ay.label||':'||sm.code)::uuid,
+       cr.id, sm.id, co.id, true
+FROM cohorts co
+JOIN programmes pr ON pr.id=co.programme_id
+JOIN courses cr ON cr.programme_id=pr.id
+  AND cr.academic_year_level=(2026-co.admission_year+1)
+JOIN academic_years ay ON ay.label=co.admission_year+(cr.academic_year_level-1)||'/'||
+  (co.admission_year+cr.academic_year_level)
+JOIN semesters sm ON sm.academic_year_id=ay.id
 ON CONFLICT (id) DO NOTHING;
 
-INSERT INTO departments (id, college_id, code, name_ar, name_en)
-VALUES ('20000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001',
-        'DEMO-GEN', 'قسم تجريبي', 'Demo Department')
+-- Exactly 1,500 students per programme: 300 per intake for five-year programmes,
+-- 375 per intake for four-year programmes. Names and identity documents are deliberately absent.
+WITH student_rows AS (
+  SELECT p.code, co.id AS cohort_id, co.admission_year,
+         (2026-co.admission_year+1)::smallint AS year_level,
+         g.student_seq,
+         p.code||'-'||co.admission_year||'-'||lpad(g.student_seq::text,4,'0') AS student_number
+  FROM demo_programmes p
+  JOIN programmes pr ON pr.code=p.code||'-BSC'
+  JOIN cohorts co ON co.programme_id=pr.id
+  CROSS JOIN LATERAL generate_series(1,p.students_per_intake) AS g(student_seq)
+)
+INSERT INTO students (id, student_number, cohort_id, current_academic_year, academic_status, is_demo)
+SELECT md5('student:'||code||':'||student_number)::uuid,
+       student_number, cohort_id, year_level,
+       CASE WHEN student_seq % 101=0 THEN 'SUSPENDED' ELSE 'ACTIVE' END,
+       true
+FROM student_rows
+ON CONFLICT (id) DO UPDATE SET
+  cohort_id=EXCLUDED.cohort_id,
+  current_academic_year=EXCLUDED.current_academic_year,
+  academic_status=EXCLUDED.academic_status,
+  is_demo=true;
+
+-- One current academic-history snapshot per synthetic student.
+INSERT INTO student_academic_history
+  (id, student_id, cohort_id, academic_year_level, semester_id, academic_status, valid_from, source_reference, is_demo)
+SELECT md5('history:'||st.student_number||':2026-27')::uuid,
+       st.id, st.cohort_id, st.current_academic_year,
+       sm.id, st.academic_status, DATE '2026-09-01',
+       'DEMO-SEED-v1', true
+FROM students st
+JOIN semesters sm ON sm.code='S1'
+JOIN academic_years ay ON ay.id=sm.academic_year_id AND ay.label='2026/2027'
+WHERE st.is_demo
+ON CONFLICT (id) DO UPDATE SET
+  academic_year_level=EXCLUDED.academic_year_level,
+  semester_id=EXCLUDED.semester_id,
+  academic_status=EXCLUDED.academic_status,
+  is_demo=true;
+
+-- Four current-semester course registrations per student.
+INSERT INTO course_registrations (id, student_id, course_offering_id, status, is_demo)
+SELECT md5('registration:'||st.student_number||':'||cr.code||':2026-S1')::uuid,
+       st.id, off.id, 'REGISTERED', true
+FROM students st
+JOIN cohorts co ON co.id=st.cohort_id
+JOIN programmes pr ON pr.id=co.programme_id
+JOIN courses cr ON cr.programme_id=pr.id AND cr.academic_year_level=st.current_academic_year
+JOIN course_offerings off ON off.course_id=cr.id AND off.cohort_id=co.id
+JOIN semesters sm ON sm.id=off.semester_id AND sm.code='S1'
+JOIN academic_years ay ON ay.id=sm.academic_year_id AND ay.label='2026/2027'
+WHERE st.is_demo
 ON CONFLICT (id) DO NOTHING;
 
-INSERT INTO programmes (id, department_id, code, name_ar, name_en, duration_years)
-VALUES ('30000000-0000-4000-8000-000000000001', '20000000-0000-4000-8000-000000000001',
-        'DEMO-PROG', 'برنامج تجريبي', 'Demo Programme', 5)
-ON CONFLICT (id) DO NOTHING;
+DO $$
+DECLARE actual_count integer;
+BEGIN
+  SELECT count(*) INTO actual_count FROM students WHERE is_demo=true;
+  IF actual_count <> 12000 THEN
+    RAISE EXCEPTION 'DEMO_DATASET_COUNT_MISMATCH: expected 12000 students, found %', actual_count;
+  END IF;
+END $$;
 
-INSERT INTO cohorts (id, programme_id, code, name, admission_year)
-VALUES ('40000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000001',
-        'DEMO-COHORT-2026', 'Demo Cohort 2026', 2026)
-ON CONFLICT (id) DO NOTHING;
-
-INSERT INTO academic_years (id, label, starts_on, ends_on, is_current)
-VALUES ('50000000-0000-4000-8000-000000000001', 'DEMO-2026-2027', DATE '2026-09-01', DATE '2027-08-31', true)
-ON CONFLICT (id) DO NOTHING;
-
-INSERT INTO semesters (id, academic_year_id, code, name, starts_on, ends_on, is_current)
-VALUES ('60000000-0000-4000-8000-000000000001', '50000000-0000-4000-8000-000000000001',
-        'DEMO-S1', 'Demo Semester 1', DATE '2026-09-01', DATE '2027-01-31', true)
-ON CONFLICT (id) DO NOTHING;
-
-INSERT INTO courses (id, programme_id, code, name_ar, name_en, academic_year_level)
-VALUES
- ('70000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000001',
-  'DEMO-101', 'مقرر تجريبي 101', 'Demo Course 101', 1),
- ('70000000-0000-4000-8000-000000000002', '30000000-0000-4000-8000-000000000001',
-  'DEMO-102', 'مقرر تجريبي 102', 'Demo Course 102', 1)
-ON CONFLICT (id) DO NOTHING;
-
-INSERT INTO course_offerings (id, course_id, semester_id, cohort_id)
-VALUES
- ('80000000-0000-4000-8000-000000000001', '70000000-0000-4000-8000-000000000001',
-  '60000000-0000-4000-8000-000000000001', '40000000-0000-4000-8000-000000000001'),
- ('80000000-0000-4000-8000-000000000002', '70000000-0000-4000-8000-000000000002',
-  '60000000-0000-4000-8000-000000000001', '40000000-0000-4000-8000-000000000001')
-ON CONFLICT (id) DO NOTHING;
+INSERT INTO demo_dataset_registry (seed_key, version, expected_students, actual_students, metadata, refreshed_at)
+SELECT 'ELRAZI-12000-STUDENTS', '1.0.0', 12000, count(*),
+       jsonb_build_object(
+         'synthetic_only', true,
+         'programmes', (SELECT count(*) FROM programmes WHERE is_demo=true),
+         'cohorts', (SELECT count(*) FROM cohorts WHERE is_demo=true),
+         'courses', (SELECT count(*) FROM courses WHERE is_demo=true),
+         'course_offerings', (SELECT count(*) FROM course_offerings WHERE is_demo=true),
+         'registrations', (SELECT count(*) FROM course_registrations WHERE is_demo=true),
+         'duration_provisional_programmes', (SELECT count(*) FROM programmes WHERE is_demo=true AND duration_is_provisional=true)
+       ), now()
+FROM students WHERE is_demo=true
+ON CONFLICT (seed_key) DO UPDATE SET
+  version=EXCLUDED.version, expected_students=EXCLUDED.expected_students,
+  actual_students=EXCLUDED.actual_students, metadata=EXCLUDED.metadata,
+  refreshed_at=EXCLUDED.refreshed_at;
 
 COMMIT;
