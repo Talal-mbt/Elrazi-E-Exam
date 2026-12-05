@@ -29,3 +29,16 @@ test("unknown route is not claimed by attempt router", async () => {
   const req = Object.assign(Readable.from([]), { method: "GET", url: "/v1/me/profile", headers: {} });
   assert.equal(await handler(req, response()), false);
 });
+
+test("attempt start executes inside the authenticated transaction context", async () => {
+  let entered = false;
+  const handler = createAttemptRouteHandler({
+    authenticationService: { authenticateAuthorizationHeader: async () => ({ type: "STUDENT", studentId: "student-1" }) },
+    attemptService: { start: async () => { assert.equal(entered, true); return { id: "attempt-1" }; } },
+    transactionContext: { run: async (_principal, operation) => { entered = true; try { return await operation(); } finally { entered = false; } } }
+  });
+  const req = Object.assign(Readable.from([]), { method: "POST", url: "/v1/examinations/00000000-0000-4000-8000-000000000001/attempts", headers: { authorization: "Bearer student" } });
+  const res = response();
+  await handler(req, res);
+  assert.equal(res.status, 201);
+});
