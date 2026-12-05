@@ -24,12 +24,13 @@ const statusFor = (code) => ({
   QUESTION_NOT_SUBMITTABLE: 409, QUESTION_NOT_REVIEWABLE: 409,
   SELF_APPROVAL_NOT_ALLOWED: 409, INVALID_QUESTION_DRAFT: 422,
   INVALID_EXAM_DRAFT: 422, QUESTION_SET_INVALID: 422,
-  QUESTION_SET_INCOMPLETE: 409, EXAM_NOT_DRAFT: 409
+  QUESTION_SET_INCOMPLETE: 409, EXAM_NOT_DRAFT: 409,
+  EXAM_NOT_CLOSED: 409, RESULTS_NOT_READY: 409
 }[code] ?? 400);
 
 /** One authenticated API router for student portal, question bank, exam setup and attempts. */
-export function createApiRouteHandler({ authenticationService, attemptService, studentPortalService, questionService, examinationService }) {
-  if (!authenticationService || !attemptService || !studentPortalService || !questionService || !examinationService) {
+export function createApiRouteHandler({ authenticationService, attemptService, studentPortalService, questionService, examinationService, resultService }) {
+  if (!authenticationService || !attemptService || !studentPortalService || !questionService || !examinationService || !resultService) {
     throw new TypeError("All API services and authenticationService must be configured.");
   }
   const attemptRoutes = createAttemptRouteHandler({ authenticationService, attemptService });
@@ -60,11 +61,13 @@ export function createApiRouteHandler({ authenticationService, attemptService, s
       switch (route.key) {
         case "profile": result = await studentPortalService.profile({ principal }); break;
         case "examinations": result = await studentPortalService.examinations({ principal }); break;
+        case "results": result = await resultService.studentResults({ principal }); break;
         case "question-create": result = await questionService.create({ principal, courseId: route.match[1], draft: data }); break;
         case "question-submit": result = await questionService.submit({ principal, questionId: route.match[1] }); break;
         case "question-approve": result = await questionService.approve({ principal, questionId: route.match[1] }); break;
         case "exam-create": result = await examinationService.create({ principal, draft: data }); break;
         case "exam-activate": result = await examinationService.activate({ principal, examinationId: route.match[1] }); break;
+        case "result-publish": result = await resultService.publish({ principal, examinationId: route.match[1] }); break;
       }
       send(res, route.key === "question-create" || route.key === "exam-create" ? 201 : 200, { data: result });
     } catch (error) {
