@@ -1,14 +1,17 @@
 import { createAppServer } from "./app.mjs";
-import { createAttemptRouteHandler } from "./http/attempt-routes.mjs";
+import { createApiRouteHandler } from "./http/api-routes.mjs";
 
 /**
- * Production composition root. All dependencies are explicit so no default or
- * insecure token verifier/database credentials can silently be selected.
+ * Explicit composition root. Configure PostgreSQL and the university-approved
+ * identity provider outside this module; never silently enable a demo verifier.
  */
-export function createConfiguredServer({ env, authenticationService, attemptService }) {
-  if (!authenticationService || !attemptService) {
-    throw new TypeError("A configured authenticationService and attemptService are required.");
-  }
-  const attemptRouteHandler = createAttemptRouteHandler({ authenticationService, attemptService });
-  return createAppServer({ env, attemptRouteHandler });
+export function createConfiguredServer({
+  env, authenticationService, attemptService, studentPortalService,
+  questionService, examinationService
+}) {
+  const apiRouteHandler = createApiRouteHandler({
+    authenticationService, attemptService, studentPortalService,
+    questionService, examinationService
+  });
+  return createAppServer({ env, attemptRouteHandler: apiRouteHandler });
 }
