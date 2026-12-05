@@ -96,3 +96,24 @@ This repository is not yet a production exam service. The following must be conf
 6. Run security review, accessibility/device tests, recovery tests, and load tests at the target concurrency before launch.
 
 The included API health endpoint is a scaffold. Database connectivity, authentication-provider verification, document storage, and production deployment are not claimed to be active. Demo UI data is not an official record.
+
+
+### Database migration order
+
+For a fresh PostgreSQL database, review and apply the SQL files in this order:
+
+1. `docs/architecture/001-core-schema.sql`
+2. `docs/architecture/002-integrity-and-history.sql`
+3. `docs/architecture/003-authentication.sql`
+4. `docs/architecture/004-attempt-hardening.sql`
+5. `docs/architecture/005-question-provenance.sql`
+
+These migrations have not been applied to a live database. Back up and test them in a disposable staging database first. The OIDC provider, database credentials, encryption keys, and private object storage remain deployment decisions.
+
+### Implemented service boundaries
+
+- Student portal: authenticated academic profile and available-exam queries.
+- Question bank: validated 4–5 option drafts, mandatory source reference, duplicate fingerprint warning, separate submit/review and no self-approval.
+- Examination setup: scoped exam creation, 200-question rule, fixed/random pool validation, activation only after an approved question pool exists.
+- Attempt lifecycle: server-held immutable question snapshot, optional question/option randomization, owner/deadline checks, transactional answer autosave/idempotency, submit and server-side grading.
+- API routing: protected route adapters and an explicit composition root; the default local API remains a health-check scaffold until real services are configured.
