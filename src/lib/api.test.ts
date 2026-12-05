@@ -19,9 +19,10 @@ describe("typed API client", () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ error: "FORBIDDEN" }), { status: 403 })));
     await expect(studentApi.academicProfile()).rejects.toMatchObject({ status: 403, code: "FORBIDDEN" } satisfies Partial<ApiError>);
   });
-  it("rejects malformed success envelopes", async () => {
+  it("does not expose a student results client and rejects malformed success envelopes", async () => {
+    expect("publishedResults" in studentApi).toBe(false);
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ result: [] }), { status: 200 })));
-    await expect(studentApi.publishedResults()).rejects.toMatchObject({ code: "INVALID_API_RESPONSE" });
+    await expect(studentApi.academicProfile()).rejects.toMatchObject({ code: "INVALID_API_RESPONSE" });
   });
 
   it("starts or resumes an attempt and saves answers with an idempotency key", async () => {
