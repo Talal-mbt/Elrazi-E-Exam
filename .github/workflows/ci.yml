@@ -27,3 +27,38 @@ jobs:
       - run: npm run test
       - run: npm run test:api
       - run: npm run build
+
+  demo-database-check:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: elrazi_e_exam_demo
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d elrazi_e_exam_demo"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/elrazi_e_exam_demo
+      PGSSLMODE: disable
+      ELRAZI_ENV: development
+      ELRAZI_DEMO_SEED_CONFIRM: CONFIRM_DEMO_ONLY
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm install
+      - name: Apply database migrations
+        run: npm run db:migrate
+      - name: Seed isolated synthetic university data
+        run: npm run db:seed:demo
+      - name: Verify 12,000-student database
+        run: npm run test:demo-db
