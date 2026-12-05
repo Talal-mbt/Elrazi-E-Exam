@@ -1,6 +1,7 @@
 /**
  * Authentication boundary for a university-approved OIDC/JWT provider.
- * Cryptographic token verification is injected; this module never trusts client role claims.
+ * Cryptographic token verification is injected; its implementation MUST validate signature,
+ * allowed algorithms, issuer, audience, expiry and not-before claims. This module never trusts client role claims.
  */
 export function createAuthenticationService({ tokenVerifier, accountRepository }) {
   if (!tokenVerifier || typeof tokenVerifier.verify !== "function") throw new TypeError("A trusted tokenVerifier.verify() is required.");
