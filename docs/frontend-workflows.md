@@ -23,7 +23,7 @@
 
 ## Academic data dependency
 
-The registrar must provide the authoritative list of colleges, departments, programmes, year levels, semesters, batches/cohorts, courses and course offerings. Do not infer or seed production academic structure from the demonstration examples.
+The registrar must provide the authoritative list of colleges, departments, programmes, award levels, specializations/tracks, curriculum versions, year levels, semesters, batches/cohorts, courses and course offerings. Do not infer or seed production academic structure from the demonstration examples.
 
 
 ## 12,000-student demonstration view
