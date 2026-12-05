@@ -1,4 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
+import StudentPortalPreview from "./preview/StudentPortalPreview";
+import ExamPreview from "./preview/ExamPreview";
+import { Logo, PreviewNotice, Status } from "./preview/PreviewPrimitives";
 import AdminOperationsPanel from "./components/AdminOperationsPanel";
 import StudentOperationsPortal from "./components/StudentOperationsPortal";
 import { hasApiAccessToken } from "./lib/api";
@@ -56,12 +59,6 @@ const menu: { section: Section; icon: string }[] = [
   { section: "Identity Review", icon: "▣" }, { section: "Question Bank", icon: "☷" }, { section: "Examinations", icon: "▤" },
   { section: "Results Review", icon: "✓" }, { section: "Staff & Roles", icon: "♧" }, { section: "Audit Log", icon: "≡" }, { section: "Settings", icon: "⚙" }
 ];
-
-function Logo({ compact = false }: { compact?: boolean }) {
-  return <div className={compact ? "brand-lockup compact" : "brand-lockup"}><img src="/assets/elrazi-logo.webp" alt="Elrazi University crest" /><div><strong>جامعة الرازي</strong><span>ELRAZI UNIVERSITY</span></div></div>;
-}
-function PreviewNotice() { return <div className="demo-strip"><span>DEMO ENVIRONMENT</span> Sample data only · Not connected to official student records</div>; }
-function Status({ children }: { children: string }) { return <span className={"status-pill " + children.toLowerCase().replaceAll(" ", "-")}>{children}</span>; }
 
 function getInitialView(): "student" | "admin" | "exam" {
   return resolveAppRoute(window.location.hash, window.location.search).surface;
@@ -122,7 +119,7 @@ export default function App() {
   if (examMode) return <ExamPreview onExit={() => { setExamMode(false); setSurface("student"); updatePreviewView("student"); }} />;
   if (surface === "student") return hasApiAccessToken()
     ? <StudentOperationsPortal onAdmin={() => { setSurface("admin"); updatePreviewView("admin"); }} />
-    : <StudentPortal onAdmin={() => { setSurface("admin"); updatePreviewView("admin"); }} onStartExam={() => { setExamMode(true); updatePreviewView("exam"); }} />;
+    : <StudentPortalPreview onAdmin={() => { setSurface("admin"); updatePreviewView("admin"); }} onStartExam={() => { setExamMode(true); updatePreviewView("exam"); }} />;
 
   // Authenticated sessions must never fall through to the local mock-data workspace.
   // Only modules backed by the authorized server API are exposed in this surface.
@@ -277,7 +274,7 @@ function ExamForm({onClose,onSave}:{onClose:()=>void;onSave:(e:Exam)=>void}) {
     <div className="modal-actions"><button type="button" className="outline-btn" onClick={onClose}>Cancel</button><button className="primary-btn" type="submit">Save exam draft</button></div>
   </form></div>;
 }
-function StudentPortal({onAdmin,onStartExam}:{onAdmin:()=>void;onStartExam:()=>void}) {
+:{onAdmin:()=>void;onStartExam:()=>void}) {
   const routeToTab = (page: string) => page === "examinations" ? "Examinations" : page === "notifications" ? "Notifications" : "Overview";
   const [active,setActive]=useState(() => routeToTab(resolveAppRoute(window.location.hash, window.location.search).studentPage));
   const [notice,setNotice]=useState("");
@@ -294,7 +291,7 @@ function StudentPortal({onAdmin,onStartExam}:{onAdmin:()=>void;onStartExam:()=>v
   };
   return <main className="student-app"><PreviewNotice/><header className="student-top"><Logo/><div className="student-top-right"><span className="student-state">DEMO STUDENT SESSION</span><button className="outline-btn" onClick={onAdmin}>Control Center ↗</button></div></header><section className="student-welcome"><div><span className="eyebrow">STUDENT PORTAL</span><h1>Welcome back, Demo Student MED 2022 0001</h1><p>Your assigned examination services.</p></div><div className="student-id"><span>STUDENT NUMBER</span><b>DEMO-MED-2022-0001</b><small>Identity: Approved (sample)</small></div></section><div className="student-layout"><aside className="student-nav"><div className="student-avatar">DS</div><b>Demo Student MED 2022 0001</b><small>Medicine · Fifth Year</small>{nav.map((n,i)=><button key={n} className={active===n?"active":""} onClick={()=>navigateStudentTab(n)}><span>{["⌂","▤","♧"][i]}</span>{n}</button>)}</aside><section className="student-content">{notice&&<div className="toast">{notice}</div>}{active==="Overview"&&<><div className="student-metrics"><div><small>Academic year</small><b>Fifth Year</b></div><div><small>Current semester</small><b>Semester 1</b></div><div><small>Registered courses</small><b>6 courses</b></div></div><div className="student-panels"><section className="panel"><h2>Upcoming examinations</h2><div className="list-row"><div className="list-icon">▤</div><div className="list-grow"><b>Obs and Gyne · Final Examination</b><small>12 December 2026 · 09:00 · 2 hours</small></div><Status>Scheduled</Status></div><button className="primary-btn" onClick={()=>navigateStudentTab("Examinations")}>View examination details</button></section><section className="panel"><h2>Academic profile</h2><div className="profile-lines"><div><span>College</span><b>Medicine</b></div><div><span>Programme</span><b>MBBS</b></div><div><span>Batch</span><b>2022</b></div><div><span>Academic status</span><b>Active</b></div></div></section></div></>}{active==="Examinations"&&<section className="panel"><h2>My examinations</h2><div className="list-row"><div className="list-icon">▤</div><div className="list-grow"><b>Obs and Gyne · Final Examination</b><small>12 December 2026 · 09:00 · 200 questions · 2 hours</small></div><Status>Scheduled</Status><button className="outline-btn" onClick={()=>setNotice("This examination is a demonstration. Production eligibility will be checked by the server.")}>Details</button></div><div className="panel-note">The real exam start button appears only when identity, academic enrollment, exam assignment, availability and attempt limits are verified by the server.</div><button className="primary-btn" onClick={onStartExam}>Open exam interface preview</button></section>}{active==="Notifications"&&<section className="panel"><h2>Notifications</h2><div className="list-row"><div className="list-icon">♧</div><div className="list-grow"><b>Welcome to Elrazi Student Portal</b><small>Preview notification · Today</small></div></div></section>}</section></div></main>;
 }
-function ExamPreview({onExit}:{onExit:()=>void}) {
+:{onExit:()=>void}) {
   const [question,setQuestion]=useState(1); const [answers,setAnswers]=useState<Record<number,string>>({}); const [flagged,setFlagged]=useState<number[]>([]); const [remaining,setRemaining]=useState(7200); const [submitted,setSubmitted]=useState(false);
   useEffect(()=>{ if(submitted) return; const timer=window.setInterval(()=>setRemaining(v=>Math.max(0,v-1)),1000); return ()=>window.clearInterval(timer); },[submitted]);
   const stem=question===1?"A 28-year-old woman at 32 weeks of gestation presents with painless vaginal bleeding. Ultrasound shows a low-lying placenta. What is the most appropriate next step?":"Demonstration question slot. Approved examination content will be loaded securely from the university question bank.";
