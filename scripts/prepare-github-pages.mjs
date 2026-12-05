@@ -13,7 +13,10 @@ async function rewrite(directory) {
     }
     if (!/\.(?:js|css|html|json|webmanifest)$/i.test(entry.name)) continue;
     const source = await readFile(path, "utf8");
-    const updated = source.replace(/(["\'(])\\/assets\\//g, `$1${prefix}`);
+    const updated = source
+      .replaceAll('"/assets/', `"${prefix}`)
+      .replaceAll("'/assets/", `'${prefix}`)
+      .replaceAll("(/assets/", `(${prefix}`);
     if (updated !== source) await writeFile(path, updated);
   }
 }
