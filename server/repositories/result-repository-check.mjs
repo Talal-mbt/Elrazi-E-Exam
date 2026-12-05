@@ -7,7 +7,7 @@ function fakePool({ examExists = true, inProgress = 0, awaiting = 0, graded = 2 
   const client = {
     async query(sql, params = []) {
       calls.push({ sql, params });
-      if (sql.includes("SELECT id FROM examinations")) return { rows: examExists ? [{ id: "e-1" }] : [] };
+      if (sql.includes("FROM examinations WHERE id")) return { rows: examExists ? [{ id: "e-1", status: "CLOSED", closes_at: "2026-01-01T00:00:00.000Z" }] : [] };
       if (sql.includes("COUNT(*) FILTER")) return { rows: [{ in_progress: inProgress, awaiting_grading: awaiting, graded }] };
       if (sql.includes("INSERT INTO result_publications")) return { rows: [{ id: "p-1", examination_id: "e-1", is_active: true }] };
       return { rows: [] };
