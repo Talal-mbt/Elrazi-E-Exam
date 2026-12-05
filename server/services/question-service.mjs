@@ -3,8 +3,9 @@ import { requirePermissions } from "../domain/rbac.mjs";
 export function createQuestionService({ questionRepository }) {
   if (!questionRepository ||
       typeof questionRepository.getCourseScope !== "function" ||
-      typeof questionRepository.getQuestionScope !== "function") {
-    throw new TypeError("A questionRepository with trusted scope lookups is required.");
+      typeof questionRepository.getQuestionScope !== "function" ||
+      typeof questionRepository.listForCourse !== "function") {
+    throw new TypeError("A questionRepository with trusted scope lookups and course listing is required.");
   }
   const authorize = (principal, permission, scope) => {
     if (!principal?.staffId || !Array.isArray(principal.assignments)) {
@@ -19,6 +20,14 @@ export function createQuestionService({ questionRepository }) {
     if (!auth.allowed) throw Object.assign(new Error("FORBIDDEN"), { code: "FORBIDDEN" });
   };
   return {
+    async list({ principal, courseId, limit = 50, offset = 0 }) {
+      const scope = await questionRepository.getCourseScope({ courseId });
+      if (!scope) throw Object.assign(new Error("COURSE_NOT_FOUND"), { code: "COURSE_NOT_FOUND" });
+      authorize(principal, "question.read", scope);
+      const safeLimit = Math.max(1, Math.min(100, Number.isInteger(limit) ? limit : 50));
+      const safeOffset = Math.max(0, Math.min(1000000, Number.isInteger(offset) ? offset : 0));
+      return questionRepository.listForCourse({ courseId, limit: safeLimit, offset: safeOffset });
+    },
     async create({ principal, courseId, draft }) {
       const scope = await questionRepository.getCourseScope({ courseId });
       if (!scope) throw Object.assign(new Error("COURSE_NOT_FOUND"), { code: "COURSE_NOT_FOUND" });
