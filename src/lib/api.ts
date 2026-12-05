@@ -40,6 +40,7 @@ export type StartedAttempt = {
   attempt_number: number;
   started_at: string;
   deadline_at: string;
+  server_now: string;
   status: "IN_PROGRESS";
   examinationId: string;
   title: string;
