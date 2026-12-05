@@ -93,14 +93,14 @@ ON CONFLICT (id) DO UPDATE SET name=EXCLUDED.name, curriculum_id=EXCLUDED.curric
 INSERT INTO academic_years (id, label, starts_on, ends_on, is_current, is_demo)
 SELECT md5('academic-year:'||y)::uuid, y||'/'||(y+1),
        make_date(y,9,1), make_date(y+1,8,31), y=2026, true
-FROM generate_series(2022,2026) AS y
+FROM generate_series(2022,2026) AS years(y)
 ON CONFLICT (id) DO UPDATE SET is_current=EXCLUDED.is_current, is_demo=true;
 
 INSERT INTO semesters (id, academic_year_id, code, name, starts_on, ends_on, is_current, is_demo)
 SELECT md5('semester:'||y||':'||s.code)::uuid, ay.id, s.code, s.name,
        s.start_date, s.end_date, y=2026 AND s.code='S1', true
-FROM generate_series(2022,2026) AS y
-JOIN academic_years ay ON ay.label=y||'/'||(y+1)
+FROM generate_series(2022,2026) AS years(y)
+JOIN academic_years ay ON ay.label=y::text||'/'||(y+1)::text
 CROSS JOIN LATERAL (VALUES
   ('S1','Semester 1', make_date(y,9,1), make_date(y+1,1,31)),
   ('S2','Semester 2', make_date(y+1,2,1), make_date(y+1,6,30))
