@@ -11,7 +11,7 @@ const json = (response, status, payload) => {
   response.end(JSON.stringify(payload));
 };
 
-export function createAppServer({ env = process.env, attemptRouteHandler = null } = {}) {
+export function createAppServer({ env = process.env, attemptRouteHandler = null, databasePool = null } = {}) {
   return createHttpServer(async (request, response) => {
     const path = new URL(request.url ?? "/", "http://localhost").pathname;
     if (path.startsWith("/v1/") && attemptRouteHandler) {
@@ -33,14 +33,18 @@ export function createAppServer({ env = process.env, attemptRouteHandler = null 
     }
 
     if (path === "/health/ready") {
-      const databaseConfigured = Boolean(env.DATABASE_URL);
-      return json(response, 503, {
-        status: "not_ready",
-        checks: {
-          database: databaseConfigured ? "configured_not_verified" : "missing_configuration"
-        },
-        note: "Database connectivity is not implemented in this scaffold."
-      });
+      if (!databasePool) {
+        return json(response, 503, {
+          status: "not_ready",
+          checks: { database: env.DATABASE_URL ? "configured_not_connected" : "missing_configuration" }
+        });
+      }
+      try {
+        await databasePool.query("SELECT 1");
+        return json(response, 200, { status: "ready", checks: { database: "connected" } });
+      } catch {
+        return json(response, 503, { status: "not_ready", checks: { database: "unavailable" } });
+      }
     }
 
     return json(response, 404, { error: "not_found" });
