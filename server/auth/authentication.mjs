@@ -22,6 +22,13 @@ export function createAuthenticationService({ tokenVerifier, accountRepository }
       }
       const principal = await accountRepository.resolvePrincipal({ subject: claims.sub, issuer: claims.iss });
       if (!principal) throw Object.assign(new Error("ACCOUNT_INACTIVE_OR_UNLINKED"), { code: "ACCOUNT_INACTIVE_OR_UNLINKED" });
+      if (principal.type === "STAFF" && principal.mfaRequired === true) {
+        const methods = Array.isArray(claims.amr) ? claims.amr : [];
+        const verifiedMfa = methods.some((method) => ["mfa", "otp", "totp", "hwk"].includes(method));
+        if (!verifiedMfa) {
+          throw Object.assign(new Error("MFA_REQUIRED"), { code: "MFA_REQUIRED" });
+        }
+      }
       return Object.freeze(principal);
     }
   };
