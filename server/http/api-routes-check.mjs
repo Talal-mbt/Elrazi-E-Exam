@@ -110,3 +110,33 @@ test("authenticated administrative API executes inside the transaction context",
   await handler(req, response);
   assert.equal(response.status, 200);
 });
+
+test("question draft update and retirement are routed through scoped services", async () => {
+  const seen = [];
+  const handler = createApiRouteHandler({
+    authenticationService: { authenticateAuthorizationHeader: async () => ({ staffId: "staff-1", assignments: [] }) },
+    attemptService: {}, studentPortalService: {}, examinationService: {}, resultService: {}, identityReviewService: {},
+    questionService: {
+      updateDraft: async (input) => { seen.push({ type: "update", input }); return { id: input.questionId, status: "DRAFT" }; },
+      retire: async (input) => { seen.push({ type: "retire", input }); return { id: input.questionId, status: "RETIRED" }; }
+    }
+  });
+  const id = "00000000-0000-4000-8000-000000000005";
+  const updateReq = Object.assign(Readable.from([Buffer.from(JSON.stringify({ questionText: "Valid question body", options: [], reason: "typo fix" }))]), {
+    method: "PUT", url: `/v1/admin/questions/${id}`, headers: { authorization: "Bearer staff" }
+  });
+  const updateRes = res();
+  await handler(updateReq, updateRes);
+  assert.equal(updateRes.status, 200);
+  assert.equal(seen[0].type, "update");
+  assert.equal(seen[0].input.reason, "typo fix");
+
+  const retireReq = Object.assign(Readable.from([Buffer.from(JSON.stringify({ reason: "Outdated reference" }))]), {
+    method: "POST", url: `/v1/admin/questions/${id}/retire`, headers: { authorization: "Bearer staff" }
+  });
+  const retireRes = res();
+  await handler(retireReq, retireRes);
+  assert.equal(retireRes.status, 200);
+  assert.equal(seen[1].type, "retire");
+  assert.equal(seen[1].input.reason, "Outdated reference");
+});
