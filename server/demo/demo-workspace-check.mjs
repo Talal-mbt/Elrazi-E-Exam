@@ -112,3 +112,21 @@ test("exam setup accepts only approved unique question IDs and enforces configur
  assert.throws(()=>w.startAttempt(student,created.id),{code:"DEMO_ATTEMPT_LIMIT_REACHED"});
  assert.equal(w.monitorExam({id:"demo-invigilator",role:"DEMO_INVIGILATOR"},created.id).counts.submitted,1);
 });
+
+test("scheduled exams enforce opening and closing windows and cap attempt deadlines",()=>{
+ const clockState={value:1_800_000_000_000};
+ const w=createDemoWorkspace({env,clock:()=>clockState.value});
+ const opensAt=new Date(clockState.value+60_000).toISOString();
+ const closesAt=new Date(clockState.value+10*60_000).toISOString();
+ assert.throws(()=>w.createExam(admin,{title:"Bad window",questionIds:["demo-question-1"],opensAt:closesAt,closesAt:opensAt}),{code:"DEMO_EXAM_SETTINGS_INVALID"});
+ const e=w.createExam(admin,{title:"Scheduled demo",questionIds:["demo-question-1"],durationMinutes:120,attemptLimit:1,opensAt,closesAt});
+ w.publishExam(admin,e.id);
+ assert.throws(()=>w.startAttempt(student,e.id),{code:"DEMO_EXAM_NOT_OPEN"});
+ clockState.value+=60_000;
+ const started=w.startAttempt(student,e.id);
+ assert.equal(Date.parse(started.deadline),Date.parse(closesAt));
+ clockState.value=Date.parse(closesAt)+1;
+ assert.throws(()=>w.saveAnswer(student,started.id,started.questions[0].id,"A"),{code:"DEMO_ATTEMPT_NOT_WRITABLE"});
+ const receipt=w.submitAttempt(student,started.id);
+ assert.equal(receipt.autoSubmitted,true);
+});
