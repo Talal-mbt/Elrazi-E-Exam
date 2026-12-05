@@ -157,3 +157,21 @@ test("administrative write routes reject an untrusted browser Origin before auth
   assert.equal(JSON.parse(response.body).error, "ORIGIN_NOT_ALLOWED");
   assert.equal(authenticated, false);
 });
+
+test("administrative API returns 429 and Retry-After when shared actor quota is exhausted", async () => {
+  let serviceCalled = false;
+  const handler = createApiRouteHandler({
+    authenticationService: { authenticateAuthorizationHeader: async () => ({ type: "STAFF", staffId: "00000000-0000-4000-8000-000000000001", assignments: [] }) },
+    attemptService: {}, studentPortalService: {}, questionService: {}, examinationService: { create: async () => { serviceCalled = true; } }, resultService: {}, identityReviewService: {},
+    rateLimiter: { consume: async () => ({ allowed: false, retryAfterSeconds: 17 }) }
+  });
+  const req = Object.assign(Readable.from([Buffer.from("{}")]), {
+    method: "POST", url: "/v1/admin/examinations", headers: { authorization: "Bearer staff" }
+  });
+  const response = res();
+  await handler(req, response);
+  assert.equal(response.status, 429);
+  assert.equal(response.headers["retry-after"], "17");
+  assert.equal(JSON.parse(response.body).error, "RATE_LIMIT_EXCEEDED");
+  assert.equal(serviceCalled, false);
+});
