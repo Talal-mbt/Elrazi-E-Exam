@@ -35,12 +35,17 @@ export function createOidcTokenVerifier({
     try {
       response = await fetchImpl(jwksUrl, {
         headers: { accept: "application/json" },
+        redirect: "error",
         signal: AbortSignal.timeout(5000)
       });
     } catch { throw fail(); }
     if (!response.ok) throw fail();
     let document;
-    try { document = await response.json(); } catch { throw fail(); }
+    try {
+      const body = await response.text();
+      if (Buffer.byteLength(body, "utf8") > 262144) throw fail();
+      document = JSON.parse(body);
+    } catch { throw fail(); }
     if (!Array.isArray(document?.keys) || document.keys.length > 100) throw fail();
     const keys = new Map();
     for (const jwk of document.keys) {
