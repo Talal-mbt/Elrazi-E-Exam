@@ -69,12 +69,24 @@ function getInitialView(): "student" | "admin" | "exam" {
 function updatePreviewView(view: "student" | "admin" | "exam") {
   const url = new URL(window.location.href);
   url.searchParams.set("view", view);
+  if (view !== "admin") url.searchParams.delete("section");
   window.history.replaceState({}, "", url);
+}
+function getInitialAdminSection(): Section {
+  const requested = new URLSearchParams(window.location.search).get("section");
+  return menu.find(item => item.section === requested)?.section ?? "Overview";
 }
 
 export default function App() {
   const [surface, setSurface] = useState<"student" | "admin">(() => getInitialView() === "admin" ? "admin" : "student");
-  const [adminSection, setAdminSection] = useState<Section>("Overview");
+  const [adminSection, setAdminSection] = useState<Section>(() => getInitialAdminSection());
+  function navigateAdminSection(section: Section) {
+    setAdminSection(section);
+    const url = new URL(window.location.href);
+    url.searchParams.set("view", "admin");
+    url.searchParams.set("section", section);
+    window.history.replaceState({}, "", url);
+  }
   const [students, setStudents] = useState(initialStudents);
   const [questions, setQuestions] = useState(initialQuestions);
   const [exams, setExams] = useState(initialExams);
@@ -107,11 +119,11 @@ export default function App() {
   return <main className="workspace"><PreviewNotice />
     <header className="workspace-top"><Logo /><div className="top-actions"><span className="secure-label">◈ University workspace</span><button className="outline-btn" onClick={() => { setSurface("student"); updatePreviewView("student"); }}>Student Portal ↗</button><div className="user-chip"><span>SA</span><div><b>System Administrator</b><small>Preview account</small></div></div></div></header>
     <div className="workspace-layout">
-      <aside className="side-nav"><div className="nav-caption">UNIVERSITY MANAGEMENT</div>{menu.map(item => <button key={item.section} className={adminSection === item.section ? "selected" : ""} onClick={() => { setAdminSection(item.section); setSearch(""); }}><span>{item.icon}</span>{item.section}</button>)}<div className="side-foot">ELRAZI E-EXAM PLATFORM<br/>Version 0.2 · Preview</div></aside>
+      <aside className="side-nav"><div className="nav-caption">UNIVERSITY MANAGEMENT</div>{menu.map(item => <button key={item.section} className={adminSection === item.section ? "selected" : ""} onClick={() => { navigateAdminSection(item.section); setSearch(""); }}><span>{item.icon}</span>{item.section}</button>)}<div className="side-foot">ELRAZI E-EXAM PLATFORM<br/>Version 0.2 · Preview</div></aside>
       <section className="workspace-content">
         <div className="page-heading"><div><div className="eyebrow">ELRAZI CONTROL CENTER / {adminSection.toUpperCase()}</div><h1>{adminSection}</h1><p>{sectionDescription(adminSection)}</p></div><div className="heading-date">SATURDAY · 05 DECEMBER 2026</div></div>
         {notice && <div className="toast">{notice}</div>}
-        {adminSection === "Overview" && <Overview students={students} questions={questions} exams={exams} identityStatus={identityStatus} onNavigate={setAdminSection} />}
+        {adminSection === "Overview" && <Overview students={students} questions={questions} exams={exams} identityStatus={identityStatus} onNavigate={navigateAdminSection} />}
         {adminSection === "Students" && <section className="panel"><div className="panel-toolbar"><div><h2>Student directory</h2><p>Search and inspect registered student records.</p></div><div className="toolbar-actions"><button className="outline-btn" onClick={() => setShowBulkImport(true)}>⇧ Bulk CSV import</button><button className="primary-btn" onClick={() => {setEditingStudent(null);setShowStudentForm(true);}}>＋ Add student</button></div></div><SearchBox value={search} onChange={value=>{setSearch(value);setStudentPage(1);}} placeholder="Search by name, university number, college or batch..." /><div className="student-filter-row"><label>Faculty<select value={studentCollegeFilter} onChange={e=>{setStudentCollegeFilter(e.target.value);setStudentPage(1);}}><option>All faculties</option>{demoProgrammes.map(p=><option key={p.code}>{p.college}</option>)}</select></label><label>Academic year<select value={studentYearFilter} onChange={e=>{setStudentYearFilter(e.target.value);setStudentPage(1);}}><option>All years</option>{yearLabels.map(y=><option key={y}>{y}</option>)}</select></label><label>Status<select value={studentStatusFilter} onChange={e=>{setStudentStatusFilter(e.target.value);setStudentPage(1);}}><option>All statuses</option><option>Active</option><option>Suspended</option><option>Pending</option></select></label><button className="soft-btn" onClick={()=>{setSearch("");setStudentCollegeFilter("All faculties");setStudentYearFilter("All years");setStudentStatusFilter("All statuses");setStudentPage(1);}}>Clear filters</button></div><DataTable headers={["Student", "University number", "College", "Academic year", "Batch", "Status", "Action"]}>{visibleStudents.map(s => <tr key={s.id}><td><b>{s.name}</b><small>{s.id}</small></td><td>{s.number}</td><td>{s.college}</td><td>{s.year}</td><td>{s.batch}</td><td><Status>{s.status}</Status></td><td><button className="table-action" onClick={()=>{setEditingStudent(s);setShowStudentForm(true);}}>Edit</button></td></tr>)}</DataTable><div className="pagination-bar"><span>Showing {filteredStudents.length===0?0:(studentPage-1)*studentPageSize+1}–{Math.min(studentPage*studentPageSize,filteredStudents.length)} of {filteredStudents.length.toLocaleString()} matching records · {students.length.toLocaleString()} total demo students</span><div><label>Rows <select value={studentPageSize} onChange={e=>{setStudentPageSize(Number(e.target.value));setStudentPage(1);}}><option value={25}>25</option><option value={50}>50</option><option value={100}>100</option></select></label><button disabled={studentPage<=1} onClick={()=>setStudentPage(v=>Math.max(1,v-1))}>Previous</button><b>Page {studentPage} / {studentPageCount}</b><button disabled={studentPage>=studentPageCount} onClick={()=>setStudentPage(v=>Math.min(studentPageCount,v+1))}>Next</button></div></div></section>}
         {adminSection === "Academic Structure" && <AcademicStructure onNotice={flash} />}
         {adminSection === "Identity Review" && <section className="panel"><div className="panel-toolbar"><div><h2>Identity verification queue</h2><p>Only authorized reviewers should access submitted identity evidence.</p></div><Status>2 pending</Status></div><div className="identity-warning">Privacy boundary: this preview contains no identity documents, photographs or biometric data. Production review requires private encrypted storage and audited access.</div>{["ST-0003 · Demo Student Three","ST-0005 · Demo Student Five"].map((name,i)=><div className="review-card" key={name}><div className="review-avatar">ID</div><div className="review-main"><b>{name}</b><small>Document submitted · {i===0?"National identity card":"Passport"} · Received {i===0?"Today":"Yesterday"}</small><Status>{identityStatus[i]}</Status></div><div className="review-actions"><button className="outline-btn" onClick={()=>flash("No real document is attached in demo mode.")}>View evidence</button><button className="primary-btn" onClick={()=>setIdentityStatus(v=>v.map((x,j)=>j===i?"Approved in demo":x))}>Approve demo</button><button className="soft-btn" onClick={()=>setIdentityStatus(v=>v.map((x,j)=>j===i?"Resubmission requested":x))}>Request resubmission</button></div></div>)}</section>}
