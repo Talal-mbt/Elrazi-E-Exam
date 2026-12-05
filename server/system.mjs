@@ -20,8 +20,8 @@ import { createDatabaseContext } from "./db/transaction-context.mjs";
 import { createRateLimiter } from "./http/rate-limiter.mjs";
 
 /**
- * Compose the complete API from a trusted PostgreSQL pool and university OIDC verifier.
- * The verifier is deliberately injected; no development or bypass verifier is provided.
+ * Compose the exam API around first-party Elrazi local identity accounts.
+ * Staff TOTP requires an injected KMS-backed envelope provider; no local key fallback exists.
  */
 export function createElraziSystem({ pool, encryptionProvider = null, passwordHasher = createPasswordHasher(), env = process.env }) {
   if (!pool || typeof pool.query !== "function" || typeof pool.connect !== "function") {
