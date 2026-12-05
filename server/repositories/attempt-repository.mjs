@@ -17,11 +17,17 @@ export function createAttemptRepository(pool) {
       const client = await pool.connect();
       try {
         await client.query("BEGIN");
+        // Serialize only competing starts for this same student/exam pair.
+        // Avoid a global examination lock that would bottleneck all candidates.
+        await client.query(
+          "SELECT pg_advisory_xact_lock(hashtextextended($1::text || ':' || $2::text, 0))",
+          [studentId, examinationId]
+        );
         const examResult = await client.query(`
           SELECT id, course_offering_id, title, question_count, duration_seconds,
                  opens_at, closes_at, max_attempts, status, selection_mode,
                  question_order_randomized, option_order_randomized
-          FROM examinations WHERE id = $1 FOR UPDATE
+          FROM examinations WHERE id = $1
         `, [examinationId]);
         const exam = examResult.rows?.[0];
         if (!exam) throw fail("EXAM_NOT_FOUND");
