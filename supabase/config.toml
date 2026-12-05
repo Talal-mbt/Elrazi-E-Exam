@@ -1,0 +1,4 @@
+project_id = "elrazi-e-exam"
+
+[functions.exam-action]
+verify_jwt = false
