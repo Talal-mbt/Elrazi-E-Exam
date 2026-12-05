@@ -1,0 +1,9 @@
+{
+  "name": "Elrazi University E-Exam",
+  "short_name": "Elrazi E-Exam",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f4f8fd",
+  "theme_color": "#073f86",
+  "icons": []
+}
