@@ -29,11 +29,11 @@ test("readiness fails closed until database configuration exists", async () => {
   });
 });
 
-test("readiness remains blocked until database connectivity is implemented", async () => {
+test("readiness does not trust a connection string without a pool", async () => {
   await withServer({ env: { DATABASE_URL: "postgresql://configured-placeholder" } }, async (base) => {
     const response = await fetch(`${base}/health/ready`);
     assert.equal(response.status, 503);
-    assert.equal((await response.json()).checks.database, "configured_not_verified");
+    assert.equal((await response.json()).checks.database, "configured_not_connected");
   });
 });
 
@@ -41,5 +41,21 @@ test("unknown routes and unsupported methods are rejected", async () => {
   await withServer({ env: {} }, async (base) => {
     assert.equal((await fetch(`${base}/unknown`)).status, 404);
     assert.equal((await fetch(`${base}/health/live`, { method: "POST" })).status, 405);
+  });
+});
+
+test("readiness succeeds only after the database pool answers a query", async () => {
+  await withServer({ env: { DATABASE_URL: "configured" }, databasePool: { query: async () => ({ rows: [{ "?column?": 1 }] }) } }, async (base) => {
+    const response = await fetch(`${base}/health/ready`);
+    assert.equal(response.status, 200);
+    assert.equal((await response.json()).checks.database, "connected");
+  });
+});
+
+test("readiness hides database failure details", async () => {
+  await withServer({ env: {}, databasePool: { query: async () => { throw new Error("private connection details"); } } }, async (base) => {
+    const response = await fetch(`${base}/health/ready`);
+    assert.equal(response.status, 503);
+    assert.equal((await response.json()).checks.database, "unavailable");
   });
 });
