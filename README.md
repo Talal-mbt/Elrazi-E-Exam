@@ -75,6 +75,23 @@ npm run test
 
 The target architecture is a stateless web application with PostgreSQL, server-side exam commands, private object storage and monitored background jobs. The final hosting provider and production secrets have not yet been configured.
 
+
+### AWS KMS configuration
+
+The API supports AWS KMS envelope encryption for staff TOTP secrets and keyed fingerprints. Configure two distinct customer-managed KMS keys:
+
+- `ELRAZI_KMS_DATA_KEY_ID`: symmetric encryption key that permits `kms:GenerateDataKey` and `kms:Decrypt`.
+- `ELRAZI_KMS_FINGERPRINT_KEY_ID`: HMAC_256 key that permits `kms:GenerateMac`.
+- `AWS_REGION`: the region containing both keys.
+
+The runtime uses the AWS SDK default credential provider chain. In production, prefer a workload IAM role with least-privilege access to only these two keys; do not create or commit long-lived access keys. The data-encryption key and fingerprint key must be different KMS keys. Bind key policies to the API workload role, restrict key administration separately, enable rotation where supported, and retain old key versions for decryption during rotation.
+
+Production startup now fails closed when the AWS KMS settings are absent or incomplete. The final AWS region and hosting provider remain deployment decisions; keep the API and KMS keys geographically close and confirm university data-residency requirements before creating non-movable KMS keys. KMS setup alone does not complete staff MFA enrollment, account provisioning, IP-based pre-authentication throttling, or production readiness.
+
+## Isolated synthetic demo workspace
+
+A separate in-memory simulator supports synthetic student imports, identity review, question author/reviewer workflows, exam lifecycle, student attempts, grading, gated results, audited exports and reset. It refuses to run in production and requires explicit development-only flags. See [docs/demo-workspace.md](docs/demo-workspace.md). It is not connected to GitHub Pages or the live authenticated Control Center and must never receive real university data.
+
 ## Separation from other projects
 
 This repository contains no Ultimate Medical accounts, subscription data, question bank, credentials, Firebase configuration or production secrets. Elrazi Digital Core remains a separate system; future integration must use an explicitly authorized API contract.
@@ -88,9 +105,9 @@ The repository now contains tested domain/service foundations for identity revie
 
 This repository is not yet a production exam service. The following must be configured and verified before real student data or live exams are enabled:
 
-1. Select and configure the university-approved OIDC identity provider; implement its cryptographic verifier and provision student/staff identity links.
+1. Provision first-party local student/staff identity accounts only from verified university records; complete staff TOTP enrollment and connect the KMS-backed encryption adapter before staff access is enabled.
 2. Provision PostgreSQL, apply migrations in order, configure secrets, backups, monitoring, and private evidence storage.
-3. Connect the protected route composition root to a real PostgreSQL pool and verified OIDC token verifier; add rate limits, CSRF/origin policy where applicable, and operational monitoring.
+3. Connect the protected API to the production PostgreSQL pool and least-privilege runtime role; finish pre-authentication IP throttling, production KMS configuration, login abuse alerts and operational monitoring.
 4. Complete bulk question-bank import, production student/admin screens, and verified academic data import.
 5. Complete secure document capture/OCR/liveness provider integration, human review UI, verified deletion worker, and retention policy.
 6. Run security review, accessibility/device tests, recovery tests, and load tests at the target concurrency before launch.
@@ -131,7 +148,7 @@ These migrations have not been applied to a live database. Back up and test them
 - Responsive Elrazi Control Center modules: overview, students, academic structure, identity review, question bank, examinations, private result review, staff/roles, audit log and settings.
 - Local preview forms for student records, sourced MCQ drafts (4–5 options, answer key and explanation), and examination drafts (fixed/random pool, attempt limit and independent question/option randomization).
 - Examination interface preview with answer selection, question navigation, review flags and a visible countdown.
-- Typed API client in `src/lib/api.ts` for student and administrator endpoints. Bearer tokens remain in memory; production authentication still requires OIDC integration.
+- Typed API client in `src/lib/api.ts` for student and administrator endpoints. The server now has first-party cookie-session login/session/logout/password routes; the desktop-first sign-in and forced-password-change screens now use the cookie-session client; visual browser review and staff MFA enrollment remain outstanding.
 - Every preview is explicitly marked as demonstration data. Preview actions do not create official student records, verify identity, submit official answers or publish real results.
 
 Frontend workflow and production connection requirements: [docs/frontend-workflows.md](docs/frontend-workflows.md).
@@ -152,7 +169,7 @@ The migration runner uses a PostgreSQL advisory lock and records migration check
 
 ### API composition and identity review
 
-`server/system.mjs` composes the PostgreSQL repositories and protected services into one API server when supplied with a real database pool and the university-approved OIDC token verifier. No demo verifier or bypass login is included. The ordinary scaffold does not activate this composition until those trusted dependencies are configured.
+`server/system.mjs` composes the PostgreSQL repositories and protected services around first-party Elrazi identity accounts. The API exposes local login, session, logout and forced-password-change routes. Browser sessions use opaque server-side token digests, HttpOnly session cookies, a readable CSRF cookie, origin checks, CSRF validation, idle/absolute expiry and revocation. Staff sign-in fails closed until MFA enrollment and a KMS-backed TOTP encryption adapter are connected; the sign-in UI, account provisioning and pre-authentication IP throttling remain incomplete. No demo verifier or bypass login is included.
 
 Identity review decisions are exposed at `POST /v1/admin/identity-cases/{caseId}/decision`. The reviewer identity and academic scope are derived server-side; unlinked cases require university-wide reviewer permission.
 
@@ -164,3 +181,10 @@ Identity review decisions are exposed at `POST /v1/admin/identity-cases/{caseId}
 - The import and cutover procedure is documented in [docs/data-import-runbook.md](docs/data-import-runbook.md). The university's official spreadsheet headers and academic hierarchy must be mapped before any real import.
 - A fictitious academic reference dataset is available only for a dedicated database whose name includes a `demo` segment. After migrations, run `npm run db:seed:demo` only with `ELRAZI_ENV=development` and `ELRAZI_DEMO_SEED_CONFIRM=CONFIRM_DEMO_ONLY`. The seed runner checks the actual database name and creates no real student, identity or staff records. For reset, recreate the disposable demo database.
 - No real student data has been loaded and no live database has been configured.
+
+
+## 2026 reference architecture and quality standard
+
+The product and engineering direction is documented in [Elrazi 2026 Reference Architecture](docs/architecture/ELRAZI-2026-REFERENCE-ARCHITECTURE.md). It consolidates the lessons to adopt from Inspera Assessment, TAO Testing and Moodle Quiz into Elrazi-specific workflows, role separation, question governance, exam lifecycle, security boundaries, capacity testing and staged delivery gates.
+
+The shared UI stylesheet now includes the initial Elrazi design tokens and accessibility foundations (visible keyboard focus, reduced-motion handling and forced-colors support). This is a foundation for incremental component-level adoption, not a claim that every screen is already WCAG 2.2 AA compliant.

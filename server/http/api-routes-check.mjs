@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { Readable } from "node:stream";
 import { createApiRouteHandler } from "./api-routes.mjs";
 
-function res() { return { status:0, body:"", writeHead(s){this.status=s;}, setHeader(){}, end(b){this.body=b;} }; }
+function res() { return { status:0, body:"", headers:{}, writeHead(s){this.status=s;}, setHeader(name,value){this.headers[name]=value;}, end(b){this.body=b;} }; }
 
 test("student profile route uses verified principal", async () => {
   let principalSeen;
@@ -199,4 +199,89 @@ test("admin course offering and scoped examination catalogues use authenticated 
     assert.equal(seen.at(-1)[1], "staff-1");
   }
   assert.equal(seen[1][2], offeringId);
+});
+
+test("inactive or unlinked university accounts return HTTP 403", async () => {
+  const handler = createApiRouteHandler({
+    authenticationService: {
+      authenticateAuthorizationHeader: async () => {
+        throw Object.assign(new Error("ACCOUNT_INACTIVE_OR_UNLINKED"), { code: "ACCOUNT_INACTIVE_OR_UNLINKED" });
+      }
+    },
+    attemptService: {}, studentPortalService: { profile: async () => ({}) },
+    questionService: {}, examinationService: {}, resultService: {}, identityReviewService: {}
+  });
+  const req = Object.assign(Readable.from([]), {
+    method: "GET", url: "/v1/me/academic-profile", headers: { authorization: "Bearer unlinked" }
+  });
+  const response = res();
+  await handler(req, response);
+  assert.equal(response.status, 403);
+  assert.equal(JSON.parse(response.body).error, "ACCOUNT_INACTIVE_OR_UNLINKED");
+});
+
+test("local login issues HttpOnly session and readable CSRF cookies without returning raw tokens", async () => {
+  const sessionToken = "A".repeat(43);
+  const csrfToken = "B".repeat(43);
+  const handler = createApiRouteHandler({
+    authenticationService: {
+      login: async () => ({
+        sessionToken, csrfToken, principal: { type: "STUDENT", studentId: "student-1" },
+        authLevel: "PASSWORD", mustChangePassword: true,
+        idleExpiresAt: "2026-12-05T22:00:00.000Z", absoluteExpiresAt: "2026-12-06T09:00:00.000Z"
+      })
+    },
+    attemptService: {}, studentPortalService: {}, questionService: {}, examinationService: {}, resultService: {}, identityReviewService: {}
+  });
+  const req = Object.assign(Readable.from([Buffer.from(JSON.stringify({ identifier: "student-1", password: "temporary-password" }))]), {
+    method: "POST", url: "/v1/auth/login", headers: {}
+  });
+  const response = res();
+  await handler(req, response);
+  assert.equal(response.status, 200);
+  assert.equal(JSON.parse(response.body).data.mustChangePassword, true);
+  assert.equal(response.body.includes(sessionToken), false);
+  assert.equal(response.headers["set-cookie"].length, 2);
+  assert.match(response.headers["set-cookie"][0], /HttpOnly/);
+  assert.match(response.headers["set-cookie"][1], /elrazi_csrf=/);
+});
+
+test("local password-change endpoint is reachable with an authenticated session", async () => {
+  let received;
+  const handler = createApiRouteHandler({
+    authenticationService: {
+      authenticateRequest: async () => ({ principal: { type: "STUDENT", studentId: "student-1" }, sessionId: "session-1", mustChangePassword: true }),
+      changePassword: async (input) => { received = input; return { changed: true, mustChangePassword: false }; }
+    },
+    attemptService: {}, studentPortalService: {}, questionService: {}, examinationService: {}, resultService: {}, identityReviewService: {}
+  });
+  const req = Object.assign(Readable.from([Buffer.from(JSON.stringify({ currentPassword: "temporary-password", newPassword: "new-strong-password" }))]), {
+    method: "POST", url: "/v1/auth/password", headers: {}
+  });
+  const response = res();
+  await handler(req, response);
+  assert.equal(response.status, 200);
+  assert.equal(received.sessionId, "session-1");
+  assert.equal(received.currentPassword, "temporary-password");
+  assert.equal(received.newPassword, "new-strong-password");
+});
+
+test("local session endpoint returns identity state without exposing session credentials", async () => {
+  const sessionToken = "C".repeat(43);
+  const handler = createApiRouteHandler({
+    authenticationService: {
+      authenticateRequest: async () => ({
+        principal: { type: "STUDENT", studentId: "student-2" }, authLevel: "PASSWORD",
+        sessionToken, csrfToken: "D".repeat(43), mustChangePassword: false
+      })
+    },
+    attemptService: {}, studentPortalService: {}, questionService: {}, examinationService: {}, resultService: {}, identityReviewService: {}
+  });
+  const req = Object.assign(Readable.from([]), { method: "GET", url: "/v1/auth/session", headers: {} });
+  const response = res();
+  await handler(req, response);
+  assert.equal(response.status, 200);
+  assert.equal(JSON.parse(response.body).data.principal.studentId, "student-2");
+  assert.equal(response.body.includes(sessionToken), false);
+  assert.equal(response.headers["set-cookie"].length, 2);
 });

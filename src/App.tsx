@@ -1,7 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
+import StudentPortalPreview from "./preview/StudentPortalPreview";
+import ExamPreview from "./preview/ExamPreview";
+import { Logo, PreviewNotice, Status } from "./preview/PreviewPrimitives";
 import AdminOperationsPanel from "./components/AdminOperationsPanel";
 import StudentOperationsPortal from "./components/StudentOperationsPortal";
-import { hasApiAccessToken } from "./lib/api";
+import { authApi, clearApiAccessToken, getApiSession, hasApiAccessToken, type AuthSession } from "./lib/api";
+import SignInPage from "./components/SignInPage";
+import PasswordChangePage from "./components/PasswordChangePage";
+import { appRouteHash, resolveAppRoute } from "./lib/route-map";
 
 type Section = "Overview" | "Students" | "Academic Structure" | "Identity Review" | "Question Bank" | "Examinations" | "Results Review" | "Staff & Roles" | "Audit Log" | "Settings";
 type Student = { id: string; name: string; number: string; college: string; year: string; status: "Active" | "Pending" | "Suspended"; batch: string };
@@ -56,15 +62,25 @@ const menu: { section: Section; icon: string }[] = [
   { section: "Results Review", icon: "✓" }, { section: "Staff & Roles", icon: "♧" }, { section: "Audit Log", icon: "≡" }, { section: "Settings", icon: "⚙" }
 ];
 
-function Logo({ compact = false }: { compact?: boolean }) {
-  return <div className={compact ? "brand-lockup compact" : "brand-lockup"}><img src="/assets/elrazi-logo.webp" alt="Elrazi University crest" /><div><strong>جامعة الرازي</strong><span>ELRAZI UNIVERSITY</span></div></div>;
+function getInitialView(): "student" | "admin" | "exam" {
+  return resolveAppRoute(window.location.hash, window.location.search).surface;
 }
-function PreviewNotice() { return <div className="demo-strip"><span>DEMO ENVIRONMENT</span> Sample data only · Not connected to official student records</div>; }
-function Status({ children }: { children: string }) { return <span className={"status-pill " + children.toLowerCase().replaceAll(" ", "-")}>{children}</span>; }
+function updatePreviewView(view: "student" | "admin" | "exam", section?: Section) {
+  window.location.hash = appRouteHash(view, section);
+}
+function getInitialAdminSection(): Section {
+  return resolveAppRoute(window.location.hash, window.location.search).adminSection;
+}
 
 export default function App() {
-  const [surface, setSurface] = useState<"student" | "admin">("student");
-  const [adminSection, setAdminSection] = useState<Section>("Overview");
+  const [surface, setSurface] = useState<"student" | "admin">(() => getInitialView() === "admin" ? "admin" : "student");
+  const [authSession, setAuthSession] = useState<AuthSession | null>(() => getApiSession());
+  const [authChecked, setAuthChecked] = useState(false);
+  const [adminSection, setAdminSection] = useState<Section>(() => getInitialAdminSection());
+  function navigateAdminSection(section: Section) {
+    setAdminSection(section);
+    updatePreviewView("admin", section);
+  }
   const [students, setStudents] = useState(initialStudents);
   const [questions, setQuestions] = useState(initialQuestions);
   const [exams, setExams] = useState(initialExams);
@@ -82,7 +98,39 @@ export default function App() {
   const [notice, setNotice] = useState("");
   const [identityStatus, setIdentityStatus] = useState(["Pending review", "Pending review"]);
   const [published, setPublished] = useState(false);
-  const [examMode, setExamMode] = useState(false);
+  const [examMode, setExamMode] = useState(() => getInitialView() === "exam");
+  useEffect(() => {
+    let active = true;
+    authApi.session().then((session) => {
+      if (!active) return;
+      setAuthSession(session);
+      const target = session.principal.type === "STAFF" ? "admin" : "student";
+      setSurface(target);
+      if (window.location.hash === "#/login" || !window.location.hash) updatePreviewView(target, target === "admin" ? "Overview" : undefined);
+    }).catch(() => {
+      if (active) { clearApiAccessToken(); setAuthSession(null); }
+    }).finally(() => { if (active) setAuthChecked(true); });
+    return () => { active = false; };
+  }, []);
+  useEffect(() => {
+    const syncRoute = () => {
+      if (window.location.hash === "#/login") { setSurface("student"); setExamMode(false); return; }
+      const route = resolveAppRoute(window.location.hash, window.location.search);
+      let nextSurface: "student" | "admin" = route.surface === "admin" ? "admin" : "student";
+      if (authSession?.principal.type === "STUDENT" && nextSurface === "admin") nextSurface = "student";
+      if (authSession?.principal.type === "STAFF" && nextSurface === "student") nextSurface = "admin";
+      setSurface(nextSurface);
+      setAdminSection(route.adminSection);
+      if (authSession && nextSurface !== route.surface) updatePreviewView(nextSurface, nextSurface === "admin" ? "Overview" : undefined);
+      setExamMode(route.surface === "exam");
+    };
+    window.addEventListener("hashchange", syncRoute);
+    window.addEventListener("popstate", syncRoute);
+    return () => {
+      window.removeEventListener("hashchange", syncRoute);
+      window.removeEventListener("popstate", syncRoute);
+    };
+  }, [authSession]);
   const filteredStudents = useMemo(() => students.filter(s => [s.name, s.number, s.college, s.batch].join(" ").toLowerCase().includes(search.toLowerCase()) && (studentCollegeFilter === "All faculties" || s.college === studentCollegeFilter) && (studentYearFilter === "All years" || s.year === studentYearFilter) && (studentStatusFilter === "All statuses" || s.status === studentStatusFilter)), [students, search, studentCollegeFilter, studentYearFilter, studentStatusFilter]);
   const studentPageCount = Math.max(1, Math.ceil(filteredStudents.length / studentPageSize));
   const visibleStudents = useMemo(() => filteredStudents.slice((studentPage - 1) * studentPageSize, studentPage * studentPageSize), [filteredStudents, studentPage, studentPageSize]);
@@ -90,16 +138,60 @@ export default function App() {
   const filteredExams = useMemo(() => exams.filter(e => [e.title, e.subject, e.id].join(" ").toLowerCase().includes(search.toLowerCase())), [exams, search]);
   function flash(message: string) { setNotice(message); window.setTimeout(() => setNotice(""), 2800); }
 
-  if (examMode) return <ExamPreview onExit={() => setExamMode(false)} />;
-  if (surface === "student") return hasApiAccessToken() ? <StudentOperationsPortal onAdmin={() => setSurface("admin")} /> : <StudentPortal onAdmin={() => setSurface("admin")} onStartExam={() => setExamMode(true)} />;
-  return <main className="workspace"><PreviewNotice />
-    <header className="workspace-top"><Logo /><div className="top-actions"><span className="secure-label">◈ University workspace</span><button className="outline-btn" onClick={() => setSurface("student")}>Student Portal ↗</button><div className="user-chip"><span>SA</span><div><b>System Administrator</b><small>Preview account</small></div></div></div></header>
+  const handleAuthenticated = (session: AuthSession) => {
+    setAuthSession(session);
+    const target = session.principal.type === "STAFF" ? "admin" : "student";
+    setSurface(target);
+    setExamMode(false);
+    updatePreviewView(target, target === "admin" ? "Overview" : undefined);
+  };
+  const handleSignOut = async () => {
+    try {
+      await authApi.logout();
+      setAuthSession(null);
+      setSurface("student");
+      window.location.hash = "#/login";
+    } catch {
+      setNotice("Sign out could not be completed. Please retry.");
+    }
+  };
+  if (window.location.hash === "#/login" && !hasApiAccessToken()) return authChecked
+    ? <SignInPage onAuthenticated={handleAuthenticated} />
+    : <main className="auth-site"><section className="auth-form-panel"><div className="auth-card">Checking your existing university session…</div></section></main>;
+  if (authSession?.mustChangePassword) return <PasswordChangePage onComplete={() => {
+    const updated = getApiSession();
+    if (updated) setAuthSession(updated);
+    updatePreviewView(authSession.principal.type === "STAFF" ? "admin" : "student", authSession.principal.type === "STAFF" ? "Overview" : undefined);
+  }} />;
+  if (examMode && !authSession) return <ExamPreview onExit={() => { setExamMode(false); setSurface("student"); updatePreviewView("student"); }} />;
+  if (surface === "student") return hasApiAccessToken()
+    ? <StudentOperationsPortal onSignOut={handleSignOut} />
+    : <StudentPortalPreview onAdmin={() => { setSurface("admin"); updatePreviewView("admin"); }} onStartExam={() => { setExamMode(true); updatePreviewView("exam"); }} onSignIn={() => { window.location.hash = "#/login"; }} />;
+
+  // Authenticated sessions must never fall through to the local mock-data workspace.
+  // Only modules backed by the authorized server API are exposed in this surface.
+  if (hasApiAccessToken()) return <main className="workspace">
+    <header className="workspace-top"><Logo /><div className="top-actions"><span className="secure-label">◈ Authenticated university workspace</span><button className="outline-btn" onClick={handleSignOut}>Sign out</button></div></header>
     <div className="workspace-layout">
-      <aside className="side-nav"><div className="nav-caption">UNIVERSITY MANAGEMENT</div>{menu.map(item => <button key={item.section} className={adminSection === item.section ? "selected" : ""} onClick={() => { setAdminSection(item.section); setSearch(""); }}><span>{item.icon}</span>{item.section}</button>)}<div className="side-foot">ELRAZI E-EXAM PLATFORM<br/>Version 0.2 · Preview</div></aside>
+      <aside className="side-nav"><div className="nav-caption">ELRAZI CONTROL CENTER</div>{menu.map(item => <button key={item.section} className={adminSection === item.section ? "selected" : ""} onClick={() => navigateAdminSection(item.section)}><span>{item.icon}</span>{item.section}</button>)}<div className="side-foot">ELRAZI E-EXAM PLATFORM<br/>Authenticated workspace</div></aside>
+      <section className="workspace-content">
+        <div className="page-heading"><div><div className="eyebrow">ELRAZI CONTROL CENTER / {adminSection.toUpperCase()}</div><h1>{adminSection}</h1><p>{sectionDescription(adminSection)}</p></div></div>
+        {adminSection === "Question Bank" && <AdminOperationsPanel mode="questions" />}
+        {adminSection === "Examinations" && <AdminOperationsPanel mode="exams" />}
+        {adminSection === "Results Review" && <AdminOperationsPanel mode="results" />}
+        {!["Question Bank", "Examinations", "Results Review"].includes(adminSection) && <section className="panel"><div className="panel-toolbar"><div><h2>{adminSection}</h2><p>This module is not connected to the production API yet. Demo records are intentionally hidden in authenticated sessions.</p></div></div><div className="identity-warning">No mock data is shown here. This section will become available after its server-side services, scoped permissions and audit events are implemented and tested.</div></section>}
+      </section>
+    </div>
+  </main>;
+
+  return <main className="workspace"><PreviewNotice />
+    <header className="workspace-top"><Logo /><div className="top-actions"><span className="secure-label">◈ University workspace</span><button className="outline-btn" onClick={() => { window.location.hash = "#/login"; }}>University sign in</button><button className="outline-btn" onClick={() => { setSurface("student"); updatePreviewView("student"); }}>Student Portal ↗</button><div className="user-chip"><span>SA</span><div><b>System Administrator</b><small>Preview account</small></div></div></div></header>
+    <div className="workspace-layout">
+      <aside className="side-nav"><div className="nav-caption">EXAMINATION OPERATIONS</div>{menu.map(item => <button key={item.section} className={adminSection === item.section ? "selected" : ""} onClick={() => { navigateAdminSection(item.section); setSearch(""); }}><span>{item.icon}</span>{item.section}</button>)}<div className="side-foot">ELRAZI E-EXAM PLATFORM<br/>Version 0.2 · Preview</div></aside>
       <section className="workspace-content">
         <div className="page-heading"><div><div className="eyebrow">ELRAZI CONTROL CENTER / {adminSection.toUpperCase()}</div><h1>{adminSection}</h1><p>{sectionDescription(adminSection)}</p></div><div className="heading-date">SATURDAY · 05 DECEMBER 2026</div></div>
         {notice && <div className="toast">{notice}</div>}
-        {adminSection === "Overview" && <Overview students={students} questions={questions} exams={exams} identityStatus={identityStatus} onNavigate={setAdminSection} />}
+        {adminSection === "Overview" && <Overview students={students} questions={questions} exams={exams} identityStatus={identityStatus} onNavigate={navigateAdminSection} />}
         {adminSection === "Students" && <section className="panel"><div className="panel-toolbar"><div><h2>Student directory</h2><p>Search and inspect registered student records.</p></div><div className="toolbar-actions"><button className="outline-btn" onClick={() => setShowBulkImport(true)}>⇧ Bulk CSV import</button><button className="primary-btn" onClick={() => {setEditingStudent(null);setShowStudentForm(true);}}>＋ Add student</button></div></div><SearchBox value={search} onChange={value=>{setSearch(value);setStudentPage(1);}} placeholder="Search by name, university number, college or batch..." /><div className="student-filter-row"><label>Faculty<select value={studentCollegeFilter} onChange={e=>{setStudentCollegeFilter(e.target.value);setStudentPage(1);}}><option>All faculties</option>{demoProgrammes.map(p=><option key={p.code}>{p.college}</option>)}</select></label><label>Academic year<select value={studentYearFilter} onChange={e=>{setStudentYearFilter(e.target.value);setStudentPage(1);}}><option>All years</option>{yearLabels.map(y=><option key={y}>{y}</option>)}</select></label><label>Status<select value={studentStatusFilter} onChange={e=>{setStudentStatusFilter(e.target.value);setStudentPage(1);}}><option>All statuses</option><option>Active</option><option>Suspended</option><option>Pending</option></select></label><button className="soft-btn" onClick={()=>{setSearch("");setStudentCollegeFilter("All faculties");setStudentYearFilter("All years");setStudentStatusFilter("All statuses");setStudentPage(1);}}>Clear filters</button></div><DataTable headers={["Student", "University number", "College", "Academic year", "Batch", "Status", "Action"]}>{visibleStudents.map(s => <tr key={s.id}><td><b>{s.name}</b><small>{s.id}</small></td><td>{s.number}</td><td>{s.college}</td><td>{s.year}</td><td>{s.batch}</td><td><Status>{s.status}</Status></td><td><button className="table-action" onClick={()=>{setEditingStudent(s);setShowStudentForm(true);}}>Edit</button></td></tr>)}</DataTable><div className="pagination-bar"><span>Showing {filteredStudents.length===0?0:(studentPage-1)*studentPageSize+1}–{Math.min(studentPage*studentPageSize,filteredStudents.length)} of {filteredStudents.length.toLocaleString()} matching records · {students.length.toLocaleString()} total demo students</span><div><label>Rows <select value={studentPageSize} onChange={e=>{setStudentPageSize(Number(e.target.value));setStudentPage(1);}}><option value={25}>25</option><option value={50}>50</option><option value={100}>100</option></select></label><button disabled={studentPage<=1} onClick={()=>setStudentPage(v=>Math.max(1,v-1))}>Previous</button><b>Page {studentPage} / {studentPageCount}</b><button disabled={studentPage>=studentPageCount} onClick={()=>setStudentPage(v=>Math.min(studentPageCount,v+1))}>Next</button></div></div></section>}
         {adminSection === "Academic Structure" && <AcademicStructure onNotice={flash} />}
         {adminSection === "Identity Review" && <section className="panel"><div className="panel-toolbar"><div><h2>Identity verification queue</h2><p>Only authorized reviewers should access submitted identity evidence.</p></div><Status>2 pending</Status></div><div className="identity-warning">Privacy boundary: this preview contains no identity documents, photographs or biometric data. Production review requires private encrypted storage and audited access.</div>{["ST-0003 · Demo Student Three","ST-0005 · Demo Student Five"].map((name,i)=><div className="review-card" key={name}><div className="review-avatar">ID</div><div className="review-main"><b>{name}</b><small>Document submitted · {i===0?"National identity card":"Passport"} · Received {i===0?"Today":"Yesterday"}</small><Status>{identityStatus[i]}</Status></div><div className="review-actions"><button className="outline-btn" onClick={()=>flash("No real document is attached in demo mode.")}>View evidence</button><button className="primary-btn" onClick={()=>setIdentityStatus(v=>v.map((x,j)=>j===i?"Approved in demo":x))}>Approve demo</button><button className="soft-btn" onClick={()=>setIdentityStatus(v=>v.map((x,j)=>j===i?"Resubmission requested":x))}>Request resubmission</button></div></div>)}</section>}
@@ -229,17 +321,5 @@ function ExamForm({onClose,onSave}:{onClose:()=>void;onSave:(e:Exam)=>void}) {
     <div className="modal-actions"><button type="button" className="outline-btn" onClick={onClose}>Cancel</button><button className="primary-btn" type="submit">Save exam draft</button></div>
   </form></div>;
 }
-function StudentPortal({onAdmin,onStartExam}:{onAdmin:()=>void;onStartExam:()=>void}) {
-  const [active,setActive]=useState("Overview");
-  const [notice,setNotice]=useState("");
-  const nav=["Overview","Examinations","Notifications"];
-  return <main className="student-app"><PreviewNotice/><header className="student-top"><Logo/><div className="student-top-right"><span className="student-state">DEMO STUDENT SESSION</span><button className="outline-btn" onClick={onAdmin}>Control Center ↗</button></div></header><section className="student-welcome"><div><span className="eyebrow">STUDENT PORTAL</span><h1>Welcome back, Demo Student MED 2022 0001</h1><p>Your assigned examination services.</p></div><div className="student-id"><span>STUDENT NUMBER</span><b>DEMO-MED-2022-0001</b><small>Identity: Approved (sample)</small></div></section><div className="student-layout"><aside className="student-nav"><div className="student-avatar">DS</div><b>Demo Student MED 2022 0001</b><small>Medicine · Fifth Year</small>{nav.map((n,i)=><button key={n} className={active===n?"active":""} onClick={()=>setActive(n)}><span>{["⌂","▤","♧"][i]}</span>{n}</button>)}</aside><section className="student-content">{notice&&<div className="toast">{notice}</div>}{active==="Overview"&&<><div className="student-metrics"><div><small>Academic year</small><b>Fifth Year</b></div><div><small>Current semester</small><b>Semester 1</b></div><div><small>Registered courses</small><b>6 courses</b></div></div><div className="student-panels"><section className="panel"><h2>Upcoming examinations</h2><div className="list-row"><div className="list-icon">▤</div><div className="list-grow"><b>Obs and Gyne · Final Examination</b><small>12 December 2026 · 09:00 · 2 hours</small></div><Status>Scheduled</Status></div><button className="primary-btn" onClick={()=>setActive("Examinations")}>View examination details</button></section><section className="panel"><h2>Academic profile</h2><div className="profile-lines"><div><span>College</span><b>Medicine</b></div><div><span>Programme</span><b>MBBS</b></div><div><span>Batch</span><b>2022</b></div><div><span>Academic status</span><b>Active</b></div></div></section></div></>}{active==="Examinations"&&<section className="panel"><h2>My examinations</h2><div className="list-row"><div className="list-icon">▤</div><div className="list-grow"><b>Obs and Gyne · Final Examination</b><small>12 December 2026 · 09:00 · 200 questions · 2 hours</small></div><Status>Scheduled</Status><button className="outline-btn" onClick={()=>setNotice("This examination is a demonstration. Production eligibility will be checked by the server.")}>Details</button></div><div className="panel-note">The real exam start button appears only when identity, academic enrollment, exam assignment, availability and attempt limits are verified by the server.</div><button className="primary-btn" onClick={onStartExam}>Open exam interface preview</button></section>}{active==="Notifications"&&<section className="panel"><h2>Notifications</h2><div className="list-row"><div className="list-icon">♧</div><div className="list-grow"><b>Welcome to Elrazi Student Portal</b><small>Preview notification · Today</small></div></div></section>}</section></div></main>;
-}
-function ExamPreview({onExit}:{onExit:()=>void}) {
-  const [question,setQuestion]=useState(1); const [answers,setAnswers]=useState<Record<number,string>>({}); const [flagged,setFlagged]=useState<number[]>([]); const [remaining,setRemaining]=useState(7200); const [submitted,setSubmitted]=useState(false);
-  useEffect(()=>{ if(submitted) return; const timer=window.setInterval(()=>setRemaining(v=>Math.max(0,v-1)),1000); return ()=>window.clearInterval(timer); },[submitted]);
-  const stem=question===1?"A 28-year-old woman at 32 weeks of gestation presents with painless vaginal bleeding. Ultrasound shows a low-lying placenta. What is the most appropriate next step?":"Demonstration question slot. Approved examination content will be loaded securely from the university question bank.";
-  const options=question===1?["Immediate delivery","Avoid digital vaginal examination and assess maternal and fetal status","Start antibiotics","Induce labour","Discharge without assessment"]:["Demonstration option A","Demonstration option B","Demonstration option C","Demonstration option D"];
-  const answered=Object.keys(answers).length;
-  return <main className="exam-preview"><PreviewNotice/><header className="exam-preview-head"><Logo/><div><b>Demo Student · 2022-0001</b><small>Obs and Gyne · Final Examination</small><strong>{Math.floor(remaining/3600).toString().padStart(2,"0")}:{Math.floor(remaining%3600/60).toString().padStart(2,"0")}:{(remaining%60).toString().padStart(2,"0")}</strong></div><button className="outline-btn" onClick={onExit}>Exit preview</button></header><div className="exam-preview-meta"><b>Question {question} of 200</b><span>{answered} answered</span><span>2 hours</span></div><section className="exam-question-panel"><div className="exam-q-top"><span>QUESTION {question}</span><button className="outline-btn" onClick={()=>setFlagged(v=>v.includes(question)?v.filter(x=>x!==question):[...v,question])}>{flagged.includes(question)?"★ Marked":"☆ Mark for review"}</button></div><h1>{stem}</h1><div className="exam-options">{options.map((o,i)=><label key={i} className={answers[question]===String(i)?"chosen":""}><input type="radio" name={"q"+question} checked={answers[question]===String(i)} onChange={()=>setAnswers(v=>({...v,[question]:String(i)}))}/><b>{String.fromCharCode(65+i)}.</b>{o}</label>)}</div></section><div className="exam-preview-actions"><button className="outline-btn" disabled={question===1} onClick={()=>setQuestion(v=>v-1)}>← Previous</button><div className="exam-mini-nav">{[1,2,3,4,5,6,7,8,9,10].map(n=><button key={n} className={question===n?"current":answers[n]!==undefined?"done":""} onClick={()=>setQuestion(n)}>{n}</button>)}</div>{question===200?<button className="primary-btn" onClick={()=>setSubmitted(true)}>Submit examination</button>:<button className="primary-btn" onClick={()=>setQuestion(v=>v+1)}>Next question →</button>}</div>{submitted&&<div className="modal-backdrop"><section className="modal-card"><h2>Demo attempt submitted</h2><p>This preview does not create or publish an official result.</p><button className="primary-btn" onClick={onExit}>Return to portal</button></section></div>}</main>;
-}
+
+

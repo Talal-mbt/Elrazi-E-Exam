@@ -10,11 +10,12 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "start:api": "node server/index.mjs",
-    "test:api": "node --test server/http/security-headers-check.mjs server/http/origin-guard-check.mjs server/http/rate-limiter-check.mjs server/health-check.mjs server/domain/import-validation-check.mjs server/db/demo-seed-guard-check.mjs server/services/data-import-service-check.mjs server/repositories/data-import-repository-check.mjs server/domain/exam-eligibility-check.mjs server/services/exam-eligibility-service-check.mjs server/repositories/student-repository-check.mjs server/domain/grading-check.mjs server/repositories/result-repository-check.mjs server/domain/rbac-check.mjs server/domain/identity-workflow-check.mjs server/repositories/identity-repository-check.mjs server/services/identity-review-service-check.mjs server/services/result-service-check.mjs server/services/attempt-service-check.mjs server/auth/authentication-check.mjs server/auth/oidc-token-verifier-check.mjs server/http/attempt-routes-check.mjs server/repositories/attempt-repository-check.mjs server/domain/question-validation-check.mjs server/repositories/question-repository-check.mjs server/services/question-service-check.mjs server/domain/exam-validation-check.mjs server/services/student-portal-service-check.mjs server/http/api-routes-check.mjs server/workers/deadline-worker-check.mjs server/services/examination-service-check.mjs server/db/migrate-check.mjs server/db/pool-check.mjs server/db/transaction-context-check.mjs server/system-check.mjs server/security/envelope-encryption-provider-check.mjs server/services/data-import-review-service-check.mjs server/repositories/data-import-review-repository-check.mjs server/db/demo-seed-contract-check.mjs",
+    "test:api": "node --test server/http/security-headers-check.mjs server/http/origin-guard-check.mjs server/http/rate-limiter-check.mjs server/health-check.mjs server/domain/import-validation-check.mjs server/db/demo-seed-guard-check.mjs server/services/data-import-service-check.mjs server/repositories/data-import-repository-check.mjs server/domain/exam-eligibility-check.mjs server/services/exam-eligibility-service-check.mjs server/repositories/student-repository-check.mjs server/domain/grading-check.mjs server/repositories/result-repository-check.mjs server/domain/rbac-check.mjs server/domain/identity-workflow-check.mjs server/repositories/identity-repository-check.mjs server/services/identity-review-service-check.mjs server/services/result-service-check.mjs server/services/attempt-service-check.mjs server/auth/local-session-check.mjs server/auth/password-hasher-check.mjs server/auth/totp-check.mjs server/auth/authentication-check.mjs server/auth/local-authentication-check.mjs server/auth/oidc-token-verifier-check.mjs server/http/attempt-routes-check.mjs server/repositories/attempt-repository-check.mjs server/domain/question-validation-check.mjs server/repositories/question-repository-check.mjs server/services/question-service-check.mjs server/domain/exam-validation-check.mjs server/services/student-portal-service-check.mjs server/http/api-routes-check.mjs server/workers/deadline-worker-check.mjs server/services/examination-service-check.mjs server/db/migrate-check.mjs server/db/pool-check.mjs server/db/transaction-context-check.mjs server/system-check.mjs server/security/envelope-encryption-provider-check.mjs server/security/aws-kms-adapter-check.mjs server/services/data-import-review-service-check.mjs server/repositories/data-import-review-repository-check.mjs server/db/demo-seed-contract-check.mjs",
     "db:migrate": "node server/db/run-migrations.mjs",
     "db:seed:demo": "node server/db/seed-demo.mjs",
     "test:demo-db": "node server/db/demo-seed-integration-check.mjs",
-    "test:rls-db": "node server/db/rls-integration-check.mjs"
+    "test:rls-db": "node server/db/rls-integration-check.mjs",
+    "test:demo-workspace": "node --test server/demo/demo-workspace-check.mjs"
   },
   "dependencies": {
     "@vitejs/plugin-react": "^5.0.0",
@@ -22,7 +23,9 @@
     "typescript": "^5.7.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
-    "pg": "^8.16.3"
+    "pg": "^8.16.3",
+    "argon2": "^0.44.0",
+    "@aws-sdk/client-kms": "^3.900.0"
   },
   "devDependencies": {
     "@types/react": "^19.0.0",

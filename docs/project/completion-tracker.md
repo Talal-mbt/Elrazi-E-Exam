@@ -1,13 +1,26 @@
 # Elrazi E-Exam — Completion Tracker
 
 Last reviewed: 2026-12-05
-Branch: `main`
+Branch: `ui/real-pages-v1` (preview work; `main` remains unchanged)
 
 This tracker records implementation evidence, not aspirations. A phase is not complete until code, automated checks and the required deployment verification exist.
 
 ## Scope guard
 
 This is an examination platform. Academic data is limited to identity linkage and exam eligibility/grouping (Human Medicine, five years, two semesters/year; internship is outside the university). Do not build a general-purpose SIS/ERP. Remaining academic details and official course lists will be entered later through authorized system configuration.
+
+
+## Latest delivery evidence — 2026-12-05
+
+- [x] Added exam-setup controls for administrator-configured attempt limits (1–10) and independent question/option order randomization; server validation tests cover the selected policy values.
+
+
+- [x] Added the 2026 reference architecture covering Inspera/TAO/Moodle-inspired workflows, role separation, question lifecycle, exam readiness, security boundaries, capacity verification and phased acceptance gates: `docs/architecture/ELRAZI-2026-REFERENCE-ARCHITECTURE.md`.
+- [x] Added shared UI design tokens and baseline keyboard-focus, reduced-motion and forced-colors support in `src/styles.css`. This is a foundation; component-by-component WCAG 2.2 AA verification remains open.
+- [x] Updated the preview navigation label to **EXAMINATION OPERATIONS** to reinforce the exam-only product boundary.
+- [x] CI passed at commit `cfcb0f2` (workflow run [47568729473](https://github.com/Talal-mbt/Elrazi-E-Exam/actions/runs/47568729473)).
+- [x] GitHub Pages preview build/deployment passed at commit `cfcb0f2` (workflow run [47568721669](https://github.com/Talal-mbt/Elrazi-E-Exam/actions/runs/47568721669)).
+- [ ] These checks verify static build and automated repository tests only. They do not verify production OIDC, live database connectivity, private storage, real student accounts, or concurrent exam delivery.
 
 ## Current verified baseline
 
@@ -19,15 +32,27 @@ This is an examination platform. Academic data is limited to identity linkage an
 - [x] Run 371 at commit `65fd72a`: both `web-checks` and `demo-database-check` completed successfully, including migrations, synthetic seed, and 12,000-student database verification.
 - [x] Run 375 for the staff-MFA implementation completed successfully: web checks, typecheck, unit/API tests, build, migrations, synthetic seed, and 12,000-student database verification all passed.
 
+## Synthetic demo implementation — 2026-12-05
+
+- [x] Added a separate in-memory demo workflow simulator; it refuses production mode and requires explicit `ELRAZI_DEMO_MODE=true` plus `ELRAZI_DEMO_SEED_CONFIRM=CONFIRM_DEMO_ONLY`.
+- [x] Added role-scoped demo actors for administrator, reviewer, author, invigilator and student workflows. The simulator is separate from production PostgreSQL, identity accounts, sessions, KMS and import storage.
+- [x] Added synthetic student staging/validation/commit, identity review, question authoring and independent approval, exam creation/publish/close, student attempt/answer/submit, server-side demo grading, post-close results, audited CSV export and demo reset.
+- [x] Student exam payloads omit answer keys and explanations; results require exam closure, complete grading, and explicit one-time administrator approval.
+- [x] Added invigilator-only read-only exam monitoring, attempt deadline auto-submission, and expanded tests for authorization, result approval, and expiry.
+- [x] Added an end-to-end Node test suite and included `npm run test:demo-workspace` in CI.
+- [x] Documented safety gates and later cutover in `docs/demo-workspace.md` and README.
+- [ ] The simulator is not yet mounted as a browser-facing demo API or authenticated Control Center data source. GitHub Pages remains static-only; this server module must not be exposed publicly.
+- [ ] A trusted demo-actor provisioning/authentication endpoint and browser UI integration remain to be implemented before this simulator can be used interactively from the website.
+
 ## Phase 1 — Security and technical foundation
 
 - [x] Document threat model and security baseline.
 - [x] Apply restrictive HTTP response headers to the main API and exam-attempt responses.
 - [x] Verify CI for the security-header changes: web checks and synthetic 12,000-student PostgreSQL migration/seed checks passed at run 371 (commit `65fd72a`).
-- [ ] Select the university identity provider and configure production OIDC issuer, audience and JWKS.
-- [x] Enforce administrator MFA at the authentication boundary when the trusted OIDC issuer asserts an approved `amr` method (`mfa`, `otp`, `totp`, or `hwk`).
-- [ ] Configure the university identity provider to issue a trustworthy MFA `amr` claim; add TOTP enrollment/recovery-code management only if the selected provider does not supply managed MFA.
-- [ ] Add secure revocable session lifecycle appropriate to the selected OIDC browser/mobile design.
+- [x] Select first-party Elrazi local identity accounts as the active authentication path; OIDC verifier utilities are not used by the current composition. Production account provisioning remains gated.
+- [x] Enforce administrator TOTP MFA at the local authentication boundary; reject un-enrolled staff accounts, replayed TOTP steps and reused recovery codes.
+- [ ] Implement staff TOTP enrollment, encrypted secret confirmation, recovery-code generation/rotation and self-service recovery workflow.
+- [x] Implement opaque revocable cookie sessions with CSRF validation, idle/absolute expiry and password-change revocation; complete restricted-role PostgreSQL integration tests.
 - [x] Add exact API Host and browser Origin allowlists, plus Fetch Metadata cross-site write rejection. Production requires `API_ALLOWED_HOSTS` and `API_ALLOWED_ORIGINS`; CI run 472 passed web and PostgreSQL checks.
 - [x] Document the least-privilege PostgreSQL role model, table classification, and staged RLS rollout gates in `docs/security/postgresql-rls-rollout.md`.
 - [x] Add request-wide transaction-scoped actor context using one checked-out connection and transaction-local PostgreSQL settings; route student, staff, question-bank, examination, results, identity and attempt service work through it.
@@ -44,7 +69,8 @@ This is an examination platform. Academic data is limited to identity linkage an
 - [x] Enable actor-isolation RLS on `api_rate_limit_buckets` in migration 019; run 502 passed non-bypass role integration for rate-limit RLS writes.
 - [x] Verify actor-scoped rate-limit row visibility with a non-bypass role in CI run 507.
 - [ ] Complete PostgreSQL RLS across every other protected table, including student-owned records, attempts/answers, identity evidence, questions and results. Do not enable FORCE RLS until every repository and worker query uses the required context and the full isolation matrix passes.
-- [ ] Protect encryption keys through a managed KMS/envelope-encryption integration; do not reuse Ultimate Medical keys.
+- [x] Add the AWS KMS adapter and AES-256-GCM envelope-provider wiring in the API composition; production startup fails closed when region or either separate key identifier is missing. The adapter has mocked command-mapping coverage.
+- [ ] Provision and verify real AWS KMS symmetric encryption and HMAC keys, least-privilege IAM/workload identity, key policies, rotation/retention, and a live encrypt/decrypt/fingerprint smoke test in a protected environment; do not reuse Ultimate Medical keys.
 - [x] Add shared PostgreSQL per-actor fixed-window quotas for exam start/answer/submit/grading and administrative routes, with `429` and `Retry-After`; PostgreSQL integration verified in CI run 488.
 - [x] Protect rate-limit buckets with actor-scoped RLS and execute rate-limit writes inside the authenticated transaction context; non-bypass PostgreSQL integration passed in CI run 502.
 - [x] Add a restricted SECURITY DEFINER cleanup function for expired rate-limit buckets, intended only for a separate maintenance identity; CI migration checks passed in run 509.
@@ -59,7 +85,7 @@ This is an examination platform. Academic data is limited to identity linkage an
 - [ ] Connect the Control Center UI to authenticated APIs (current forms are preview-only).
 - [x] Add server-side draft editing restricted to the original author, immutable question version snapshots, independent approval versioning, and authorized retirement with audit history. CI run 430 passed web, API, migration, and PostgreSQL demo-database checks.
 - [x] Build a responsive API-backed `AdminQuestionBank` component for create, list, edit, submit, approve, and retire workflows.
-- [ ] Mount the component in the authenticated Control Center, wire the selected official course ID, and complete live role/permission tests; the current app shell remains preview-only until OIDC is configured.
+- [ ] Mount the API-backed question-bank component in the authenticated Control Center, wire the selected course ID and complete live role/permission tests.
 - [ ] Add bulk import with safe staging, validation, duplicate handling and rollback.
 - [ ] Add search, filters, pagination and export permissions.
 - [ ] Ensure student payloads never contain correct keys, explanations or private source metadata.
@@ -76,7 +102,7 @@ This is an examination platform. Academic data is limited to identity linkage an
 - [x] Implement server-backed reload/resume of existing active attempts and restore saved answers.
 - [ ] Define and enforce multi-device/session rules; connect only after university OIDC subject/session policy is approved.
 - [x] Add final confirmation, server submission lock, and student receipt-only completion screen in the new component.
-- [ ] Mount the component into the authenticated student exam route after OIDC integration and verify all student paths remain free of score/grade data. The current preview app still does not supply a production OIDC token.
+- [ ] Mount the real exam component into the authenticated student route and verify no student route, cache, export or notification exposes results.
 - [x] Keep answer keys and grading logic server-side; attempt-start responses strip correct keys and explanations, and the student completion response contains only a submission receipt.
 
 ## Phase 4 — Student eligibility and exam administration
@@ -85,7 +111,7 @@ This is an examination platform. Academic data is limited to identity linkage an
 - [ ] Add Human Medicine academic metadata configuration (five years, two semesters; internship excluded).
 - [ ] Add official course list later when supplied; do not block the platform on it.
 - [ ] Complete student/course/cohort exam eligibility checks.
-- [ ] Complete exam create/edit/schedule/activate/close controls and attempt-limit rules.
+- [x] Exam creation now exposes configurable attempt limits and independent question/option randomization; server-side validation enforces 1–10 attempts. Full exam edit/close and operational controls remain open.
 - [ ] Add live exam monitoring and operational incident controls.
 
 ## Phase 5 — Marking and private results
@@ -121,3 +147,70 @@ Ask the user only when the relevant stage is ready:
 ## Non-production warning
 
 The repository currently contains demo/preview UI and service foundations. It is not approved for real student identity data or live exams until the applicable security, authentication, database, deployment and load-test items above are completed and independently verified.
+
+
+## Multi-page navigation delivery — 2026-12-05
+
+- [x] Replaced the preview's query-only section switching with explicit deep-link routes using hash URLs, compatible with GitHub Pages static hosting (no server rewrite required).
+- [x] Added distinct routes for the student dashboard, examinations and notifications; every Control Center module now has its own route; the examination preview has its own route.
+- [x] Added browser back/forward synchronization and retained compatibility with the previous `?view=` preview links.
+- [x] Added route-map unit tests for all administrative modules, student pages, exam view and legacy links.
+- [ ] Page-level navigation uses a shared React application shell; route-level extraction is partial. Production route acceptance requires configured local identity accounts and live backend verification.
+- [ ] Continue extracting the large legacy preview component from `src/App.tsx` into route-level page components; this delivery establishes the route map and direct links but does not complete that structural extraction.
+
+
+## Desktop website redesign — 2026-12-05
+
+- [x] Shifted the primary information architecture to a full-width desktop university website: persistent 286–310px Control Center sidebar, expanded workspace canvas, larger tables, metrics and page spacing on desktop.
+- [x] Expanded the student portal and exam workspace for wide desktop displays while retaining smaller-screen fallbacks.
+- [x] Removed the web-app manifest link from the document shell; this project is presented as a website, not an install-first mobile app.
+- [ ] Visual browser review at common desktop widths (1366px, 1440px and 1920px) remains required before design acceptance.
+- [ ] The desktop-first CSS update does not by itself complete route-level component extraction or production authentication.
+
+
+## Preview page extraction — 2026-12-05
+
+- [x] Extracted the student demonstration portal into `src/preview/StudentPortalPreview.tsx`.
+- [x] Extracted the examination demonstration screen into `src/preview/ExamPreview.tsx`.
+- [x] Centralized shared preview-only brand, status and demo-warning primitives in `src/preview/PreviewPrimitives.tsx`.
+- [x] Kept the preview pages explicitly separate from the API-backed student portal and authenticated admin modules; this extraction does not turn demo actions into official operations.
+- [ ] Continue decomposing the large admin demonstration workspace and move each administrative route into focused page modules.
+- [x] First-party local identity is wired into the active API composition; production account provisioning and staff MFA enrollment remain open.
+
+
+## First-party local identity foundation — 2026-12-05
+
+- [x] Added a PostgreSQL identity-account repository for the independent Elrazi login store, with account-state lookup, atomic failed-login lockout, login-success reset, one-time TOTP step acceptance, one-time recovery-code consumption, opaque session creation, idle/absolute expiry refresh, and revocation.
+- [x] Added a local authentication service using the existing Argon2id password boundary and opaque SHA-256 session/CSRF digests.
+- [x] Staff authentication fails closed unless an encrypted TOTP secret is enabled and decrypted through an injected KMS-backed envelope provider; TOTP replay and recovery-code reuse are rejected.
+- [x] Added service-level tests for student login, unknown-identifier dummy Argon2 verification, failed-password handling, staff MFA/replay protection, one-time recovery codes and disabled accounts.
+- [x] Wired local authentication into the API composition and HTTP routes: login, session inspection, logout and forced first-login password change.
+- [x] Added HttpOnly opaque session cookies, readable CSRF cookies, same-origin/Origin checks, CSRF validation for writes, sliding idle expiry, absolute expiry, session revocation and cookie refresh on authenticated API activity.
+- [x] Applied cookie-session authentication to the exam attempt routes as well as student/admin API routes; legacy bearer authentication remains available only for isolated compatibility tests.
+- [x] Enforced a server-side password-change gate before a newly invited account can use student/admin/attempt APIs.
+- [x] Added a desktop-first university sign-in page with student/staff identifier, password, TOTP and one-time recovery-code entry.
+- [x] Added a forced first-login password-change page and connected it to the CSRF-protected endpoint.
+- [x] The browser API client now restores the cookie session on page load, includes the CSRF header on writes, and supports sign-in/sign-out/session/password operations.
+- [x] Role-aware routing keeps student accounts out of the Control Center and staff accounts out of the student portal; authenticated student and staff surfaces expose sign-out.
+- [ ] Visual browser review of the new sign-in and password-change pages at desktop widths remains pending.
+- [ ] Add staff MFA enrollment/recovery, provision real AWS KMS keys, add pre-authentication IP throttling, and run PostgreSQL identity/session integration tests under the restricted runtime role.
+- [ ] Add authorized student/staff account provisioning and the one-time initial-super-administrator bootstrap procedure; no default credentials may be committed.
+- [x] Replaced the active API composition with first-party local identity accounts; cookie/CSRF and password-change route tests pass. OIDC verifier utilities remain isolated and are not the active login path.
+
+
+## Latest verification — demo workflows and documentation — 2026-12-05
+
+- [x] CI run [47574259500](https://github.com/Talal-mbt/Elrazi-E-Exam/actions/runs/47574259500) passed on commit `48999fea4ce7e84a76b642b82fd56b6a2a0f344679d60872816843bb22cdde78`: typecheck, unit tests, API tests, expanded demo-workspace tests, production build, database migrations, synthetic 12,000-student verification and actor-scoped PostgreSQL RLS.
+- [x] GitHub Pages Preview run [47574255398](https://github.com/Talal-mbt/Elrazi-E-Exam/actions/runs/47574255398) passed for the same commit.
+- [x] Added demo invigilator monitoring, result-approval separation, deadline auto-submission and exam attempt-limit tests.
+- [x] Updated stale OIDC references to match the active first-party local identity architecture.
+- [ ] The remaining release blockers below are not simulated as production services; do not use real student data or run live exams until those gates are closed.
+
+## Latest verification — 2026-12-05
+
+- [x] CI run 47571700753 passed TypeScript checks, unit tests, API/auth route tests, production build, all database migrations, synthetic 12,000-student database verification and actor-scoped PostgreSQL RLS.
+- [x] GitHub Pages Preview run 47571696259 completed successfully.
+- [x] Current PR head `91dd765ede7e4a00c40d4659d0ea910941a57c6b5bf34b5e8ed8af61c0391e5f`: CI run [47573080269](https://github.com/Talal-mbt/Elrazi-E-Exam/actions/runs/47573080269) passed web checks, typecheck, unit/API tests, build, migrations, synthetic 12,000-student verification, and actor-scoped PostgreSQL RLS.
+- [x] GitHub Pages Preview run [47573077451](https://github.com/Talal-mbt/Elrazi-E-Exam/actions/runs/47573077451) passed for the same head. Pages remains static-only; this does not validate API/KMS/production auth.
+- [ ] Browser-based visual review of the desktop sign-in, password-change and authenticated portal layouts remains pending.
+- [ ] GitHub Pages is a static preview only; the API, database, KMS and verified university identity records are not deployed there.

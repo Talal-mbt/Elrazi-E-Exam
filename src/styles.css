@@ -257,3 +257,212 @@ button:disabled { cursor: not-allowed; opacity: .55; }
 .import-summary b{color:#173f62}
 .import-errors{display:flex;flex-direction:column;gap:5px;max-height:120px;overflow:auto;padding:9px 11px;margin:8px 0;border:1px solid #f0d9d9;border-radius:7px;background:#fffafa;color:#9b4444;font-size:10px}
 @media(max-width:640px){.toolbar-actions{width:100%}.toolbar-actions button{flex:1}}
+
+/* UI refinement: accessible focus, clearer hierarchy and compact mobile controls */
+:root{color-scheme:light}
+button,input,select,textarea{font:inherit}
+button{cursor:pointer}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #80b5df;outline-offset:2px}
+.workspace{background:#f4f7fb}
+.workspace-top{background:#fff}
+.brand-lockup{gap:11px}
+.brand-lockup img{object-fit:contain}
+.workspace-content{min-width:0}
+.page-heading h1{letter-spacing:-.035em}
+.side-nav>button{transition:background .16s ease,color .16s ease}
+.side-nav>button:hover{background:#f0f5fa;color:#174f7e}
+.side-nav>button.selected{box-shadow:inset 3px 0 #b23c50}
+.panel{box-shadow:0 5px 18px rgba(21,61,99,.035)}
+.metric-card{box-shadow:0 4px 14px rgba(21,61,99,.035)}
+.primary-btn{box-shadow:0 4px 10px rgba(24,83,132,.12)}
+.primary-btn:hover:not(:disabled){filter:brightness(1.06)}
+.outline-btn:hover:not(:disabled),.soft-btn:hover:not(:disabled){background:#f1f6fb}
+.table-scroll{border:1px solid #edf1f5;border-radius:8px}
+.data-table th{position:sticky;top:0;z-index:1}
+.data-table tbody tr:hover{background:#f8fbfe}
+.demo-strip{position:sticky;top:0;z-index:20}
+@media(max-width:700px){.side-nav{scrollbar-width:thin}.side-nav>button.selected{box-shadow:inset 0 -2px #b23c50}.workspace-content{min-width:0}.panel-toolbar{flex-wrap:wrap}.table-scroll{border-radius:7px}.data-table th,.data-table td{white-space:normal;min-width:90px}.data-table td:first-child{min-width:120px}}
+
+
+/* Elrazi 2026 institutional design system */
+:root{color-scheme:light;--el-navy:#102b4e;--el-blue:#1766a5;--el-red:#a9364b;--el-ink:#172b43;--el-muted:#6c7d91;--el-line:#e3eaf1;--el-surface:#fff;--el-canvas:#f3f6fa}
+body{color:var(--el-ink);background:var(--el-canvas)}
+.workspace{min-height:100vh;background:radial-gradient(ellipse at 82% 0%,#e6eff8 0,transparent 34%),var(--el-canvas)}
+.demo-strip{min-height:34px;padding:7px 16px;background:#fff8e8;border-bottom:1px solid #f0dfb9;color:#72551d;font-size:11px;letter-spacing:.02em}
+.workspace-top{position:sticky;top:0;z-index:30;min-height:78px;padding:12px clamp(16px,3vw,38px);border-bottom:1px solid #e5ebf1;background:rgba(255,255,255,.94);backdrop-filter:blur(16px)}
+.brand-lockup{gap:13px}.brand-lockup img{width:48px;height:52px}.brand-lockup strong{font-size:17px;letter-spacing:-.02em}.brand-lockup span{font-size:9px;letter-spacing:.16em}
+.workspace-layout{max-width:1680px;margin:auto;grid-template-columns:258px minmax(0,1fr);gap:0}
+.side-nav{position:sticky;top:78px;align-self:start;height:calc(100vh - 78px);padding:24px 15px;background:#102b4e;color:#d9e5f1;border-right:1px solid #1e4167}
+.nav-caption{padding:0 12px 15px;color:#9db4cb;font-size:10px;font-weight:800;letter-spacing:.15em}
+.side-nav>button{min-height:44px;margin:3px 0;padding:0 13px;border-radius:9px;color:#d6e2ee;font-size:13px;text-align:left}
+.side-nav>button span{width:25px;color:#9ebbd5;font-size:17px}
+.side-nav>button:hover{background:#1b4167;color:white}
+.side-nav>button.selected{background:linear-gradient(100deg,#1c5b8d,#174a75);color:#fff;box-shadow:inset 3px 0 #d66b7c}
+.side-foot{position:absolute;bottom:22px;left:26px;color:#9db4cb;font-size:10px;line-height:1.9;letter-spacing:.06em}
+.workspace-content{padding:clamp(20px,3vw,42px);max-width:1420px;width:100%;margin:0 auto}
+.page-heading{align-items:flex-end;margin:0 0 26px;padding-bottom:20px;border-bottom:1px solid #e0e7ef}
+.eyebrow{color:var(--el-red);font-size:10px;font-weight:800;letter-spacing:.16em}
+.page-heading h1{margin:8px 0 5px;color:var(--el-navy);font-size:clamp(27px,3vw,36px);font-weight:800;letter-spacing:-.045em}
+.page-heading p{color:var(--el-muted);font-size:13px;line-height:1.6}
+.panel,.metric-card{border:1px solid var(--el-line);border-radius:15px;background:#fff;box-shadow:0 8px 28px rgba(20,49,79,.045)}
+.panel{padding:22px}.metric-card{padding:19px}
+.metric-card strong{font-size:30px;letter-spacing:-.04em;color:var(--el-navy)}
+.panel-toolbar h2,.panel h2{color:var(--el-navy);letter-spacing:-.025em}
+.primary-btn{min-height:42px;padding:0 17px;border:1px solid #155b91;border-radius:9px;background:linear-gradient(135deg,#1c6ba7,#124a7b);box-shadow:0 5px 12px #174f7d20;font-weight:700}
+.outline-btn,.soft-btn{min-height:40px;border-radius:9px}
+input,select,textarea{border-radius:9px!important;border-color:#d7e1eb!important}
+input:focus,select:focus,textarea:focus{outline:3px solid #dcecf9!important;border-color:#6b9fc8!important}
+.table-scroll{border:1px solid #e6ecf2;border-radius:12px;overflow:auto}
+.data-table th{background:#f5f8fb;color:#53677c;font-size:10px;letter-spacing:.08em;text-transform:uppercase}
+.data-table td{padding:13px 12px;border-bottom:1px solid #edf1f5;font-size:12px}
+.status-pill{border-radius:20px;padding:5px 9px;font-size:10px;font-weight:800}
+.toast{border-radius:10px;box-shadow:0 8px 24px #102b4e1a}
+@media(max-width:900px){.workspace-layout{grid-template-columns:1fr}.side-nav{position:sticky;top:78px;z-index:25;height:auto;display:flex;gap:5px;overflow-x:auto;padding:9px 12px;border-right:0;border-bottom:1px solid #23476b}.nav-caption,.side-foot{display:none}.side-nav>button{flex:0 0 auto;min-height:38px;margin:0;padding:0 12px;font-size:11px}.side-nav>button.selected{box-shadow:inset 0 -2px #d66b7c}.workspace-content{padding:20px 14px}}
+@media(max-width:560px){.workspace-top{min-height:66px;padding:9px 12px}.brand-lockup img{width:39px;height:42px}.brand-lockup strong{font-size:14px}.brand-lockup span{font-size:8px}.secure-label{display:none}.workspace-content{padding:17px 11px}.page-heading{align-items:flex-start;flex-direction:column;gap:8px;margin-bottom:17px}.page-heading h1{font-size:26px}.panel{padding:15px}.metric-card{padding:14px}.metric-card strong{font-size:25px}.top-actions{gap:7px}}
+
+
+/* Elrazi 2026 design tokens and accessibility foundation */
+:root {
+  color-scheme: light;
+  --elrazi-navy-950: #102744;
+  --elrazi-navy-900: #163858;
+  --elrazi-navy-800: #1d4b70;
+  --elrazi-blue-700: #1d659d;
+  --elrazi-blue-100: #eaf3fa;
+  --elrazi-crimson-700: #96394b;
+  --elrazi-crimson-100: #fbf0f2;
+  --elrazi-ink: #1b2e43;
+  --elrazi-muted: #66788b;
+  --elrazi-border: #dce5ed;
+  --elrazi-surface: #ffffff;
+  --elrazi-canvas: #f4f7fa;
+  --elrazi-focus: #176fb0;
+  --elrazi-radius-sm: 8px;
+  --elrazi-radius-md: 12px;
+  --elrazi-radius-lg: 16px;
+  --elrazi-shadow-panel: 0 8px 26px rgba(18, 48, 75, .07);
+  --elrazi-space-1: 4px;
+  --elrazi-space-2: 8px;
+  --elrazi-space-3: 12px;
+  --elrazi-space-4: 16px;
+  --elrazi-space-6: 24px;
+  --elrazi-space-8: 32px;
+  accent-color: var(--elrazi-blue-700);
+}
+
+:where(button, a, input, select, textarea, [tabindex]:not([tabindex="-1"])):focus-visible {
+  outline: 3px solid var(--elrazi-focus);
+  outline-offset: 3px;
+}
+
+:where(button, input, select, textarea) {
+  font-family: inherit;
+}
+
+:where(input, select, textarea) {
+  max-width: 100%;
+}
+
+::selection {
+  color: var(--elrazi-navy-950);
+  background: #cfe5f6;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}
+
+@media (forced-colors: active) {
+  :where(button, a, input, select, textarea):focus-visible {
+    outline: 2px solid Highlight;
+  }
+  .answer-option.selected, .navigator-number.current {
+    border: 2px solid Highlight;
+  }
+}
+
+
+/* Desktop-first university website layout — 2026-12-05 */
+@media (min-width: 1101px) {
+  body { min-width: 1024px; }
+  .workspace { width: 100%; min-height: 100vh; }
+  .workspace-top { min-height: 86px; padding-inline: clamp(28px, 3.2vw, 64px); }
+  .brand-lockup img { width: 56px; height: 60px; }
+  .brand-lockup strong { font-size: 19px; }
+  .brand-lockup span { font-size: 10px; }
+  .workspace-layout {
+    width: 100%;
+    max-width: none;
+    min-height: calc(100vh - 86px);
+    margin: 0;
+    grid-template-columns: 286px minmax(0, 1fr);
+    gap: 0;
+  }
+  .side-nav {
+    position: sticky;
+    top: 86px;
+    height: calc(100vh - 86px);
+    padding: 30px 18px;
+  }
+  .side-nav > button { min-height: 48px; padding-inline: 15px; font-size: 14px; }
+  .side-nav > button span { width: 28px; font-size: 18px; }
+  .workspace-content {
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    padding: 38px clamp(30px, 3.4vw, 68px) 64px;
+  }
+  .page-heading { margin-bottom: 30px; padding-bottom: 24px; }
+  .page-heading h1 { font-size: 36px; }
+  .page-heading p { font-size: 14px; }
+  .panel { padding: 26px; border-radius: 16px; }
+  .panel-toolbar h2 { font-size: 20px; }
+  .panel-toolbar p { font-size: 13px; }
+  .metric-grid { gap: 18px; }
+  .metric-card { min-height: 132px; padding: 23px; }
+  .metric-card strong { font-size: 34px; }
+  .dashboard-grid { gap: 20px; }
+  .quick-grid { gap: 14px; }
+  .data-table th { padding: 15px 16px; font-size: 11px; }
+  .data-table td { padding: 16px; font-size: 13px; }
+  .student-filter-row { gap: 14px; margin: 16px 0 20px; }
+  .student-filter-row label { font-size: 11px; }
+  .student-filter-row select { min-width: 180px; min-height: 42px; font-size: 12px; }
+  .primary-btn, .outline-btn, .soft-btn { min-height: 43px; padding-inline: 17px; font-size: 12px; }
+  .student-live-portal { max-width: none; width: 100%; padding: 30px clamp(30px, 4vw, 76px) 64px; }
+  .student-live-portal > header, .student-live-state, .student-live-error,
+  .student-live-profile, .student-live-exams, .student-live-privacy { max-width: 1660px; }
+  .student-live-portal > header { min-height: 104px; padding: 24px 30px; }
+  .student-live-brand img { width: 68px; height: 72px; }
+  .student-live-brand h1 { font-size: 30px; }
+  .student-live-profile { min-height: 116px; }
+  .student-live-profile div { padding: 22px 24px; }
+  .student-live-exams { padding: 30px 34px; }
+  .student-live-exams article { padding: 24px 8px; }
+  .student-live-exams article h3 { font-size: 18px; }
+  .student-live-exams article p, .student-live-exams article small { font-size: 13px; }
+  .student-live-exam-action { min-width: 230px; }
+  .real-exam-shell { padding: 32px clamp(30px, 4vw, 76px); }
+  .real-exam-header, .real-exam-statusbar, .real-exam-layout, .real-exam-alert { max-width: 1720px; }
+  .real-exam-layout { grid-template-columns: minmax(0, 1fr) 360px; gap: 22px; }
+  .real-exam-question, .real-exam-sidebar { padding: 30px; }
+  .real-exam-question h2 { font-size: 25px; }
+  .real-exam-option { min-height: 66px; padding: 17px 19px; font-size: 17px; }
+}
+@media (min-width: 1600px) {
+  .workspace-layout { grid-template-columns: 310px minmax(0, 1fr); }
+  .workspace-content { padding-inline: clamp(54px, 4vw, 90px); }
+  .side-nav { padding-inline: 22px; }
+  .metric-grid { grid-template-columns: repeat(4, minmax(220px, 1fr)); }
+}
+
+/* Keep smaller-screen support as a fallback, not the primary information architecture. */
+@media (max-width: 1100px) and (min-width: 901px) {
+  .workspace-layout { grid-template-columns: 230px minmax(0, 1fr); }
+  .workspace-content { padding: 26px 22px; }
+}

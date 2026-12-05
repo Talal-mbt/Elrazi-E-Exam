@@ -68,16 +68,31 @@ export class ApiError extends Error {
   }
 }
 
-// Access tokens stay in memory only. Production login is delegated to the university OIDC provider.
+export type AuthPrincipal = {
+  type: "STUDENT" | "STAFF";
+  studentId?: string;
+  studentNumber?: string | null;
+  staffId?: string;
+  displayName?: string;
+  assignments?: Array<{ roleCode: string; collegeId?: string | null; departmentId?: string | null; permissions?: string[] }>;
+};
+export type AuthSession = { principal: AuthPrincipal; authLevel: "PASSWORD" | "MFA"; mustChangePassword: boolean };
+
 let accessToken: string | null = null;
+let currentSession: AuthSession | null = null;
+export function setApiSession(session: AuthSession | null) { currentSession = session; }
+export function getApiSession() { return currentSession; }
 export function setApiAccessToken(token: string | null) {
   accessToken = token;
 }
-export function clearApiAccessToken() {
-  accessToken = null;
-}
-export function hasApiAccessToken() {
-  return accessToken !== null;
+export function clearApiAccessToken() { accessToken = null; currentSession = null; }
+export function hasApiAccessToken() { return accessToken !== null || currentSession !== null; }
+
+function csrfCookieToken(): string | null {
+  if (typeof document === "undefined") return null;
+  const matches = document.cookie.split(";").map((part) => part.trim()).filter((part) => part.startsWith("elrazi_csrf="));
+  if (matches.length !== 1) return null;
+  return matches[0].slice("elrazi_csrf=".length) || null;
 }
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
@@ -85,6 +100,11 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   headers.set("Accept", "application/json");
   if (init.body !== undefined) headers.set("Content-Type", "application/json");
   if (accessToken) headers.set("Authorization", `Bearer ${accessToken}`);
+  const method = (init.method ?? "GET").toUpperCase();
+  if (!["GET", "HEAD", "OPTIONS"].includes(method) && path !== "/v1/auth/login") {
+    const csrf = csrfCookieToken();
+    if (csrf) headers.set("X-CSRF-Token", csrf);
+  }
   const response = await fetch(path, {
     ...init,
     headers,
@@ -99,6 +119,27 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   return payload.data as T;
 }
 
+export const authApi = {
+  login: async (input: { identifier: string; password: string; totpCode?: string; recoveryCode?: string }) => {
+    const session = await request<AuthSession>("/v1/auth/login", { method: "POST", body: JSON.stringify(input) });
+    setApiSession(session);
+    return session;
+  },
+  session: async () => {
+    const session = await request<AuthSession>("/v1/auth/session");
+    setApiSession(session);
+    return session;
+  },
+  logout: async () => {
+    await request<{ signedOut: boolean }>("/v1/auth/logout", { method: "POST", body: "{}" });
+    clearApiAccessToken();
+  },
+  changePassword: async (currentPassword: string, newPassword: string) => {
+    const result = await request<{ changed: boolean; mustChangePassword: boolean }>("/v1/auth/password", { method: "POST", body: JSON.stringify({ currentPassword, newPassword }) });
+    if (currentSession) currentSession = { ...currentSession, mustChangePassword: result.mustChangePassword };
+    return result;
+  }
+};
 export const studentApi = {
   academicProfile: () => request<AcademicProfile>("/v1/me/academic-profile"),
   examinations: () => request<AvailableExamination[]>("/v1/me/examinations"),

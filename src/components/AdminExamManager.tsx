@@ -11,6 +11,9 @@ export default function AdminExamManager({ courseOfferingId, courseId, courseNam
   const [selected, setSelected] = useState<string[]>([]);
   const [title, setTitle] = useState("");
   const [selectionMode, setSelectionMode] = useState<"FIXED" | "RANDOM">("FIXED");
+  const [maxAttempts, setMaxAttempts] = useState(1);
+  const [randomizeQuestions, setRandomizeQuestions] = useState(true);
+  const [randomizeOptions, setRandomizeOptions] = useState(true);
   const [opensAt, setOpensAt] = useState("");
   const [closesAt, setClosesAt] = useState("");
   const [loading, setLoading] = useState(true);
@@ -39,6 +42,18 @@ export default function AdminExamManager({ courseOfferingId, courseId, courseNam
 
   const create = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (Boolean(opensAt) !== Boolean(closesAt)) {
+      setError("Set both opening and closing times, or leave both empty.");
+      return;
+    }
+    if (opensAt && closesAt) {
+      const openingTime = Date.parse(opensAt);
+      const closingTime = Date.parse(closesAt);
+      if (!Number.isFinite(openingTime) || !Number.isFinite(closingTime) || closingTime <= openingTime) {
+        setError("The closing time must be later than the opening time.");
+        return;
+      }
+    }
     setSaving(true);
     setError("");
     setNotice("");
@@ -48,10 +63,10 @@ export default function AdminExamManager({ courseOfferingId, courseId, courseNam
         title,
         questionCount: 200,
         durationSeconds: 7200,
-        maxAttempts: 1,
+        maxAttempts,
         selectionMode,
-        questionOrderRandomized: selectionMode === "RANDOM",
-        optionOrderRandomized: true,
+        questionOrderRandomized: randomizeQuestions,
+        optionOrderRandomized: randomizeOptions,
         opensAt: opensAt ? new Date(opensAt).toISOString() : undefined,
         closesAt: closesAt ? new Date(closesAt).toISOString() : undefined,
         questionIds: selected
@@ -81,12 +96,13 @@ export default function AdminExamManager({ courseOfferingId, courseId, courseNam
   };
 
   return <section className="admin-exam-manager">
-    <header><span>ELRAZI CONTROL CENTER</span><h2>Create examination</h2><p>{courseName ?? "Selected course offering"} · 200 MCQs · 120 minutes · one attempt by default</p></header>
+    <header><span>ELRAZI CONTROL CENTER</span><h2>Create examination</h2><p>{courseName ?? "Selected course offering"} · 200 MCQs · 120 minutes · configurable attempts</p></header>
     {notice && <div className="exam-manager-notice" role="status">{notice}</div>}
     {error && <div className="exam-manager-error" role="alert">{error}</div>}
     {exam ? <article className="exam-created-card"><span>EXAMINATION DRAFT</span><h3>{title}</h3><p>Reference: {exam.id}</p><strong>{exam.status}</strong><button onClick={() => void activate()} disabled={saving || exam.status !== "DRAFT"}>{saving ? "Working…" : "Activate examination"}</button></article> : <form onSubmit={create}>
       <label>Examination title<input required minLength={3} maxLength={200} value={title} onChange={(event) => setTitle(event.target.value)} placeholder="e.g. Human Anatomy — Semester 1 Final" /></label>
-      <div className="exam-manager-row"><label>Selection mode<select value={selectionMode} onChange={(event) => setSelectionMode(event.target.value as "FIXED" | "RANDOM")}><option value="FIXED">Fixed question set</option><option value="RANDOM">Random selection from approved pool</option></select></label><label>Duration<input value="120 minutes" readOnly /></label></div>
+      <div className="exam-manager-row"><label>Question selection<select value={selectionMode} onChange={(event) => setSelectionMode(event.target.value as "FIXED" | "RANDOM")}><option value="FIXED">Fixed question set</option><option value="RANDOM">Random draw from selected pool</option></select></label><label>Duration<input value="120 minutes" readOnly /></label></div>
+      <div className="exam-manager-row"><label>Maximum attempts per student<select value={maxAttempts} onChange={(event) => setMaxAttempts(Number(event.target.value))}>{Array.from({ length: 10 }, (_, index) => index + 1).map((value) => <option key={value} value={value}>{value} {value === 1 ? "attempt" : "attempts"}</option>)}</select></label><div className="exam-manager-randomization"><span>Question and option order</span><label><input type="checkbox" checked={randomizeQuestions} onChange={(event) => setRandomizeQuestions(event.target.checked)} /> Randomize question order</label><label><input type="checkbox" checked={randomizeOptions} onChange={(event) => setRandomizeOptions(event.target.checked)} /> Randomize option order</label></div></div>
       <div className="exam-manager-row"><label>Opens at<input type="datetime-local" value={opensAt} onChange={(event) => setOpensAt(event.target.value)} /></label><label>Closes at<input type="datetime-local" value={closesAt} onChange={(event) => setClosesAt(event.target.value)} /></label></div>
       <div className="exam-question-pool"><div className="exam-pool-heading"><strong>Approved question pool</strong><span>{selected.length} selected · {questions.length} available · {selectionMode === "RANDOM" ? "randomly draw 200" : "use all 200"}</span></div>
         {loading ? <p>Loading approved questions…</p> : questions.length < 200 ? <p className="exam-pool-warning">At least 200 approved questions are required for this course. Current approved pool: {questions.length}.</p> : <div className="exam-pool-list">{questions.map((question) => <label key={question.id}><input type="checkbox" checked={selected.includes(question.id)} onChange={() => toggle(question.id)} disabled={!selected.includes(question.id) && selected.length >= (selectionMode === "FIXED" ? 200 : 1000)} /><span>{question.question_text}</span><small>{question.options.length} options</small></label>)}</div>}

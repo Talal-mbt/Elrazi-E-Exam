@@ -18,3 +18,17 @@ test("random exam selection requires at least 200 and caps pool at 1000", () => 
   const tooLarge = Array.from({ length: 1001 }, (_, i) => "random-q-" + i);
   assert.ok(validateExamDraft({ ...base, selectionMode: "RANDOM", questionIds: tooLarge }).errors.includes("QUESTION_POOL_TOO_LARGE"));
 });
+
+test("supports administrator-configured attempts and independent randomization settings", () => {
+  const configured = validateExamDraft({
+    ...base,
+    maxAttempts: 4,
+    questionOrderRandomized: false,
+    optionOrderRandomized: true
+  });
+  assert.equal(configured.valid, true);
+  assert.equal(configured.value.maxAttempts, 4);
+  assert.equal(configured.value.questionOrderRandomized, false);
+  assert.equal(configured.value.optionOrderRandomized, true);
+  assert.ok(validateExamDraft({ ...base, maxAttempts: 11 }).errors.includes("INVALID_MAX_ATTEMPTS"));
+});
