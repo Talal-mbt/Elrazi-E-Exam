@@ -36,7 +36,7 @@ test("course offering catalogue is filtered by trusted exam.create scopes", asyn
         { course_offering_id: "offering-a", college_id: "college-a", department_id: "dept-a", course_name_en: "Anatomy" },
         { course_offering_id: "offering-b", college_id: "college-b", department_id: "dept-b", course_name_en: "Physiology" }
       ],
-      getOfferingScope: async () => ({ college_id: "college-a", department_id: "dept-a" }),
+      getOfferingScope: async ({ courseOfferingId }) => courseOfferingId === "offering-a" ? ({ college_id: "college-a", department_id: "dept-a" }) : ({ college_id: "college-b", department_id: "dept-b" }),
       listForOffering: async () => [{ id: "exam-a", college_id: "college-a", department_id: "dept-a" }]
     }
   });
