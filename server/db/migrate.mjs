@@ -18,7 +18,8 @@ export const MIGRATIONS = [
   ["014-admin-only-results", "../../docs/architecture/014-admin-only-results.sql"],
   ["015-transaction-context-functions", "../../docs/architecture/015-transaction-context-functions.sql"],
   ["016-idempotency-actor-rls", "../../docs/architecture/016-idempotency-actor-rls.sql"],
-  ["017-question-bank-version-history", "../../docs/architecture/017-question-bank-version-history.sql"]
+  ["017-question-bank-version-history", "../../docs/architecture/017-question-bank-version-history.sql"],
+  ["018-api-rate-limit-buckets", "../../docs/architecture/018-api-rate-limit-buckets.sql"]
 ];
 
 const checksum = (content) => createHash("sha256").update(content).digest("hex");
