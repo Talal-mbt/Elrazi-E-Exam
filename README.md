@@ -131,7 +131,7 @@ These migrations have not been applied to a live database. Back up and test them
 - Responsive Elrazi Control Center modules: overview, students, academic structure, identity review, question bank, examinations, private result review, staff/roles, audit log and settings.
 - Local preview forms for student records, sourced MCQ drafts (4–5 options, answer key and explanation), and examination drafts (fixed/random pool, attempt limit and independent question/option randomization).
 - Examination interface preview with answer selection, question navigation, review flags and a visible countdown.
-- Typed API client in `src/lib/api.ts` for student and administrator endpoints. The server now has first-party cookie-session login/session/logout/password routes; the browser sign-in UI and client cookie-session integration remain outstanding.
+- Typed API client in `src/lib/api.ts` for student and administrator endpoints. The server now has first-party cookie-session login/session/logout/password routes; the desktop-first sign-in and forced-password-change screens now use the cookie-session client; visual browser review and staff MFA enrollment remain outstanding.
 - Every preview is explicitly marked as demonstration data. Preview actions do not create official student records, verify identity, submit official answers or publish real results.
 
 Frontend workflow and production connection requirements: [docs/frontend-workflows.md](docs/frontend-workflows.md).
