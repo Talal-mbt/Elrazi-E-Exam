@@ -19,11 +19,11 @@ function totpStepForCode(secret, code, now, lastAcceptedStep) {
 
 function accountPrincipal(account) {
   if (account.accountType === "STUDENT") {
-    if (!account.studentId) throw fail("ACCOUNT_INACTIVE_OR_UNLINKED");
+    if (!account.studentId || account.academicStatus === "WITHDRAWN") throw fail("ACCOUNT_INACTIVE_OR_UNLINKED");
     return Object.freeze({ type: "STUDENT", studentId: account.studentId, studentNumber: account.studentNumber ?? null });
   }
   if (account.accountType === "STAFF") {
-    if (!account.staffId) throw fail("ACCOUNT_INACTIVE_OR_UNLINKED");
+    if (!account.staffId || account.staffActive === false) throw fail("ACCOUNT_INACTIVE_OR_UNLINKED");
     return Object.freeze({
       type: "STAFF",
       staffId: account.staffId,
