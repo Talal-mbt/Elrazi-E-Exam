@@ -7,7 +7,15 @@ const ROLES = Object.freeze({
   DEMO_INVIGILATOR: new Set(["exams:read","exams:monitor"]),
   DEMO_STUDENT: new Set(["student:read","attempt:start","attempt:answer","attempt:submit"])
 });
-const clone = (value) => structuredClone(value);\nconst shuffle = (items) => { const out=[...items]; for(let i=out.length-1;i>0;i--){const j=randomInt(i+1);[out[i],out[j]]=[out[j],out[i]];} return out; };
+const clone = (value) => structuredClone(value);
+const shuffle = (items) => {
+  const out = [...items];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = randomInt(i + 1);
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+};
 const fail = (code) => { throw Object.assign(new Error(code), { code }); };
 const nowIso = (clock) => new Date(clock()).toISOString();
 
