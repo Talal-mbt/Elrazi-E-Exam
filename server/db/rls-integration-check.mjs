@@ -93,6 +93,10 @@ try {
   await client.query("SELECT set_config('app.actor_id', $1, true)", [actorB]);
   const isolated = await limiter.consume({ principal: { type: "STUDENT", studentId: actorB }, routeKey: "attempt-start" });
   if (!isolated.allowed) throw new Error("POSTGRES_RATE_LIMIT_ACTOR_ISOLATION_FAILED");
+  const visibleRateBuckets = await client.query("SELECT actor_id FROM api_rate_limit_buckets WHERE route_key = $1", ["attempt-start"]);
+  if (visibleRateBuckets.rows.length !== 1 || visibleRateBuckets.rows[0].actor_id !== actorB) {
+    throw new Error("POSTGRES_RATE_LIMIT_RLS_READ_ISOLATION_FAILED");
+  }
   await client.query("COMMIT");
   await client.query("DELETE FROM api_rate_limit_buckets WHERE actor_id = ANY($1::uuid[])", [[rateActor, actorB]]);
   process.stdout.write("PostgreSQL security integration checks passed: actor RLS isolation, denied writes, missing context, actor type, and atomic per-actor rate limits.\\n");
