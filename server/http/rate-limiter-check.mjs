@@ -10,7 +10,7 @@ test("uses shared atomic per-actor route buckets and returns a denial after poli
     assert.match(sql, /ON CONFLICT/);
     assert.deepEqual(params.slice(0, 3), ["STUDENT", actor.studentId, "attempt-start"]);
     hits += 1;
-    return { rows: [{ hit_count: hits, expires_at: new Date(Date.now() + 30000) }] };
+    return { rows: [{ hit_count: hits, retry_after_seconds: 30 }] };
   }};
   const limiter = createRateLimiter(pool);
   for (let i = 0; i < 5; i++) assert.equal((await limiter.consume({ principal: actor, routeKey: "attempt-start" })).allowed, true);
@@ -24,7 +24,7 @@ test("isolates limits by authenticated actor and route", async () => {
   const calls = [];
   const pool = { async query(_sql, params) {
     calls.push(params);
-    return { rows: [{ hit_count: 1, expires_at: new Date(Date.now() + 30000) }] };
+    return { rows: [{ hit_count: 1, retry_after_seconds: 30 }] };
   }};
   const limiter = createRateLimiter(pool);
   await limiter.consume({ principal: actor, routeKey: "attempt-start" });
