@@ -1,0 +1,68 @@
+import { createAccountRepository } from "./repositories/account-repository.mjs";
+import { createAcademicRepository } from "./repositories/academic-repository.mjs";
+import { createAttemptRepository } from "./repositories/attempt-repository.mjs";
+import { createExaminationRepository } from "./repositories/examination-repository.mjs";
+import { createIdentityRepository } from "./repositories/identity-repository.mjs";
+import { createQuestionRepository } from "./repositories/question-repository.mjs";
+import { createResultRepository } from "./repositories/result-repository.mjs";
+import { createStudentRepository } from "./repositories/student-repository.mjs";
+import { createAuthenticationService } from "./auth/authentication.mjs";
+import { createAttemptService } from "./services/attempt-service.mjs";
+import { createExamEligibilityService } from "./services/exam-eligibility-service.mjs";
+import { createExaminationService } from "./services/examination-service.mjs";
+import { createIdentityReviewService } from "./services/identity-review-service.mjs";
+import { createQuestionService } from "./services/question-service.mjs";
+import { createResultService } from "./services/result-service.mjs";
+import { createStudentPortalService } from "./services/student-portal-service.mjs";
+import { createConfiguredServer } from "./bootstrap.mjs";
+
+/**
+ * Compose the complete API from a trusted PostgreSQL pool and university OIDC verifier.
+ * The verifier is deliberately injected; no development or bypass verifier is provided.
+ */
+export function createElraziSystem({ pool, tokenVerifier, env = process.env }) {
+  if (!pool || typeof pool.query !== "function" || typeof pool.connect !== "function") {
+    throw new TypeError("A PostgreSQL pool is required.");
+  }
+  if (!tokenVerifier || typeof tokenVerifier.verify !== "function") {
+    throw new TypeError("A verified university OIDC tokenVerifier is required.");
+  }
+
+  const repositories = {
+    accounts: createAccountRepository(pool),
+    academic: createAcademicRepository(pool),
+    attempts: createAttemptRepository(pool),
+    examinations: createExaminationRepository(pool),
+    identity: createIdentityRepository(pool),
+    questions: createQuestionRepository(pool),
+    results: createResultRepository(pool),
+    students: createStudentRepository(pool)
+  };
+  const services = {
+    authentication: createAuthenticationService({ tokenVerifier, accountRepository: repositories.accounts }),
+    eligibility: createExamEligibilityService({ studentRepository: repositories.students }),
+    studentPortal: createStudentPortalService({ academicRepository: repositories.academic }),
+    attempts: null,
+    examinations: createExaminationService({ examinationRepository: repositories.examinations }),
+    identityReview: createIdentityReviewService({ identityRepository: repositories.identity }),
+    questions: createQuestionService({ questionRepository: repositories.questions }),
+    results: createResultService({ resultRepository: repositories.results })
+  };
+  services.attempts = createAttemptService({
+    attemptRepository: repositories.attempts,
+    eligibilityService: services.eligibility
+  });
+
+  const server = createConfiguredServer({
+    env,
+    databasePool: pool,
+    authenticationService: services.authentication,
+    attemptService: services.attempts,
+    studentPortalService: services.studentPortal,
+    questionService: services.questions,
+    examinationService: services.examinations,
+    resultService: services.results,
+    identityReviewService: services.identityReview
+  });
+  return { server, repositories, services };
+}
