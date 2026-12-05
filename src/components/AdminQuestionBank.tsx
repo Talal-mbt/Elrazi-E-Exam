@@ -46,6 +46,7 @@ export default function AdminQuestionBank({ courseId }: Props) {
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
   const [failure, setFailure] = useState("");
+  const [possibleDuplicates, setPossibleDuplicates] = useState<Array<{ id: string; course_id: string }>>([]);
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -99,9 +100,13 @@ export default function AdminQuestionBank({ courseId }: Props) {
     setSaving(true);
     setFailure("");
     setMessage("");
+    setPossibleDuplicates([]);
     try {
       if (editing) await adminApi.updateQuestion(editing, draft);
-      else await adminApi.createQuestion(courseId, draft);
+      else {
+        const created = await adminApi.createQuestion(courseId, draft);
+        setPossibleDuplicates(created.possibleDuplicates ?? []);
+      }
       setShowEditor(false);
       setMessage(editing ? "Draft revision saved and versioned." : "Question draft created.");
       await refresh();
@@ -129,6 +134,7 @@ export default function AdminQuestionBank({ courseId }: Props) {
     <header className="admin-qbank-heading"><div><span>ELRAZI CONTROL CENTER</span><h2>Question Bank</h2><p>Manage sourced questions, independent review, approval and retirement.</p></div><button onClick={beginCreate}>＋ Add question</button></header>
     {message && <div className="qbank-message" role="status">{message}</div>}
     {failure && <div className="qbank-error" role="alert">{failure}</div>}
+    {possibleDuplicates.length > 0 && <div className="qbank-warning" role="alert">Possible duplicate content detected. Review these existing records before approving: {possibleDuplicates.map((item) => item.id.slice(0, 8).toUpperCase()).join(", ")}.</div>}
     <div className="qbank-filters"><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search question or source…" /><select value={status} onChange={(event) => setStatus(event.target.value)}><option value="ALL">All statuses</option><option value="DRAFT">Draft</option><option value="IN_REVIEW">In review</option><option value="APPROVED">Approved</option><option value="RETIRED">Retired</option></select><span>{total} total questions</span></div>
     {loading ? <div className="qbank-empty">Loading question bank…</div> : visible.length === 0 ? <div className="qbank-empty">No questions match this view.</div> : <div className="qbank-list">
       {visible.map((question) => <article className="qbank-card" key={question.id}>
