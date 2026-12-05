@@ -142,8 +142,12 @@ export function createDemoWorkspace({env=process.env,clock=Date.now}={}) {
       const ids=[...new Set(input?.questionIds??[])];
       if(typeof input?.title!=="string"||!input.title.trim()||input.title.trim().length>160||ids.length<1||ids.length>200||ids.some(id=>question(id).status!=="APPROVED")) fail("DEMO_EXAM_INVALID_QUESTION_SET");
       const duration=Number(input.durationMinutes??120),limit=Number(input.attemptLimit??1);
-      if(!Number.isInteger(duration)||duration<1||duration>300||!Number.isInteger(limit)||limit<1||limit>10) fail("DEMO_EXAM_SETTINGS_INVALID");
-      const e={id:randomUUID(),title:input.title.trim(),courseId:input.courseId??"demo-course-anatomy",questionIds:ids,durationMinutes:duration,attemptLimit:limit,randomizeQuestions:input.randomizeQuestions!==false,randomizeOptions:input.randomizeOptions!==false,status:"DRAFT",opensAt:null,closesAt:null};
+      const opensAt=input.opensAt==null?null:Date.parse(input.opensAt);
+      const closesAt=input.closesAt==null?null:Date.parse(input.closesAt);
+      if(!Number.isInteger(duration)||duration<1||duration>300||!Number.isInteger(limit)||limit<1||limit>10||
+        (input.opensAt!=null&&!Number.isFinite(opensAt))||(input.closesAt!=null&&!Number.isFinite(closesAt))||
+        (opensAt!==null&&closesAt!==null&&opensAt>=closesAt)) fail("DEMO_EXAM_SETTINGS_INVALID");
+      const e={id:randomUUID(),title:input.title.trim(),courseId:input.courseId??"demo-course-anatomy",questionIds:ids,durationMinutes:duration,attemptLimit:limit,randomizeQuestions:input.randomizeQuestions!==false,randomizeOptions:input.randomizeOptions!==false,status:"DRAFT",opensAt:opensAt===null?null:new Date(opensAt).toISOString(),closesAt:closesAt===null?null:new Date(closesAt).toISOString()};
       state.exams.push(e);audit(actor.id,"EXAM_CREATED",e.id);return clone(e);
     },
     publishExam(actor,id){
@@ -161,17 +165,20 @@ export function createDemoWorkspace({env=process.env,clock=Date.now}={}) {
     startAttempt(actor,examId){
       authorize(actor,"attempt:start");const e=exam(examId),s=student(actor.studentId);
       if(s.identityStatus!=="VERIFIED"||s.status!=="ACTIVE") fail("DEMO_STUDENT_NOT_ELIGIBLE");
-      if(e.status!=="PUBLISHED") fail("DEMO_EXAM_NOT_OPEN");
+      if(e.status!=="PUBLISHED"||(e.opensAt&&clock()<Date.parse(e.opensAt))||(e.closesAt&&clock()>=Date.parse(e.closesAt))) fail("DEMO_EXAM_NOT_OPEN");
       const count=state.attempts.filter(a=>a.examId===examId&&a.studentId===s.id).length;
       if(count>=e.attemptLimit) fail("DEMO_ATTEMPT_LIMIT_REACHED");
       const ids=e.randomizeQuestions?shuffle(e.questionIds):clone(e.questionIds);
-      const a={id:randomUUID(),examId,studentId:s.id,status:"IN_PROGRESS",startedAt:nowIso(clock),deadline:new Date(clock()+e.durationMinutes*60000).toISOString(),questionIds:ids,answers:{},submittedAt:null,score:null};
+      const startedAt=clock();
+      const deadlineMs=Math.min(startedAt+e.durationMinutes*60000,e.closesAt?Date.parse(e.closesAt):Number.POSITIVE_INFINITY);
+      const a={id:randomUUID(),examId,studentId:s.id,status:"IN_PROGRESS",startedAt:new Date(startedAt).toISOString(),deadline:new Date(deadlineMs).toISOString(),questionIds:ids,answers:{},submittedAt:null,score:null};
       state.attempts.push(a);audit(actor.id,"ATTEMPT_STARTED",a.id);
       return {id:a.id,deadline:a.deadline,questions:ids.map(id=>{const q=question(id),view=publicQuestion(q);if(e.randomizeOptions)view.options=shuffle(view.options);return view;})};
     },
     saveAnswer(actor,attemptId,questionId,optionKey){
       authorize(actor,"attempt:answer");const a=attempt(attemptId);
-      if(a.studentId!==actor.studentId||a.status!=="IN_PROGRESS"||clock()>Date.parse(a.deadline)) fail("DEMO_ATTEMPT_NOT_WRITABLE");
+      const parentExam=exam(a.examId);
+      if(a.studentId!==actor.studentId||a.status!=="IN_PROGRESS"||parentExam.status!=="PUBLISHED"||clock()>Date.parse(a.deadline)) fail("DEMO_ATTEMPT_NOT_WRITABLE");
       const q=question(questionId);
       if(!a.questionIds.includes(questionId)||!q.options.some(o=>o.key===optionKey)) fail("DEMO_ANSWER_INVALID");
       a.answers[questionId]=optionKey;a.updatedAt=nowIso(clock);return {saved:true,at:a.updatedAt};
