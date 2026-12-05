@@ -26,18 +26,7 @@ export type AvailableExamination = {
   status: string;
   attempts_remaining: number;
 };
-export type PublishedResult = {
-  examination_id: string;
-  examination_title: string;
-  student_number: string;
-  course_name: string;
-  cohort_name: string | null;
-  semester_name: string;
-  academic_year: string;
-  score: number;
-  grade: string;
-  published_at: string;
-};
+
 
 export type AttemptQuestion = {
   id: string;
@@ -108,7 +97,6 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 export const studentApi = {
   academicProfile: () => request<AcademicProfile>("/v1/me/academic-profile"),
   examinations: () => request<AvailableExamination[]>("/v1/me/examinations"),
-  publishedResults: () => request<PublishedResult[]>("/v1/me/results"),
   startOrResumeAttempt: (examinationId: string) =>
     request<StartedAttempt>(`/v1/examinations/${encodeURIComponent(examinationId)}/attempts`, {
       method: "POST",
@@ -145,8 +133,8 @@ export const adminApi = {
     request<{ id: string }>("/v1/admin/examinations", { method: "POST", body: JSON.stringify(draft) }),
   activateExamination: (examId: string) =>
     request(`/v1/admin/examinations/${encodeURIComponent(examId)}/activate`, { method: "POST", body: "{}" }),
-  publishResults: (examId: string) =>
-    request(`/v1/admin/examinations/${encodeURIComponent(examId)}/publish-results`, { method: "POST", body: "{}" }),
+  examinationResults: (examId: string) =>
+    request<{ examination: { id: string; title: string; status: string }; readiness: { inProgress: number; awaitingGrading: number; graded: number }; results: Array<{ attempt_id: string; student_number: string; attempt_number: number; status: string; score: number; grade: string; submitted_at: string | null; graded_at: string | null }> }>(`/v1/admin/examinations/${encodeURIComponent(examId)}/results`),
   decideIdentityCase: (caseId: string, decision: { expectedStatus: string; nextStatus: string; studentId?: string; reason?: string }) =>
     request(`/v1/admin/identity-cases/${encodeURIComponent(caseId)}/decision`, { method: "POST", body: JSON.stringify(decision) })
 };
