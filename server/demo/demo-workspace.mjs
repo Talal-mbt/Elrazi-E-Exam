@@ -179,6 +179,11 @@ export function createDemoWorkspace({env=process.env,clock=Date.now}={}) {
     submitAttempt(actor,id){
       authorize(actor,"attempt:submit");const a=attempt(id);
       if(a.studentId!==actor.studentId||a.status!=="IN_PROGRESS") fail("DEMO_ATTEMPT_NOT_SUBMITTABLE");
+      if(clock()>Date.parse(a.deadline)){
+        a.status="SUBMITTED";a.submittedAt=a.deadline;a.autoSubmitted=true;
+        audit(actor.id,"ATTEMPT_AUTO_SUBMITTED_EXPIRED",a.id);
+        return {receiptId:a.id,status:a.status,submittedAt:a.submittedAt,autoSubmitted:true};
+      }
       a.status="SUBMITTED";a.submittedAt=nowIso(clock);audit(actor.id,"ATTEMPT_SUBMITTED",a.id);
       return {receiptId:a.id,status:a.status,submittedAt:a.submittedAt};
     },
