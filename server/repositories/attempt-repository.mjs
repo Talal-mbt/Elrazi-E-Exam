@@ -292,8 +292,16 @@ export function createAttemptRepository(pool) {
             VALUES ($1, 'AUTO_SUBMITTED')
           `, [row.id]);
         }
+        // Include earlier submissions whose grading failed during a previous worker pass.
+        const pending = await client.query(`
+          SELECT id FROM exam_attempts
+          WHERE status IN ('SUBMITTED', 'AUTO_SUBMITTED')
+          ORDER BY submitted_at
+          FOR UPDATE SKIP LOCKED
+          LIMIT $1
+        `, [batchSize]);
         await client.query("COMMIT");
-        return (expired.rows ?? []).map(row => row.id);
+        return (pending.rows ?? []).map(row => row.id);
       } catch (error) {
         await client.query("ROLLBACK");
         throw error;
