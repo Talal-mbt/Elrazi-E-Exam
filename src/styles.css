@@ -250,3 +250,10 @@ button:disabled { cursor: not-allowed; opacity: .55; }
 .student-filter-row select{min-width:145px;padding:9px 10px;border:1px solid #dbe5ef;border-radius:7px;background:#fff;color:#36536e;font-size:10px}
 .student-filter-row .soft-btn{padding:9px 12px}
 @media(max-width:640px){.student-filter-row label{flex:1 1 42%}.student-filter-row select{width:100%;min-width:0}.student-filter-row .soft-btn{flex:1 1 100%}}
+
+
+.toolbar-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.import-summary{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:11px 12px;margin:10px 0;border:1px solid #e1e9f0;border-radius:8px;background:#f8fbfe;color:#496780;font-size:10px}
+.import-summary b{color:#173f62}
+.import-errors{display:flex;flex-direction:column;gap:5px;max-height:120px;overflow:auto;padding:9px 11px;margin:8px 0;border:1px solid #f0d9d9;border-radius:7px;background:#fffafa;color:#9b4444;font-size:10px}
+@media(max-width:640px){.toolbar-actions{width:100%}.toolbar-actions button{flex:1}}
