@@ -10,7 +10,7 @@ test("student profile route uses verified principal", async () => {
   const handler=createApiRouteHandler({
     authenticationService:{authenticateAuthorizationHeader:async()=>({type:"STUDENT",studentId:"s-1"})},
     attemptService:{}, studentPortalService:{profile:async({principal})=>{principalSeen=principal;return {studentNumber:"E1"};},examinations:async()=>[]},
-    questionService:{}, examinationService:{}
+    questionService:{}, examinationService:{}, resultService:{studentResults:async()=>[],publish:async()=>({})}
   });
   const req=Object.assign(Readable.from([]),{method:"GET",url:"/v1/me/academic-profile",headers:{authorization:"Bearer ok"}});
   const response=res();
@@ -20,7 +20,7 @@ test("student profile route uses verified principal", async () => {
 });
 
 test("unknown endpoint is left to outer server", async () => {
-  const handler=createApiRouteHandler({authenticationService:{},attemptService:{},studentPortalService:{},questionService:{},examinationService:{}});
+  const handler=createApiRouteHandler({authenticationService:{},attemptService:{},studentPortalService:{},questionService:{},examinationService:{},resultService:{}});
   const req=Object.assign(Readable.from([]),{method:"GET",url:"/v1/unknown",headers:{}});
   assert.equal(await handler(req,res()),false);
 });
