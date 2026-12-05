@@ -79,7 +79,7 @@ export function createAttemptRouteHandler({ authenticationService, attemptServic
         }
         const save = () => attemptService.answer({
           principal, attemptId: answer[1], questionId: answer[2],
-          selectedOptionKey: body.selectedOptionKey, flagged: body.flagged === true,
+          selectedOptionKey: body.selectedOptionKey ?? null, flagged: body.flagged === true,
           clientEventId: idempotencyKey
         });
         result = transactionContext ? await transactionContext.run(principal, save) : await save();
