@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { createSessionCredentials, hashSessionToken } from "./local-session.mjs";
+import { createSessionCredentials, hashSessionToken, readCookie, verifyCsrfRequest } from "./local-session.mjs";
 import { generateTotpCode, verifyRecoveryCode } from "./totp.mjs";
 
 const fail = (code) => Object.assign(new Error(code), { code });
@@ -153,7 +153,7 @@ export function createLocalAuthenticationService({
     });
   }
 
-  async function authenticateSession(sessionToken) {
+  async function authenticateSession(sessionToken, { csrfCookieToken, csrfHeaderToken, requireCsrf = false } = {}) {
     const tokenHash = hashSessionToken(sessionToken);
     if (!tokenHash) throw fail("AUTHENTICATION_REQUIRED");
     const session = await identityRepository.findActiveSession(tokenHash);
@@ -163,11 +163,27 @@ export function createLocalAuthenticationService({
         new Date(session.absoluteExpiresAt).getTime() <= now) {
       throw fail("AUTHENTICATION_REQUIRED");
     }
+    if (requireCsrf && !verifyCsrfRequest({ cookieToken: csrfCookieToken, headerToken: csrfHeaderToken, storedHash: session.csrfTokenHash })) {
+      throw fail("CSRF_VALIDATION_FAILED");
+    }
     const nextIdleExpiry = new Date(Math.min(now + idleSeconds * 1000, new Date(session.absoluteExpiresAt).getTime()));
     if (!(await identityRepository.touchSession(session.id, nextIdleExpiry))) {
       throw fail("AUTHENTICATION_REQUIRED");
     }
     return Object.freeze({ principal: session.principal, authLevel: session.authLevel, sessionId: session.id });
+  }
+
+  async function authenticateRequest(request) {
+    const production = process.env.NODE_ENV === "production";
+    const sessionCookieName = production ? "__Host-elrazi_session" : "elrazi_session";
+    const cookies = request?.headers?.cookie;
+    const sessionToken = readCookie(cookies, sessionCookieName);
+    const unsafe = !["GET", "HEAD", "OPTIONS"].includes(String(request?.method ?? "GET").toUpperCase());
+    return authenticateSession(sessionToken, {
+      csrfCookieToken: readCookie(cookies, "elrazi_csrf"),
+      csrfHeaderToken: request?.headers?.["x-csrf-token"],
+      requireCsrf: unsafe
+    });
   }
 
   async function logout(sessionToken) {
@@ -176,5 +192,5 @@ export function createLocalAuthenticationService({
     return identityRepository.revokeSession(tokenHash, "USER_LOGOUT");
   }
 
-  return Object.freeze({ login, authenticateSession, logout });
+  return Object.freeze({ login, authenticateSession, authenticateRequest, logout });
 }
