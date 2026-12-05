@@ -42,7 +42,7 @@ CREATE TABLE IF NOT EXISTS exam_attempt_events (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   attempt_id uuid NOT NULL REFERENCES exam_attempts(id) ON DELETE CASCADE,
   event_type text NOT NULL
-    CHECK (event_type IN ('STARTED','ANSWER_SAVED','FLAG_CHANGED','CONNECTION_LOST','CONNECTION_RESTORED','SUBMITTED','AUTO_SUBMITTED','DEADLINE_REACHED')),
+    CHECK (event_type IN ('STARTED','ANSWER_SAVED','FLAG_CHANGED','CONNECTION_LOST','CONNECTION_RESTORED','SUBMITTED','AUTO_SUBMITTED','DEADLINE_REACHED','GRADED')),
   occurred_at timestamptz NOT NULL DEFAULT now(),
   client_event_id text,
   metadata jsonb NOT NULL DEFAULT '{}'::jsonb,
