@@ -1,0 +1,8 @@
+/* Persistent pale campus watermark across the complete E-Exam experience. */
+html, body { min-height: 100%; }
+body { position: relative; background: #f7f9fc; }
+body::before { content: ""; position: fixed; inset: 0; z-index: 0; pointer-events: none; background: linear-gradient(rgba(255,255,255,.84), rgba(255,255,255,.84)), url("https://raw.githubusercontent.com/Talal-mbt/Elrazi-E-Exam/main/public/assets/elrazi-campus.webp") center center / cover no-repeat; }
+#root { position: relative; z-index: 1; min-height: 100vh; }
+.app-shell { background: linear-gradient(rgba(248,251,255,.84), rgba(234,243,252,.84)) !important; }
+.control-app { background: rgba(243,247,251,.82) !important; }
+@media (max-width: 700px) { body::before { background-position: center center; } }
