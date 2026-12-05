@@ -78,7 +78,8 @@ export function createApiRouteHandler({ authenticationService, attemptService, s
     try {
       const principal = await authenticationService.authenticateAuthorizationHeader(req.headers?.authorization);
       if (rateLimiter) {
-        const limit = await rateLimiter.consume({ principal, routeKey: route.key });
+        const consume = () => rateLimiter.consume({ principal, routeKey: route.key });
+        const limit = transactionContext ? await transactionContext.run(principal, consume) : await consume();
         if (!limit.allowed) {
           res.setHeader?.("retry-after", String(limit.retryAfterSeconds));
           send(res, 429, { error: "RATE_LIMIT_EXCEEDED", retryAfterSeconds: limit.retryAfterSeconds });
