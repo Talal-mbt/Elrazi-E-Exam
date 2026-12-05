@@ -41,6 +41,7 @@ test("staged import validates before commit and never overwrites existing demo r
 test("identity review and question author/reviewer separation are enforced",()=>{
  const w=make();
  assert.equal(w.decideIdentity(reviewer,"demo-identity-001","APPROVE").status,"APPROVED");
+ assert.throws(()=>w.createQuestion(author,{text:"Which demo structure is tested here?",options:[{key:"A",text:"One"},{key:"A",text:"Duplicate"},{key:"C",text:"Three"},{key:"D",text:"Four"}],answerKey:"A",source:"Synthetic reference"}),{code:"DEMO_QUESTION_INVALID"});
  const q=w.createQuestion(author,{text:"Which demo structure is tested here?",options:["A","B","C","D"].map(key=>({key,text:"Option "+key})),answerKey:"A",source:"Synthetic reference"});
  w.submitQuestion(author,q.id);
  assert.throws(()=>w.reviewQuestion(author,q.id,"APPROVE"),{code:"DEMO_FORBIDDEN"});
@@ -56,6 +57,8 @@ test("exam lifecycle, student attempt, answer secrecy, close and grading work en
  w.closeExam(admin,"demo-exam-001");
  const graded=w.gradeExam(admin,"demo-exam-001");
  assert.equal(graded.length,1);
+ assert.equal(graded[0].score,80);
+ assert.equal(graded[0].grade,"B");
  assert.throws(()=>w.results(admin,"demo-exam-001"),{code:"DEMO_RESULTS_NOT_APPROVED"});
  assert.equal(w.approveResults(admin,"demo-exam-001").examId,"demo-exam-001");
  assert.equal(w.results(admin,"demo-exam-001").length,1);
