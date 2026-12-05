@@ -1,293 +1,120 @@
-import { useEffect, useMemo, useState } from "react";
-import { countAnswered, formatTime } from "./lib/exam";
+import { useMemo, useState } from "react";
 
-type Option = { id: string; label: string };
-type Question = { id: number; stem: string; options: Option[] };
+type Section = "Overview" | "Students" | "Academic Structure" | "Identity Review" | "Question Bank" | "Examinations" | "Result Approvals" | "Staff & Roles" | "Audit Log" | "Settings";
+type Student = { id: string; name: string; number: string; college: string; year: string; status: "Active" | "Pending" | "Suspended"; batch: string };
+type Question = { id: string; subject: string; topic: string; stem: string; status: "Draft" | "In review" | "Approved"; source: string };
+type Exam = { id: string; title: string; subject: string; date: string; duration: string; status: "Draft" | "Scheduled" | "Open" | "Closed" };
+const initialStudents: Student[] = [
+  { id: "ST-0001", name: "Demo Student One", number: "2022-0001", college: "Medicine", year: "Fifth", status: "Active", batch: "2022" },
+  { id: "ST-0002", name: "Demo Student Two", number: "2023-0148", college: "Medicine", year: "Fourth", status: "Active", batch: "2023" },
+  { id: "ST-0003", name: "Demo Student Three", number: "2024-0321", college: "Pharmacy", year: "Third", status: "Pending", batch: "2024" },
+  { id: "ST-0004", name: "Demo Student Four", number: "2021-0084", college: "Medical Laboratory", year: "Fifth", status: "Suspended", batch: "2021" }
+];
+const initialQuestions: Question[] = [
+  { id: "Q-001", subject: "Obs and Gyne", topic: "Obstetrics", stem: "A pregnant patient at 32 weeks presents with painless vaginal bleeding...", status: "Approved", source: "University-approved reference" },
+  { id: "Q-002", subject: "Internal Medicine", topic: "Cardiology", stem: "Which finding is most consistent with left ventricular failure?", status: "In review", source: "Harrison's Principles of Internal Medicine" },
+  { id: "Q-003", subject: "Surgery", topic: "Trauma", stem: "A patient presents after blunt abdominal trauma...", status: "Draft", source: "Bailey & Love" }
+];
+const initialExams: Exam[] = [
+  { id: "EX-101", title: "Final Examination", subject: "Obs and Gyne", date: "2026-12-12 · 09:00", duration: "2 hours", status: "Scheduled" },
+  { id: "EX-102", title: "Midterm Assessment", subject: "Internal Medicine", date: "2026-12-15 · 11:00", duration: "90 minutes", status: "Draft" },
+  { id: "EX-103", title: "Surgery Mock Exam", subject: "Surgery", date: "2026-11-28 · 09:00", duration: "2 hours", status: "Closed" }
+];
+const menu: { section: Section; icon: string }[] = [
+  { section: "Overview", icon: "⌂" }, { section: "Students", icon: "♙" }, { section: "Academic Structure", icon: "▦" },
+  { section: "Identity Review", icon: "▣" }, { section: "Question Bank", icon: "☷" }, { section: "Examinations", icon: "▤" },
+  { section: "Result Approvals", icon: "✓" }, { section: "Staff & Roles", icon: "♧" }, { section: "Audit Log", icon: "≡" }, { section: "Settings", icon: "⚙" }
+];
 
-const TOTAL = 200;
-const ANSWER_KEY = "elrazi-e-exam-preview-v1";
-const sample: Question = {
-  id: 32,
-  stem: "A 28-year-old woman, G1P0, at 32 weeks of gestation, presents with painless vaginal bleeding. Ultrasound shows a low-lying placenta. What is the most appropriate management?",
-  options: [
-    { id: "A", label: "Immediate delivery" },
-    { id: "B", label: "Bed rest and avoid vaginal examination" },
-    { id: "C", label: "Start corticosteroids" },
-    { id: "D", label: "Cesarean section" },
-    { id: "E", label: "Induction of labor" }
-  ]
-};
-const optionIds = ["A", "B", "C", "D", "E"];
-
-function blankQuestion(id: number): Question {
-  return {
-    id,
-    stem: "This is a demonstration slot. Approved question text and options will be delivered securely from the university question bank.",
-    options: optionIds.map((letter) => ({ id: letter, label: "Demonstration option " + letter }))
-  };
+function Logo({ compact = false }: { compact?: boolean }) {
+  return <div className={compact ? "brand-lockup compact" : "brand-lockup"}><img src="/assets/elrazi-logo.webp" alt="Elrazi University crest" /><div><strong>جامعة الرازي</strong><span>ELRAZI UNIVERSITY</span></div></div>;
 }
-
-function readDemoAnswers(): Record<number, string> {
-  try {
-    const raw = localStorage.getItem(ANSWER_KEY);
-    return raw ? JSON.parse(raw) as Record<number, string> : {};
-  } catch {
-    return {};
-  }
-}
-
-function Mark({ children }: { children: string }) {
-  return <span aria-hidden="true" className="mark">{children}</span>;
-}
+function PreviewNotice() { return <div className="demo-strip"><span>DEMO ENVIRONMENT</span> Sample data only · Not connected to official student records</div>; }
+function Status({ children }: { children: string }) { return <span className={"status-pill " + children.toLowerCase().replaceAll(" ", "-")}>{children}</span>; }
 
 export default function App() {
   const [surface, setSurface] = useState<"student" | "admin">("student");
-  const [number, setNumber] = useState(32);
-  const [answers, setAnswers] = useState<Record<number, string>>(readDemoAnswers);
-  const [flagged, setFlagged] = useState<number[]>([]);
-  const [remaining, setRemaining] = useState(7164);
+  const [adminSection, setAdminSection] = useState<Section>("Overview");
+  const [students, setStudents] = useState(initialStudents);
+  const [questions, setQuestions] = useState(initialQuestions);
+  const [exams, setExams] = useState(initialExams);
   const [search, setSearch] = useState("");
-  const [navigatorOpen, setNavigatorOpen] = useState(false);
-  const [submitOpen, setSubmitOpen] = useState(false);
-  const [submitted, setSubmitted] = useState(false);
-  const [reviewed, setReviewed] = useState(false);
+  const [showQuestionForm, setShowQuestionForm] = useState(false);
+  const [showExamForm, setShowExamForm] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [identityStatus, setIdentityStatus] = useState(["Pending review", "Pending review"]);
+  const [published, setPublished] = useState(false);
+  const [examMode, setExamMode] = useState(false);
+  const filteredStudents = useMemo(() => students.filter(s => [s.name, s.number, s.college, s.batch].join(" ").toLowerCase().includes(search.toLowerCase())), [students, search]);
+  const filteredQuestions = useMemo(() => questions.filter(q => [q.stem, q.subject, q.topic, q.id].join(" ").toLowerCase().includes(search.toLowerCase())), [questions, search]);
+  const filteredExams = useMemo(() => exams.filter(e => [e.title, e.subject, e.id].join(" ").toLowerCase().includes(search.toLowerCase())), [exams, search]);
+  function flash(message: string) { setNotice(message); window.setTimeout(() => setNotice(""), 2800); }
 
-  useEffect(() => {
-    if (submitted) return;
-    const timer = window.setInterval(() => setRemaining((value) => Math.max(0, value - 1)), 1000);
-    return () => window.clearInterval(timer);
-  }, [submitted]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(ANSWER_KEY, JSON.stringify(answers));
-    } catch {
-      // Browser storage is used only for this non-official preview.
-    }
-  }, [answers]);
-
-  useEffect(() => {
-    if (remaining === 0) setSubmitted(true);
-  }, [remaining]);
-
-  const question = number === sample.id ? sample : blankQuestion(number);
-  const answered = countAnswered(answers);
-  const completed = useMemo(
-    () => new Set(Object.keys(answers).filter((key) => Boolean(answers[Number(key)])).map(Number)),
-    [answers]
-  );
-
-  function moveTo(next: number) {
-    setNumber(Math.max(1, Math.min(TOTAL, next)));
-    setNavigatorOpen(false);
-  }
-
-  function resetPreview() {
-    setAnswers({});
-    setFlagged([]);
-    setNumber(32);
-    setRemaining(7164);
-    setSubmitted(false);
-    setReviewed(false);
-    setNavigatorOpen(false);
-    localStorage.removeItem(ANSWER_KEY);
-  }
-
-  if (surface === "admin") {
-    return <ControlCenter onBack={() => setSurface("student")} reviewed={reviewed} onReview={() => setReviewed(true)} />;
-  }
-
-  return (
-    <main className="app-shell">
-      <div className="preview-banner"><span>PREVIEW MODE</span> Demonstration only · No official student records or exam results</div>
-      <header className="exam-hero">
-        <div className="university-lockup">
-          <img src="/assets/elrazi-logo.webp" className="university-logo" alt="Elrazi University crest" />
-          <div className="university-title">
-            <div className="arabic-title" lang="ar">جامعة الرازي</div>
-            <div className="english-title">Elrazi University</div>
-            <div className="red-rule" />
-            <div className="subject-chip">Subject: <strong>Obs and Gyne</strong></div>
-          </div>
-        </div>
-        <section className="candidate-card" aria-label="Student and time information">
-          <div className="candidate-avatar">DS</div>
-          <div className="candidate-info">
-            <div><span>User ID:</span> <strong>EX-0001</strong></div>
-            <div><span>Name:</span> <strong>Demo Student</strong></div>
-            <div className="clock-line"><Mark>◷</Mark><strong className={remaining < 600 ? "countdown urgent" : "countdown"}>{formatTime(remaining)}</strong></div>
-            <small>Time remaining · 2 hours</small>
-          </div>
-        </section>
-        <button className="admin-shortcut" onClick={() => setSurface("admin")}>Control Center ↗</button>
-      </header>
-
-      <nav className="exam-toolbar" aria-label="Exam navigation">
-        <button className="question-progress" onClick={() => setNavigatorOpen((value) => !value)}>
-          <span className="list-symbol">☷</span>
-          <span>Question <b>{number}</b> of <strong>{TOTAL}</strong></span>
-        </button>
-        <form className="question-search" onSubmit={(event) => {
-          event.preventDefault();
-          const match = search.match(/\d+/);
-          if (match) moveTo(Number(match[0]));
-        }}>
-          <Mark>⌕</Mark>
-          <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search by question number..." aria-label="Search by question number" />
-        </form>
-        <div className="subject-label">Subject: <strong>Obs and Gyne</strong><span>♀</span></div>
-      </nav>
-
-      {navigatorOpen && (
-        <section className="navigator-panel">
-          <div className="navigator-heading">
-            <strong>Question navigator</strong>
-            <small>{answered} answered · {flagged.length} flagged</small>
-            <button onClick={() => setNavigatorOpen(false)} aria-label="Close question navigator">×</button>
-          </div>
-          <div className="navigator-grid">
-            {Array.from({ length: TOTAL }, (_, index) => index + 1).map((item) => (
-              <button key={item} onClick={() => moveTo(item)} className={[
-                "navigator-number", number === item ? "current" : "",
-                completed.has(item) ? "answered" : "",
-                flagged.includes(item) ? "flagged" : ""
-              ].join(" ")}>{item}</button>
-            ))}
-          </div>
-          <div className="navigator-legend"><i className="answered-dot" /> Answered <i className="current-dot" /> Current <i className="flagged-dot" /> Flagged</div>
-        </section>
-      )}
-
-      <section className="question-card">
-        <div className="watermark" aria-hidden="true"><img src="/assets/elrazi-logo.webp" alt="" /></div>
-        <div className="question-inner">
-          <div className="question-title-row">
-            <span className="question-tag">Question:</span>
-            <button className={flagged.includes(number) ? "flag-control active" : "flag-control"}
-              disabled={submitted}
-              onClick={() => setFlagged((values) => values.includes(number) ? values.filter((v) => v !== number) : [...values, number])}>
-              ⚑ {flagged.includes(number) ? "Marked for review" : "Mark for review"}
-            </button>
-          </div>
-          <h1>{question.stem}</h1>
-          {number !== sample.id && <p className="placeholder-note">Demo placeholder: live questions are provided by the approved university question bank after authentication.</p>}
-          <div className="option-list">
-            {question.options.map((option) => (
-              <label key={option.id} className={["answer-option", answers[number] === option.id ? "selected" : "", submitted ? "locked" : ""].join(" ")}>
-                <input type="radio" name={"question-" + number} value={option.id}
-                  checked={answers[number] === option.id} disabled={submitted}
-                  onChange={() => setAnswers((values) => ({ ...values, [number]: option.id }))} />
-                <span className="radio-ui" />
-                <span className="option-code">{option.id}.</span>
-                <span>{option.label}</span>
-              </label>
-            ))}
-          </div>
-        </div>
+  if (examMode) return <ExamPreview onExit={() => setExamMode(false)} />;
+  if (surface === "student") return <StudentPortal onAdmin={() => setSurface("admin")} onStartExam={() => setExamMode(true)} />;
+  return <main className="workspace"><PreviewNotice />
+    <header className="workspace-top"><Logo /><div className="top-actions"><span className="secure-label">◈ University workspace</span><button className="outline-btn" onClick={() => setSurface("student")}>Student Portal ↗</button><div className="user-chip"><span>SA</span><div><b>System Administrator</b><small>Preview account</small></div></div></div></header>
+    <div className="workspace-layout">
+      <aside className="side-nav"><div className="nav-caption">UNIVERSITY MANAGEMENT</div>{menu.map(item => <button key={item.section} className={adminSection === item.section ? "selected" : ""} onClick={() => { setAdminSection(item.section); setSearch(""); }}><span>{item.icon}</span>{item.section}</button>)}<div className="side-foot">ELRAZI E-EXAM PLATFORM<br/>Version 0.2 · Preview</div></aside>
+      <section className="workspace-content">
+        <div className="page-heading"><div><div className="eyebrow">ELRAZI CONTROL CENTER / {adminSection.toUpperCase()}</div><h1>{adminSection}</h1><p>{sectionDescription(adminSection)}</p></div><div className="heading-date">SATURDAY · 05 DECEMBER 2026</div></div>
+        {notice && <div className="toast">{notice}</div>}
+        {adminSection === "Overview" && <Overview students={students} questions={questions} exams={exams} identityStatus={identityStatus} onNavigate={setAdminSection} />}
+        {adminSection === "Students" && <section className="panel"><div className="panel-toolbar"><div><h2>Student directory</h2><p>Search and inspect registered student records.</p></div><button className="primary-btn" onClick={() => flash("Student provisioning will be connected to the approved registrar workflow.")}>＋ Add student</button></div><SearchBox value={search} onChange={setSearch} placeholder="Search by name, university number, college or batch..." /><DataTable headers={["Student", "University number", "College", "Academic year", "Batch", "Status"]}>{filteredStudents.map(s => <tr key={s.id}><td><b>{s.name}</b><small>{s.id}</small></td><td>{s.number}</td><td>{s.college}</td><td>{s.year}</td><td>{s.batch}</td><td><Status>{s.status}</Status></td></tr>)}</DataTable><p className="table-foot">{filteredStudents.length} demonstration records</p></section>}
+        {adminSection === "Academic Structure" && <AcademicStructure onNotice={flash} />}
+        {adminSection === "Identity Review" && <section className="panel"><div className="panel-toolbar"><div><h2>Identity verification queue</h2><p>Only authorized reviewers should access submitted identity evidence.</p></div><Status>2 pending</Status></div><div className="identity-warning">Privacy boundary: this preview contains no identity documents, photographs or biometric data. Production review requires private encrypted storage and audited access.</div>{["ST-0003 · Demo Student Three","ST-0005 · Demo Student Five"].map((name,i)=><div className="review-card" key={name}><div className="review-avatar">ID</div><div className="review-main"><b>{name}</b><small>Document submitted · {i===0?"National identity card":"Passport"} · Received {i===0?"Today":"Yesterday"}</small><Status>{identityStatus[i]}</Status></div><div className="review-actions"><button className="outline-btn" onClick={()=>flash("No real document is attached in demo mode.")}>View evidence</button><button className="primary-btn" onClick={()=>setIdentityStatus(v=>v.map((x,j)=>j===i?"Approved in demo":x))}>Approve demo</button><button className="soft-btn" onClick={()=>setIdentityStatus(v=>v.map((x,j)=>j===i?"Resubmission requested":x))}>Request resubmission</button></div></div>)}</section>}
+        {adminSection === "Question Bank" && <section className="panel"><div className="panel-toolbar"><div><h2>Question repository</h2><p>Drafting, independent review and approval workflow.</p></div><button className="primary-btn" onClick={()=>setShowQuestionForm(true)}>＋ Create question</button></div><SearchBox value={search} onChange={setSearch} placeholder="Search question text, subject or topic..." /><DataTable headers={["Question ID","Question preview","Subject / topic","Source","Workflow"]}>{filteredQuestions.map(q=><tr key={q.id}><td><b>{q.id}</b></td><td className="question-preview">{q.stem}</td><td>{q.subject}<small>{q.topic}</small></td><td>{q.source}</td><td><Status>{q.status}</Status></td></tr>)}</DataTable><div className="panel-note">Approval is a separate permission from authoring. An author cannot approve their own question. Bulk Excel/PDF import will be added in the next build increment.</div></section>}
+        {adminSection === "Examinations" && <section className="panel"><div className="panel-toolbar"><div><h2>Examination schedule</h2><p>Configure question count, duration, assignment and availability.</p></div><button className="primary-btn" onClick={()=>setShowExamForm(true)}>＋ Create examination</button></div><SearchBox value={search} onChange={setSearch} placeholder="Search by examination, course or ID..." /><DataTable headers={["Exam ID","Examination","Course","Date & time","Duration","Status","Action"]}>{filteredExams.map(e=><tr key={e.id}><td><b>{e.id}</b></td><td>{e.title}</td><td>{e.subject}</td><td>{e.date}</td><td>{e.duration}</td><td><Status>{e.status}</Status></td><td><button className="table-action" onClick={()=>flash(e.status==="Draft"?"Draft opened in preview.":"Exam details are preview-only.")}>Manage</button></td></tr>)}</DataTable><div className="panel-note">Default configuration: 200 MCQs · 2 hours · 0.5 mark per correct answer · no negative marking.</div></section>}
+        {adminSection === "Result Approvals" && <section className="panel"><div className="panel-toolbar"><div><h2>Result publication control</h2><p>Review grading completion before publishing results to students.</p></div><Status>{published?"Published in demo":"Awaiting approval"}</Status></div><div className="result-summary"><div><small>Examination</small><b>EX-101 · Final Examination</b></div><div><small>Submitted attempts</small><b>184 / 184</b></div><div><small>Grading state</small><b>Complete (sample)</b></div></div><div className="identity-warning">Sample result batch only. The production service must verify that the exam is closed and every submitted attempt is graded before publication.</div><button className="primary-btn" disabled={published} onClick={()=>{setPublished(true);flash("Demo publication recorded in this browser session only.");}}>Approve & publish demo results</button><h3 className="subheading">Grade distribution · sample</h3><div className="grade-bars">{[["A",22],["B",31],["C",48],["D",55],["F",28]].map(([g,n])=><div key={g}><span>{g}</span><i><b style={{width:(Number(n)/55*100)+"%"}} /></i><small>{n}</small></div>)}</div></section>}
+        {adminSection === "Staff & Roles" && <StaffRoles onNotice={flash} />}
+        {adminSection === "Audit Log" && <section className="panel"><div className="panel-toolbar"><div><h2>Administrative activity</h2><p>Append-only audit history for sensitive operations.</p></div><Status>Read-only</Status></div><DataTable headers={["Time","Actor","Action","Target","Result"]}>{[["09:42","Demo Administrator","QUESTION_APPROVED","Q-001","Success"],["09:15","Demo Registrar","STUDENT_RECORD_VIEWED","ST-0002","Success"],["Yesterday","Demo Exam Manager","EXAM_CREATED","EX-101","Success"],["Yesterday","Demo Reviewer","IDENTITY_CASE_OPENED","CASE-008","Success"]].map((r,i)=><tr key={i}>{r.map((v,j)=><td key={j}>{v}</td>)}</tr>)}</DataTable><div className="panel-note">Audit entries in this screen are illustrative. Production logs must be server-generated and protected against alteration.</div></section>}
+        {adminSection === "Settings" && <Settings onNotice={flash} />}
       </section>
-
-      <footer className="exam-controls">
-        <button className="previous-button" disabled={number === 1 || submitted} onClick={() => moveTo(number - 1)}>
-          <span>←</span> Previous Question
-        </button>
-        <button className="position-button" onClick={() => setNavigatorOpen((value) => !value)}>
-          <span>▤</span> {number} / {TOTAL}
-        </button>
-        {submitted ? (
-          <button className="next-button" onClick={resetPreview}>Restart preview <span>↻</span></button>
-        ) : number === TOTAL ? (
-          <button className="next-button" onClick={() => setSubmitOpen(true)}>Review & Submit <span>➜</span></button>
-        ) : (
-          <button className="next-button" onClick={() => moveTo(number + 1)}>Next Question <span>➜</span></button>
-        )}
-      </footer>
-
-      <div className="exam-footnote">
-        <span><i /> {answered} of {TOTAL} demonstration answers selected</span>
-        <button disabled={submitted} onClick={() => setSubmitOpen(true)}>Finish exam</button>
-      </div>
-
-      {submitOpen && (
-        <div className="overlay" onClick={() => setSubmitOpen(false)}>
-          <section className="dialog" role="dialog" aria-modal="true" aria-labelledby="confirm-submit" onClick={(event) => event.stopPropagation()}>
-            <button className="dialog-close" onClick={() => setSubmitOpen(false)} aria-label="Close">×</button>
-            <span className="dialog-eyebrow">FINAL REVIEW</span>
-            <h2 id="confirm-submit">Submit this examination?</h2>
-            <p>In a live exam, final submission locks the attempt and sends it to the university grading service.</p>
-            <div className="review-summary">
-              <div><strong>{answered}</strong><small>Answered</small></div>
-              <div><strong>{TOTAL - answered}</strong><small>Unanswered</small></div>
-              <div><strong>{flagged.length}</strong><small>Flagged</small></div>
-            </div>
-            <button className="confirm-button" onClick={() => { setSubmitted(true); setSubmitOpen(false); }}>Confirm demo submission</button>
-            <button className="text-button" onClick={() => { setSubmitOpen(false); setNavigatorOpen(true); }}>Return to questions</button>
-          </section>
-        </div>
-      )}
-
-      {submitted && (
-        <div className="overlay">
-          <section className="dialog submitted-dialog" role="dialog" aria-modal="true">
-            <div className="success-mark">✓</div>
-            <span className="dialog-eyebrow">PREVIEW SUBMITTED</span>
-            <h2>Demonstration attempt submitted</h2>
-            <p>This preview does not calculate or publish official results. In production, grading takes place on the server and results remain hidden until authorized approval and publication.</p>
-            <button className="confirm-button" onClick={() => setSurface("admin")}>View Control Center preview</button>
-            <button className="text-button" onClick={resetPreview}>Restart preview</button>
-          </section>
-        </div>
-      )}
-    </main>
-  );
+    </div>
+    {showQuestionForm && <QuestionForm onClose={()=>setShowQuestionForm(false)} onSave={q=>{setQuestions(v=>[q,...v]);setShowQuestionForm(false);flash("Draft question added to the local preview.");}} />}
+    {showExamForm && <ExamForm onClose={()=>setShowExamForm(false)} onSave={e=>{setExams(v=>[e,...v]);setShowExamForm(false);flash("Examination draft created in local preview.");}} />}
+  </main>;
 }
 
-function ControlCenter({ onBack, reviewed, onReview }: { onBack: () => void; reviewed: boolean; onReview: () => void }) {
-  const [active, setActive] = useState("Overview");
-  const menu = ["Overview", "Examinations", "Question Bank", "Students", "Result Approvals", "Audit Log"];
-  return (
-    <main className="control-app">
-      <div className="preview-banner"><span>ADMIN PREVIEW</span> Static demonstration · No real admin authentication is configured</div>
-      <header className="control-header">
-        <div className="control-brand"><img src="/assets/elrazi-logo.webp" alt="" /><div><strong>ELRAZI CONTROL CENTER</strong><small>Examination Management</small></div></div>
-        <button onClick={onBack}>← Student exam view</button>
-      </header>
-      <div className="control-layout">
-        <aside className="control-sidebar">
-          <div className="admin-profile"><span>SA</span><div><strong>System Administrator</strong><small>Demo role · Preview only</small></div></div>
-          {menu.map((item, index) => <button key={item} className={active === item ? "active" : ""} onClick={() => setActive(item)}><span>{["▦", "▣", "☷", "♙", "✓", "≡"][index]}</span>{item}</button>)}
-          <small className="sidebar-bottom">ELRAZI UNIVERSITY<br />E-EXAM PLATFORM</small>
-        </aside>
-        <section className="control-main">
-          <div className="control-title"><div><span>UNIVERSITY OPERATIONS</span><h1>{active}</h1><p>Monitor and manage the university examination service.</p></div><b>◈ Secure workspace preview</b></div>
-          <div className="metric-grid">
-            <Metric title="Registered students" value="—" note="Connect university records" />
-            <Metric title="Active examinations" value="—" note="Live service not connected" />
-            <Metric title="Approved questions" value="—" note="Awaiting question bank" />
-            <Metric title="Pending results" value={reviewed ? "Reviewed" : "—"} note="Preview-only approval item" />
-          </div>
-          <div className="admin-panels">
-            <section className="admin-panel">
-              <div className="panel-heading"><div><h2>Result approval workflow</h2><p>Students only see results after approval and publication.</p></div><span>{reviewed ? "Reviewed in preview" : "Demo item"}</span></div>
-              <div className="approval-row"><div className="tiny-avatar">DS</div><div className="candidate-name"><strong>Demo Student · EX-0001</strong><small>Obs and Gyne · Fifth Year</small></div><button onClick={onReview} disabled={reviewed}>{reviewed ? "Reviewed ✓" : "Review item"}</button></div>
-              <p className="demo-disclaimer">Fictional data for interface preview only. No student record or score exists behind this item.</p>
-            </section>
-            <section className="admin-panel readiness-panel">
-              <div className="panel-heading"><div><h2>Readiness checklist</h2><p>Before real university use</p></div></div>
-              <ul>
-                <li><i className="complete">✓</i> University visual identity</li>
-                <li><i className="complete">✓</i> Exam screen prototype</li>
-                <li><i className="pending">!</i> Connect production database</li>
-                <li><i className="pending">!</i> Admin authentication and MFA</li>
-                <li><i className="pending">!</i> Security and load testing</li>
-              </ul>
-            </section>
-          </div>
-        </section>
-      </div>
-    </main>
-  );
+function sectionDescription(s: Section) {
+  const d: Record<Section,string> = {Overview:"University-wide examination operations at a glance.",Students:"Student identities, enrollment status and academic records.", "Academic Structure":"Maintain the university's colleges, departments, programmes and academic periods.", "Identity Review":"Review student identity verification requests.", "Question Bank":"Create, review and maintain the university MCQ repository.", Examinations:"Create examinations, configure attempts and assign eligible students.", "Result Approvals":"Control grading review and official result publication.", "Staff & Roles":"Manage staff accounts and scoped permissions.", "Audit Log":"Trace sensitive administrative actions.", Settings:"Platform configuration and operational safeguards."};
+  return d[s];
 }
-
-function Metric({ title, value, note }: { title: string; value: string; note: string }) {
-  return <div className="metric"><span>{title}</span><strong>{value}</strong><small>{note}</small></div>;
+function SearchBox({value,onChange,placeholder}:{value:string;onChange:(v:string)=>void;placeholder:string}) { return <div className="search-box"><span>⌕</span><input value={value} onChange={e=>onChange(e.target.value)} placeholder={placeholder}/></div>; }
+function DataTable({headers,children}:{headers:string[];children:React.ReactNode}) { return <div className="table-scroll"><table className="data-table"><thead><tr>{headers.map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>{children}</tbody></table></div>; }
+function Overview({students,questions,exams,identityStatus,onNavigate}:{students:Student[];questions:Question[];exams:Exam[];identityStatus:string[];onNavigate:(s:Section)=>void}) {
+  const metrics=[["Registered students",students.length.toLocaleString(),"Sample records"],["Question bank",questions.length.toLocaleString(),"Across demo subjects"],["Scheduled exams",exams.filter(e=>e.status==="Scheduled").length.toString(),"Upcoming assessments"],["Identity reviews",identityStatus.filter(s=>s==="Pending review").length.toString(),"Require authorized review"]];
+  return <><div className="metric-grid">{metrics.map(([a,b,c])=><div className="metric-card" key={a}><span>{a}</span><b>{b}</b><small>{c}</small></div>)}</div><div className="dashboard-grid"><section className="panel"><div className="panel-toolbar"><div><h2>Upcoming examinations</h2><p>Next scheduled university assessments.</p></div><button className="text-link" onClick={()=>onNavigate("Examinations")}>View all →</button></div>{exams.filter(e=>e.status==="Scheduled"||e.status==="Draft").map(e=><div className="list-row" key={e.id}><div className="list-icon">▤</div><div className="list-grow"><b>{e.title}</b><small>{e.subject} · {e.date}</small></div><Status>{e.status}</Status></div>)}</section><section className="panel"><div className="panel-toolbar"><div><h2>Tasks requiring attention</h2><p>Operational review queue.</p></div></div><button className="task-row" onClick={()=>onNavigate("Identity Review")}><span className="task-dot amber"/>Identity verification requests<small>{identityStatus.filter(s=>s==="Pending review").length} pending →</small></button><button className="task-row" onClick={()=>onNavigate("Question Bank")}><span className="task-dot blue"/>Questions awaiting review<small>{questions.filter(q=>q.status==="In review").length} pending →</small></button><button className="task-row" onClick={()=>onNavigate("Result Approvals")}><span className="task-dot green"/>Result publication workflow<small>Open queue →</small></button></section></div><section className="panel quick-panel"><h2>Quick access</h2><div className="quick-grid">{(["Students","Question Bank","Examinations","Staff & Roles"] as Section[]).map((s,i)=><button key={s} onClick={()=>onNavigate(s)}><span>{["♙","☷","▤","♧"][i]}</span><b>{s}</b><small>Open module →</small></button>)}</div></section></>;
+}
+function AcademicStructure({onNotice}:{onNotice:(s:string)=>void}) {
+  const groups=[["Colleges","Medicine · Pharmacy · Dentistry · Nursing"],["Departments","Clinical and pre-clinical departments"],["Programmes","Degree and academic programmes"],["Academic years","First year through fifth year"],["Semesters","Semester 1 · Semester 2 · Summer"],["Batches / cohorts","Admission year and student groups"],["Courses","Course catalogue and offerings"]];
+  return <section className="panel"><div className="panel-toolbar"><div><h2>Academic configuration</h2><p>The final university structure will be loaded from the registrar's approved data.</p></div><button className="primary-btn" onClick={()=>onNotice("Academic structure editor will be connected after the university's official structure is supplied.")}>＋ Add record</button></div><div className="structure-grid">{groups.map(([a,b])=><article key={a}><span>▦</span><div><b>{a}</b><small>{b}</small></div><button onClick={()=>onNotice(a+" module opened in preview.")}>Configure →</button></article>)}</div><div className="panel-note">No actual college, department, programme or course data has been assumed. The production structure must match the university registrar's official records.</div></section>;
+}
+function StaffRoles({onNotice}:{onNotice:(s:string)=>void}) {
+  const roles=[["Super Administrator","Full university-wide authority"],["Examination Manager","Create and manage examinations"],["Question Editor","Create and edit draft questions"],["Question Reviewer","Independent question approval"],["Results Officer","Review and publish approved results"],["College Registrar","Manage records within assigned college"],["Invigilator","Monitor assigned examination sessions"]];
+  return <section className="panel"><div className="panel-toolbar"><div><h2>Staff accounts and access roles</h2><p>Role-based access with least-privilege and academic scope.</p></div><button className="primary-btn" onClick={()=>onNotice("Staff invitation requires the production identity provider.")}>＋ Invite staff</button></div><div className="role-grid">{roles.map(([a,b])=><article key={a}><div className="role-icon">♙</div><div><b>{a}</b><small>{b}</small></div><button onClick={()=>onNotice("Role permissions are configured by the authorized super administrator.")}>Permissions →</button></article>)}</div><div className="identity-warning">No shared default passwords. Production staff access must use verified accounts, MFA and audited role assignments.</div></section>;
+}
+function Settings({onNotice}:{onNotice:(s:string)=>void}) {
+  return <section className="panel"><h2>Platform settings</h2><p className="muted">University-wide configuration preview.</p><div className="settings-list">{[["Default question count","200 questions"],["Default examination duration","120 minutes"],["Correct answer mark","0.5"],["Negative marking","Disabled"],["Result visibility","After authorized publication"],["Question order","Configurable per examination"],["Option order","Configurable per examination"],["Student identity","Approval required"],["Audit trail","Enabled by design"]].map(([a,b])=><div key={a}><span>{a}</span><b>{b}</b></div>)}</div><button className="outline-btn" onClick={()=>onNotice("Settings are read-only in the demo build.")}>Save configuration</button></section>;
+}
+function QuestionForm({onClose,onSave}:{onClose:()=>void;onSave:(q:Question)=>void}) {
+  const [stem,setStem]=useState(""); const [subject,setSubject]=useState("Obs and Gyne"); const [topic,setTopic]=useState(""); const [source,setSource]=useState("");
+  return <div className="modal-backdrop"><form className="modal-card" onSubmit={e=>{e.preventDefault();onSave({id:"Q-"+Date.now().toString().slice(-5),stem,subject,topic,status:"Draft",source});}}><div className="modal-heading"><div><span className="eyebrow">QUESTION AUTHORING</span><h2>Create question draft</h2></div><button type="button" className="close-btn" onClick={onClose}>×</button></div><label>Question text<textarea required minLength={10} value={stem} onChange={e=>setStem(e.target.value)} placeholder="Enter the clinical question stem..." /></label><div className="form-grid"><label>Subject<select value={subject} onChange={e=>setSubject(e.target.value)}><option>Obs and Gyne</option><option>Internal Medicine</option><option>Surgery</option><option>Pediatrics</option><option>Pharmacology</option></select></label><label>Topic<input required value={topic} onChange={e=>setTopic(e.target.value)} placeholder="e.g. Obstetrics"/></label></div><label>Source reference<input required value={source} onChange={e=>setSource(e.target.value)} placeholder="Book, guideline, edition and page or URL"/></label><div className="identity-warning">This creates a draft record only. Option editor, answer key and independent review are handled in the next authoring increment.</div><div className="modal-actions"><button type="button" className="outline-btn" onClick={onClose}>Cancel</button><button className="primary-btn" type="submit">Save draft</button></div></form></div>;
+}
+function ExamForm({onClose,onSave}:{onClose:()=>void;onSave:(e:Exam)=>void}) {
+  const [title,setTitle]=useState(""); const [subject,setSubject]=useState("Obs and Gyne"); const [date,setDate]=useState("2026-12-20"); const [time,setTime]=useState("09:00");
+  return <div className="modal-backdrop"><form className="modal-card" onSubmit={e=>{e.preventDefault();onSave({id:"EX-"+Date.now().toString().slice(-5),title,subject,date:date+" · "+time,duration:"2 hours",status:"Draft"});}}><div className="modal-heading"><div><span className="eyebrow">EXAMINATION SETUP</span><h2>Create examination draft</h2></div><button type="button" className="close-btn" onClick={onClose}>×</button></div><label>Examination title<input required value={title} onChange={e=>setTitle(e.target.value)} placeholder="e.g. Final Examination"/></label><label>Course / subject<select value={subject} onChange={e=>setSubject(e.target.value)}><option>Obs and Gyne</option><option>Internal Medicine</option><option>Surgery</option><option>Pediatrics</option></select></label><div className="form-grid"><label>Exam date<input required type="date" value={date} onChange={e=>setDate(e.target.value)}/></label><label>Start time<input required type="time" value={time} onChange={e=>setTime(e.target.value)}/></label></div><div className="exam-defaults"><b>Default rules</b><span>200 MCQs</span><span>120 minutes</span><span>0.5 mark / correct</span><span>No negative marking</span></div><div className="identity-warning">The exam is saved as a draft. Activation requires 200 approved questions, an academic offering and eligible student assignments.</div><div className="modal-actions"><button type="button" className="outline-btn" onClick={onClose}>Cancel</button><button className="primary-btn" type="submit">Save exam draft</button></div></form></div>;
+}
+function StudentPortal({onAdmin,onStartExam}:{onAdmin:()=>void;onStartExam:()=>void}) {
+  const [active,setActive]=useState("Overview");
+  const [notice,setNotice]=useState("");
+  const nav=["Overview","My Academic Record","My Courses","Examinations","My Results","Notifications"];
+  return <main className="student-app"><PreviewNotice/><header className="student-top"><Logo/><div className="student-top-right"><span className="student-state">DEMO STUDENT SESSION</span><button className="outline-btn" onClick={onAdmin}>Control Center ↗</button></div></header><section className="student-welcome"><div><span className="eyebrow">STUDENT PORTAL</span><h1>Welcome back, Demo Student</h1><p>Your academic information and examination services in one place.</p></div><div className="student-id"><span>STUDENT NUMBER</span><b>2022-0001</b><small>Identity: Approved (sample)</small></div></section><div className="student-layout"><aside className="student-nav"><div className="student-avatar">DS</div><b>Demo Student One</b><small>Medicine · Fifth Year</small>{nav.map((n,i)=><button key={n} className={active===n?"active":""} onClick={()=>setActive(n)}><span>{["⌂","▣","▦","▤","✓","♧"][i]}</span>{n}</button>)}</aside><section className="student-content">{notice&&<div className="toast">{notice}</div>}{active==="Overview"&&<><div className="student-metrics"><div><small>Academic year</small><b>Fifth Year</b></div><div><small>Current semester</small><b>Semester 1</b></div><div><small>Registered courses</small><b>6 courses</b></div></div><div className="student-panels"><section className="panel"><h2>Upcoming examinations</h2><div className="list-row"><div className="list-icon">▤</div><div className="list-grow"><b>Obs and Gyne · Final Examination</b><small>12 December 2026 · 09:00 · 2 hours</small></div><Status>Scheduled</Status></div><button className="primary-btn" onClick={()=>setActive("Examinations")}>View examination details</button></section><section className="panel"><h2>Academic profile</h2><div className="profile-lines"><div><span>College</span><b>Medicine</b></div><div><span>Programme</span><b>MBBS</b></div><div><span>Batch</span><b>2022</b></div><div><span>Academic status</span><b>Active</b></div></div></section></div></>}{active==="My Academic Record"&&<section className="panel"><h2>My academic record</h2><div className="profile-lines">{[["Full name","Demo Student One"],["Student number","2022-0001"],["College","Medicine"],["Department","To be confirmed by registrar"],["Programme","MBBS"],["Academic year","Fifth Year"],["Semester","Semester 1"],["Batch","2022"],["Identity verification","Approved (sample)"],["Academic status","Active"]].map(([a,b])=><div key={a}><span>{a}</span><b>{b}</b></div>)}</div></section>}{active==="My Courses"&&<section className="panel"><h2>Registered courses</h2>{["Obs and Gyne","Internal Medicine","Surgery","Pediatrics","Community Medicine","Pharmacology"].map((c,i)=><div className="list-row" key={c}><div className="list-icon">{String(i+1).padStart(2,"0")}</div><div className="list-grow"><b>{c}</b><small>Semester 1 · Fifth Year</small></div><Status>Registered</Status></div>)}</section>}{active==="Examinations"&&<section className="panel"><h2>My examinations</h2><div className="list-row"><div className="list-icon">▤</div><div className="list-grow"><b>Obs and Gyne · Final Examination</b><small>12 December 2026 · 09:00 · 200 questions · 2 hours</small></div><Status>Scheduled</Status><button className="outline-btn" onClick={()=>setNotice("This examination is a demonstration. Production eligibility will be checked by the server.")}>Details</button></div><div className="panel-note">The real exam start button appears only when identity, academic enrollment, exam assignment, availability and attempt limits are verified by the server.</div><button className="primary-btn" onClick={onStartExam}>Open exam interface preview</button></section>}{active==="My Results"&&<section className="panel"><h2>Published results</h2><div className="identity-warning">Results are displayed only after official university approval and publication. This demonstration account has no official results.</div><p className="muted">No published results.</p></section>}{active==="Notifications"&&<section className="panel"><h2>Notifications</h2><div className="list-row"><div className="list-icon">♧</div><div className="list-grow"><b>Welcome to Elrazi Student Portal</b><small>Preview notification · Today</small></div></div></section>}</section></div></main>;
+}
+function ExamPreview({onExit}:{onExit:()=>void}) {
+  const [question,setQuestion]=useState(1); const [answers,setAnswers]=useState<Record<number,string>>({}); const [flagged,setFlagged]=useState<number[]>([]); const [remaining,setRemaining]=useState(7200); const [submitted,setSubmitted]=useState(false);
+  const stem=question===1?"A 28-year-old woman at 32 weeks of gestation presents with painless vaginal bleeding. Ultrasound shows a low-lying placenta. What is the most appropriate next step?":"Demonstration question slot. Approved examination content will be loaded securely from the university question bank.";
+  const options=question===1?["Immediate delivery","Avoid digital vaginal examination and assess maternal and fetal status","Start antibiotics","Induce labour","Discharge without assessment"]:["Demonstration option A","Demonstration option B","Demonstration option C","Demonstration option D"];
+  const answered=Object.keys(answers).length;
+  return <main className="exam-preview"><PreviewNotice/><header className="exam-preview-head"><Logo/><div><b>Demo Student · 2022-0001</b><small>Obs and Gyne · Final Examination</small><strong>{Math.floor(remaining/3600).toString().padStart(2,"0")}:{Math.floor(remaining%3600/60).toString().padStart(2,"0")}:{(remaining%60).toString().padStart(2,"0")}</strong></div><button className="outline-btn" onClick={onExit}>Exit preview</button></header><div className="exam-preview-meta"><b>Question {question} of 200</b><span>{answered} answered</span><span>2 hours</span></div><section className="exam-question-panel"><div className="exam-q-top"><span>QUESTION {question}</span><button className="outline-btn" onClick={()=>setFlagged(v=>v.includes(question)?v.filter(x=>x!==question):[...v,question])}>{flagged.includes(question)?"★ Marked":"☆ Mark for review"}</button></div><h1>{stem}</h1><div className="exam-options">{options.map((o,i)=><label key={i} className={answers[question]===String(i)?"chosen":""}><input type="radio" name={"q"+question} checked={answers[question]===String(i)} onChange={()=>setAnswers(v=>({...v,[question]:String(i)}))}/><b>{String.fromCharCode(65+i)}.</b>{o}</label>)}</div></section><div className="exam-preview-actions"><button className="outline-btn" disabled={question===1} onClick={()=>setQuestion(v=>v-1)}>← Previous</button><div className="exam-mini-nav">{[1,2,3,4,5,6,7,8,9,10].map(n=><button key={n} className={question===n?"current":answers[n]!==undefined?"done":""} onClick={()=>setQuestion(n)}>{n}</button>)}</div>{question===200?<button className="primary-btn" onClick={()=>setSubmitted(true)}>Submit examination</button>:<button className="primary-btn" onClick={()=>setQuestion(v=>v+1)}>Next question →</button>}</div>{submitted&&<div className="modal-backdrop"><section className="modal-card"><h2>Demo attempt submitted</h2><p>This preview does not create or publish an official result.</p><button className="primary-btn" onClick={onExit}>Return to portal</button></section></div>}</main>;
 }
