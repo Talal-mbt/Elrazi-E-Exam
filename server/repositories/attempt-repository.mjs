@@ -19,7 +19,8 @@ export function createAttemptRepository(pool) {
         await client.query("BEGIN");
         const examResult = await client.query(`
           SELECT id, course_offering_id, title, question_count, duration_seconds,
-                 opens_at, closes_at, max_attempts, status
+                 opens_at, closes_at, max_attempts, status, selection_mode,
+                 question_order_randomized, option_order_randomized
           FROM examinations WHERE id = $1 FOR UPDATE
         `, [examinationId]);
         const exam = examResult.rows?.[0];
