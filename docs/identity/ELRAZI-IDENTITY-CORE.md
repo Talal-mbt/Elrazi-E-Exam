@@ -51,3 +51,20 @@ The academic catalogue already in this repository is a synthetic demonstration m
 
 ## Production gates
 Do not create the first super-admin credential until the owner-controlled bootstrap process, encryption key management, backup/restore, account recovery and MFA enrollment have been tested. Never seed a known password in migrations or demo data.
+
+## Implementation status and release gate
+
+### Implemented security primitives
+
+- `server/auth/local-session.mjs` creates independent 256-bit opaque session and CSRF tokens.
+- Only SHA-256 digests are intended for persistence; raw session credentials are returned for the HTTP cookie boundary only.
+- Session token and CSRF digest comparisons use constant-time comparisons.
+- Production session cookies use the `__Host-` prefix, `Secure`, `HttpOnly`, `Path=/`, and `SameSite=Lax`; no Domain attribute is emitted.
+- The CSRF cookie is intentionally readable by same-origin browser code and must be echoed in a request header; the server also verifies its stored digest.
+- Duplicate security-cookie names are rejected rather than ambiguously selecting one.
+- Logout cookie-clearing helpers expire both session and CSRF cookies.
+- Node test coverage is registered in `npm run test:api`.
+
+### Not yet implemented / release blockers
+
+These primitives are not a complete authentication service and are not wired into the API yet. Local password verification (Argon2id), account lookup/provisioning, database-backed session lifecycle, login/logout endpoints, CSRF and Origin enforcement for cookie-authenticated requests, TOTP enrollment/verification, recovery-code consumption, forced password change, sign-in UI, and full integration tests remain required. The existing API still requires the injected OIDC bearer-token verifier. Do not enable production use until these blockers are completed and independently tested.
