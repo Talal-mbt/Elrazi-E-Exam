@@ -29,8 +29,8 @@ test("migration runner applies migrations in order and records checksums", async
     loadMigration: async (path) => { loaded.push(path); return "-- " + path + "\nBEGIN;\nCOMMIT;"; }
   });
   assert.deepEqual(result.applied, MIGRATIONS.map(([id]) => id));
-  assert.equal(result.count, 20);
-  assert.equal(fake.applied.size, 20);
+  assert.equal(result.count, 21);
+  assert.equal(fake.applied.size, 21);
   assert.deepEqual(loaded, MIGRATIONS.map(([, path]) => path));
   assert.ok(fake.calls.some(c => c.sql.includes("pg_advisory_lock")));
 });
@@ -61,4 +61,12 @@ test("migration runner rejects unsafe schema owner identifiers", async () => {
     applyMigrations({ pool: fake.pool, ownerRole: 'owner"; DROP ROLE postgres;--', loadMigration: async () => "" }),
     /safe PostgreSQL role identifier/
   );
+});
+
+
+test("local university identity migration is registered after the existing schema", () => {
+  assert.deepEqual(MIGRATIONS.at(-1), [
+    "021-local-university-identity",
+    "../../docs/architecture/021-local-university-identity.sql"
+  ]);
 });
