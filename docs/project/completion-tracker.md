@@ -57,7 +57,8 @@ This is an examination platform. Academic data is limited to identity linkage an
 - [x] Enable actor-isolation RLS on `api_rate_limit_buckets` in migration 019; run 502 passed non-bypass role integration for rate-limit RLS writes.
 - [x] Verify actor-scoped rate-limit row visibility with a non-bypass role in CI run 507.
 - [ ] Complete PostgreSQL RLS across every other protected table, including student-owned records, attempts/answers, identity evidence, questions and results. Do not enable FORCE RLS until every repository and worker query uses the required context and the full isolation matrix passes.
-- [ ] Protect encryption keys through a managed KMS/envelope-encryption integration; do not reuse Ultimate Medical keys.
+- [x] Add the AWS KMS adapter and AES-256-GCM envelope-provider wiring in the API composition; production startup fails closed when region or either separate key identifier is missing. The adapter has mocked command-mapping coverage.
+- [ ] Provision and verify real AWS KMS symmetric encryption and HMAC keys, least-privilege IAM/workload identity, key policies, rotation/retention, and a live encrypt/decrypt/fingerprint smoke test in a protected environment; do not reuse Ultimate Medical keys.
 - [x] Add shared PostgreSQL per-actor fixed-window quotas for exam start/answer/submit/grading and administrative routes, with `429` and `Retry-After`; PostgreSQL integration verified in CI run 488.
 - [x] Protect rate-limit buckets with actor-scoped RLS and execute rate-limit writes inside the authenticated transaction context; non-bypass PostgreSQL integration passed in CI run 502.
 - [x] Add a restricted SECURITY DEFINER cleanup function for expired rate-limit buckets, intended only for a separate maintenance identity; CI migration checks passed in run 509.
@@ -189,5 +190,7 @@ The repository currently contains demo/preview UI and service foundations. It is
 
 - [x] CI run 47571700753 passed TypeScript checks, unit tests, API/auth route tests, production build, all database migrations, synthetic 12,000-student database verification and actor-scoped PostgreSQL RLS.
 - [x] GitHub Pages Preview run 47571696259 completed successfully.
+- [x] Current PR head `91dd765ede7e4a00c40d4659d0ea910941a57c6b5bf34b5e8ed8af61c0391e5f`: CI run [47573080269](https://github.com/Talal-mbt/Elrazi-E-Exam/actions/runs/47573080269) passed web checks, typecheck, unit/API tests, build, migrations, synthetic 12,000-student verification, and actor-scoped PostgreSQL RLS.
+- [x] GitHub Pages Preview run [47573077451](https://github.com/Talal-mbt/Elrazi-E-Exam/actions/runs/47573077451) passed for the same head. Pages remains static-only; this does not validate API/KMS/production auth.
 - [ ] Browser-based visual review of the desktop sign-in, password-change and authenticated portal layouts remains pending.
 - [ ] GitHub Pages is a static preview only; the API, database, KMS and verified university identity records are not deployed there.
