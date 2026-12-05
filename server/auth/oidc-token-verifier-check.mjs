@@ -43,3 +43,13 @@ test("rejects unsupported algorithms, unknown signing keys and malformed tokens"
 test("requires explicit HTTPS provider configuration", () => {
   assert.throws(() => createOidcTokenVerifier({ issuer: "http://issuer", audience: "api", jwksUrl: "http://jwks" }), /HTTPS OIDC/);
 });
+
+test("requires authorized party for tokens with multiple audiences", async () => {
+  await assert.rejects(verifier().verify(makeToken({ ...claims, aud: ["elrazi-exam-api", "other"] })), { code: "INVALID_ACCESS_TOKEN" });
+  const accepted = await verifier().verify(makeToken({ ...claims, aud: ["elrazi-exam-api", "other"], azp: "elrazi-exam-api" }));
+  assert.equal(accepted.sub, "subject-1");
+});
+
+test("rejects unsupported critical JOSE headers", async () => {
+  await assert.rejects(verifier().verify(makeToken(claims, { alg: "RS256", kid: "key-1", crit: ["unknown"] })), { code: "INVALID_ACCESS_TOKEN" });
+});
