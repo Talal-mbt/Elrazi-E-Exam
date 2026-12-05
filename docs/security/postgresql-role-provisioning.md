@@ -40,7 +40,7 @@ The API service sets:
 
 ## Explicit grants
 
-Do not use `GRANT ALL ON ALL TABLES` or default privileges as a shortcut. The API role needs a reviewed, explicit grant matrix for each repository operation. Grant only the columns required by each API path; question-answer keys and explanations must not be exposed through student-facing projections. For `api_idempotency_records`, grant only the operations used by the attempt answer service, and keep the actor-isolation RLS policy enabled. For `api_rate_limit_buckets`, grant only `INSERT`, `UPDATE`, and `DELETE` to the API role; the server-side limiter uses atomic upserts and periodic expiry cleanup.
+Do not use `GRANT ALL ON ALL TABLES` or default privileges as a shortcut. The API role needs a reviewed, explicit grant matrix for each repository operation. Grant only the columns required by each API path; question-answer keys and explanations must not be exposed through student-facing projections. For `api_idempotency_records`, grant only the operations used by the attempt answer service, and keep the actor-isolation RLS policy enabled. For `api_rate_limit_buckets`, grant only `SELECT`, `INSERT`, and `UPDATE` to the API role; its actor-scoped RLS policy restricts access to the current actor. Do not grant API `DELETE`. Expired bucket cleanup must run as a separate maintenance identity or scheduled DBA job.
 
 Before release, verify:
 1. `elrazi_api` is not a superuser, schema owner, member of the migrator/owner roles, or `BYPASSRLS`.
