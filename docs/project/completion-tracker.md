@@ -33,7 +33,9 @@ This is an examination platform. Academic data is limited to identity linkage an
 - [x] Adapt repository-local transactions to nested savepoints so repositories cannot commit the outer request transaction.
 - [x] Add unit checks for same-connection context, staff scope, nested savepoints, rollback, pool context isolation and malformed principal rejection.
 - [x] Add migration 015 with safe actor/scope accessor functions for future RLS policies.
-- [ ] Verify CI for transaction context and migration 015 (run 394 is in progress at last check).
+- [x] Verify CI for transaction context and migration 015: run 394 passed both web and PostgreSQL synthetic-database jobs.
+- [x] Verify authenticated route transaction-context wiring and route tests: run 397 passed both web and PostgreSQL synthetic-database jobs.
+- [x] Require separate `API_DATABASE_URL` and `MIGRATION_DATABASE_URL` credentials in production API and migration processes; development/CI may use `DATABASE_URL`.
 - [ ] Provision separate schema-owner, migrator, and non-owner runtime roles in disposable PostgreSQL; verify grants and no `BYPASSRLS`.
 - [ ] Provision separate schema-owner, migrator, and non-owner runtime roles in disposable PostgreSQL; verify grants and no `BYPASSRLS`.
 - [ ] Enable and verify PostgreSQL RLS on every protected table. Do not enable FORCE RLS until every repository query uses the required transaction-local context and tests prove service access works.
