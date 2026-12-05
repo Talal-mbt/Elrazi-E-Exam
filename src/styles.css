@@ -319,3 +319,69 @@ input:focus,select:focus,textarea:focus{outline:3px solid #dcecf9!important;bord
 .toast{border-radius:10px;box-shadow:0 8px 24px #102b4e1a}
 @media(max-width:900px){.workspace-layout{grid-template-columns:1fr}.side-nav{position:sticky;top:78px;z-index:25;height:auto;display:flex;gap:5px;overflow-x:auto;padding:9px 12px;border-right:0;border-bottom:1px solid #23476b}.nav-caption,.side-foot{display:none}.side-nav>button{flex:0 0 auto;min-height:38px;margin:0;padding:0 12px;font-size:11px}.side-nav>button.selected{box-shadow:inset 0 -2px #d66b7c}.workspace-content{padding:20px 14px}}
 @media(max-width:560px){.workspace-top{min-height:66px;padding:9px 12px}.brand-lockup img{width:39px;height:42px}.brand-lockup strong{font-size:14px}.brand-lockup span{font-size:8px}.secure-label{display:none}.workspace-content{padding:17px 11px}.page-heading{align-items:flex-start;flex-direction:column;gap:8px;margin-bottom:17px}.page-heading h1{font-size:26px}.panel{padding:15px}.metric-card{padding:14px}.metric-card strong{font-size:25px}.top-actions{gap:7px}}
+
+
+/* Elrazi 2026 design tokens and accessibility foundation */
+:root {
+  color-scheme: light;
+  --elrazi-navy-950: #102744;
+  --elrazi-navy-900: #163858;
+  --elrazi-navy-800: #1d4b70;
+  --elrazi-blue-700: #1d659d;
+  --elrazi-blue-100: #eaf3fa;
+  --elrazi-crimson-700: #96394b;
+  --elrazi-crimson-100: #fbf0f2;
+  --elrazi-ink: #1b2e43;
+  --elrazi-muted: #66788b;
+  --elrazi-border: #dce5ed;
+  --elrazi-surface: #ffffff;
+  --elrazi-canvas: #f4f7fa;
+  --elrazi-focus: #176fb0;
+  --elrazi-radius-sm: 8px;
+  --elrazi-radius-md: 12px;
+  --elrazi-radius-lg: 16px;
+  --elrazi-shadow-panel: 0 8px 26px rgba(18, 48, 75, .07);
+  --elrazi-space-1: 4px;
+  --elrazi-space-2: 8px;
+  --elrazi-space-3: 12px;
+  --elrazi-space-4: 16px;
+  --elrazi-space-6: 24px;
+  --elrazi-space-8: 32px;
+  accent-color: var(--elrazi-blue-700);
+}
+
+:where(button, a, input, select, textarea, [tabindex]:not([tabindex="-1"])):focus-visible {
+  outline: 3px solid var(--elrazi-focus);
+  outline-offset: 3px;
+}
+
+:where(button, input, select, textarea) {
+  font-family: inherit;
+}
+
+:where(input, select, textarea) {
+  max-width: 100%;
+}
+
+::selection {
+  color: var(--elrazi-navy-950);
+  background: #cfe5f6;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}
+
+@media (forced-colors: active) {
+  :where(button, a, input, select, textarea):focus-visible {
+    outline: 2px solid Highlight;
+  }
+  .answer-option.selected, .navigator-number.current {
+    border: 2px solid Highlight;
+  }
+}
