@@ -17,7 +17,7 @@ This is an examination platform. Academic data is limited to identity linkage an
 - [x] Security baseline and source-reuse assessment are documented.
 - [x] Restrictive security response-header helper added for API, attempt and health responses: CSP default-deny, anti-framing, nosniff, no-referrer, restrictive Permissions-Policy, same-origin resource policy, no-store; HSTS is emitted only when `NODE_ENV=production`.
 - [x] Run 371 at commit `65fd72a`: both `web-checks` and `demo-database-check` completed successfully, including migrations, synthetic seed, and 12,000-student database verification.
-- [ ] Run CI for the later staff-MFA code changes; no workflow run was returned for those commits at last check.
+- [x] Run 375 for the staff-MFA implementation completed successfully: web checks, typecheck, unit/API tests, build, migrations, synthetic seed, and 12,000-student database verification all passed.
 
 ## Phase 1 — Security and technical foundation
 
