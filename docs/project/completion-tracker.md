@@ -134,3 +134,13 @@ Ask the user only when the relevant stage is ready:
 ## Non-production warning
 
 The repository currently contains demo/preview UI and service foundations. It is not approved for real student identity data or live exams until the applicable security, authentication, database, deployment and load-test items above are completed and independently verified.
+
+
+## Multi-page navigation delivery — 2026-12-05
+
+- [x] Replaced the preview's query-only section switching with explicit deep-link routes using hash URLs, compatible with GitHub Pages static hosting (no server rewrite required).
+- [x] Added distinct routes for the student dashboard, examinations and notifications; every Control Center module now has its own route; the examination preview has its own route.
+- [x] Added browser back/forward synchronization and retained compatibility with the previous `?view=` preview links.
+- [x] Added route-map unit tests for all administrative modules, student pages, exam view and legacy links.
+- [ ] This is page-level navigation within the existing React application shell, not separate HTML applications. Shared shell/layout is intentional; each route renders its own module. Authenticated production routing and role guards remain gated on university OIDC integration.
+- [ ] Continue extracting the large legacy preview component from `src/App.tsx` into route-level page components; this delivery establishes the route map and direct links but does not complete that structural extraction.
