@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 type Section = "Overview" | "Students" | "Academic Structure" | "Identity Review" | "Question Bank" | "Examinations" | "Result Approvals" | "Staff & Roles" | "Audit Log" | "Settings";
 type Student = { id: string; name: string; number: string; college: string; year: string; status: "Active" | "Pending" | "Suspended"; batch: string };
@@ -35,7 +35,7 @@ function Status({ children }: { children: string }) { return <span className={"s
 export default function App() {
   const [surface, setSurface] = useState<"student" | "admin">("student");
   const [adminSection, setAdminSection] = useState<Section>("Overview");
-  const [students, setStudents] = useState(initialStudents);
+  const [students] = useState(initialStudents);
   const [questions, setQuestions] = useState(initialQuestions);
   const [exams, setExams] = useState(initialExams);
   const [search, setSearch] = useState("");
