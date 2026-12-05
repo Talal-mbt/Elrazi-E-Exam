@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { validateImportRows } from "../domain/import-validation.mjs";
 import { requirePermissions } from "../domain/rbac.mjs";
 
@@ -12,8 +11,9 @@ export function createDataImportService({ importRepository, encryptionProvider, 
   if (!importRepository || typeof importRepository.createBatch !== "function") {
     throw new TypeError("A data import repository is required.");
   }
-  if (!encryptionProvider || typeof encryptionProvider.encrypt !== "function") {
-    throw new TypeError("An approved encryption provider is required.");
+  if (!encryptionProvider || typeof encryptionProvider.encrypt !== "function" ||
+      typeof encryptionProvider.fingerprint !== "function") {
+    throw new TypeError("An approved encryption and keyed-fingerprint provider is required.");
   }
 
   return {
@@ -53,17 +53,25 @@ export function createDataImportService({ importRepository, encryptionProvider, 
           entityType,
           mappingVersion
         });
-        if (!encrypted || !Buffer.isBuffer(encrypted.ciphertext) ||
-            !Buffer.isBuffer(encrypted.nonce) || typeof encrypted.keyVersion !== "string" ||
-            !encrypted.keyVersion) {
+        if (!encrypted || !Buffer.isBuffer(encrypted.ciphertext) || encrypted.ciphertext.length < 16 ||
+            !Buffer.isBuffer(encrypted.nonce) || encrypted.nonce.length !== 12 ||
+            typeof encrypted.keyVersion !== "string" || !encrypted.keyVersion) {
           throw fail("IMPORT_ENCRYPTION_FAILED");
+        }
+        const fingerprint = await encryptionProvider.fingerprint(serialized, {
+          purpose: "elrazi-university-import-row-fingerprint",
+          entityType,
+          mappingVersion
+        });
+        if (!Buffer.isBuffer(fingerprint) || fingerprint.length !== 32) {
+          throw fail("IMPORT_FINGERPRINT_FAILED");
         }
         records.push({
           rowNumber: index + 1,
           payloadCiphertext: encrypted.ciphertext,
           encryptionNonce: encrypted.nonce,
           encryptionKeyVersion: encrypted.keyVersion,
-          payloadSha256: createHash("sha256").update(serialized).digest(),
+          payloadFingerprint: fingerprint,
           status: invalidByRow.has(index + 1) ? "INVALID" : "VALID",
           fieldErrors: invalidByRow.get(index + 1) ?? []
         });
