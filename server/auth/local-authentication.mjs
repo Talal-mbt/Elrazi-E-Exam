@@ -51,7 +51,7 @@ export function createLocalAuthenticationService({
 }) {
   const requiredMethods = ["findForAuthentication", "recordFailedLogin", "recordSuccessfulLogin",
     "acceptTotpStep", "consumeRecoveryCode", "createSession", "findActiveSession",
-    "touchSession", "revokeSession"];
+    "touchSession", "revokeSession", "findForPasswordChange", "changePassword"];
   if (!identityRepository || requiredMethods.some((method) => typeof identityRepository[method] !== "function")) {
     throw new TypeError("A complete local identity repository is required.");
   }
@@ -170,7 +170,7 @@ export function createLocalAuthenticationService({
     if (!(await identityRepository.touchSession(session.id, nextIdleExpiry))) {
       throw fail("AUTHENTICATION_REQUIRED");
     }
-    return Object.freeze({ principal: session.principal, authLevel: session.authLevel, sessionId: session.id });
+    return Object.freeze({ principal: session.principal, authLevel: session.authLevel, sessionId: session.id, accountId: session.accountId, mustChangePassword: session.mustChangePassword === true });
   }
 
   async function authenticateRequest(request) {
@@ -188,11 +188,21 @@ export function createLocalAuthenticationService({
     return Object.freeze({ ...session, sessionToken, csrfToken });
   }
 
+  async function changePassword({ sessionId, currentPassword, newPassword }) {
+    if (typeof sessionId !== "string" || typeof currentPassword !== "string" || typeof newPassword !== "string") throw fail("PASSWORD_INVALID");
+    const account = await identityRepository.findForPasswordChange(sessionId);
+    if (!account || account.status !== "ACTIVE" || !(await passwordHasher.verify(currentPassword, account.passwordHash))) throw fail("INVALID_CREDENTIALS");
+    const passwordHash = await passwordHasher.hash(newPassword);
+    const changed = await identityRepository.changePassword({ accountId: account.id, sessionId, passwordHash });
+    if (!changed) throw fail("PASSWORD_CHANGE_FAILED");
+    return Object.freeze({ changed: true, mustChangePassword: false });
+  }
+
   async function logout(sessionToken) {
     const tokenHash = hashSessionToken(sessionToken);
     if (!tokenHash) return false;
     return identityRepository.revokeSession(tokenHash, "USER_LOGOUT");
   }
 
-  return Object.freeze({ login, authenticateSession, authenticateRequest, logout });
+  return Object.freeze({ login, authenticateSession, authenticateRequest, changePassword, logout });
 }
