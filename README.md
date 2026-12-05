@@ -88,9 +88,9 @@ The repository now contains tested domain/service foundations for identity revie
 
 This repository is not yet a production exam service. The following must be configured and verified before real student data or live exams are enabled:
 
-1. Select and configure the university-approved OIDC identity provider; implement its cryptographic verifier and provision student/staff identity links.
+1. Provision first-party local student/staff identity accounts only from verified university records; complete staff TOTP enrollment and connect the KMS-backed encryption adapter before staff access is enabled.
 2. Provision PostgreSQL, apply migrations in order, configure secrets, backups, monitoring, and private evidence storage.
-3. Connect the protected route composition root to a real PostgreSQL pool and verified OIDC token verifier; add rate limits, CSRF/origin policy where applicable, and operational monitoring.
+3. Connect the protected API to the production PostgreSQL pool and least-privilege runtime role; finish pre-authentication IP throttling, production KMS configuration, login abuse alerts and operational monitoring.
 4. Complete bulk question-bank import, production student/admin screens, and verified academic data import.
 5. Complete secure document capture/OCR/liveness provider integration, human review UI, verified deletion worker, and retention policy.
 6. Run security review, accessibility/device tests, recovery tests, and load tests at the target concurrency before launch.
@@ -131,7 +131,7 @@ These migrations have not been applied to a live database. Back up and test them
 - Responsive Elrazi Control Center modules: overview, students, academic structure, identity review, question bank, examinations, private result review, staff/roles, audit log and settings.
 - Local preview forms for student records, sourced MCQ drafts (4–5 options, answer key and explanation), and examination drafts (fixed/random pool, attempt limit and independent question/option randomization).
 - Examination interface preview with answer selection, question navigation, review flags and a visible countdown.
-- Typed API client in `src/lib/api.ts` for student and administrator endpoints. Bearer tokens remain in memory; production authentication still requires OIDC integration.
+- Typed API client in `src/lib/api.ts` for student and administrator endpoints. The server now has first-party cookie-session login/session/logout/password routes; the browser sign-in UI and client cookie-session integration remain outstanding.
 - Every preview is explicitly marked as demonstration data. Preview actions do not create official student records, verify identity, submit official answers or publish real results.
 
 Frontend workflow and production connection requirements: [docs/frontend-workflows.md](docs/frontend-workflows.md).
@@ -152,7 +152,7 @@ The migration runner uses a PostgreSQL advisory lock and records migration check
 
 ### API composition and identity review
 
-`server/system.mjs` composes the PostgreSQL repositories and protected services into one API server when supplied with a real database pool and the university-approved OIDC token verifier. No demo verifier or bypass login is included. The ordinary scaffold does not activate this composition until those trusted dependencies are configured.
+`server/system.mjs` composes the PostgreSQL repositories and protected services around first-party Elrazi identity accounts. The API exposes local login, session, logout and forced-password-change routes. Browser sessions use opaque server-side token digests, HttpOnly session cookies, a readable CSRF cookie, origin checks, CSRF validation, idle/absolute expiry and revocation. Staff sign-in fails closed until MFA enrollment and a KMS-backed TOTP encryption adapter are connected; the sign-in UI, account provisioning and pre-authentication IP throttling remain incomplete. No demo verifier or bypass login is included.
 
 Identity review decisions are exposed at `POST /v1/admin/identity-cases/{caseId}/decision`. The reviewer identity and academic scope are derived server-side; unlinked cases require university-wide reviewer permission.
 
