@@ -1,13 +1,23 @@
 # Elrazi E-Exam — Completion Tracker
 
 Last reviewed: 2026-12-05
-Branch: `main`
+Branch: `ui/real-pages-v1` (preview work; `main` remains unchanged)
 
 This tracker records implementation evidence, not aspirations. A phase is not complete until code, automated checks and the required deployment verification exist.
 
 ## Scope guard
 
 This is an examination platform. Academic data is limited to identity linkage and exam eligibility/grouping (Human Medicine, five years, two semesters/year; internship is outside the university). Do not build a general-purpose SIS/ERP. Remaining academic details and official course lists will be entered later through authorized system configuration.
+
+
+## Latest delivery evidence — 2026-12-05
+
+- [x] Added the 2026 reference architecture covering Inspera/TAO/Moodle-inspired workflows, role separation, question lifecycle, exam readiness, security boundaries, capacity verification and phased acceptance gates: `docs/architecture/ELRAZI-2026-REFERENCE-ARCHITECTURE.md`.
+- [x] Added shared UI design tokens and baseline keyboard-focus, reduced-motion and forced-colors support in `src/styles.css`. This is a foundation; component-by-component WCAG 2.2 AA verification remains open.
+- [x] Updated the preview navigation label to **EXAMINATION OPERATIONS** to reinforce the exam-only product boundary.
+- [x] CI passed at commit `cfcb0f2` (workflow run [47568729473](https://github.com/Talal-mbt/Elrazi-E-Exam/actions/runs/47568729473)).
+- [x] GitHub Pages preview build/deployment passed at commit `cfcb0f2` (workflow run [47568721669](https://github.com/Talal-mbt/Elrazi-E-Exam/actions/runs/47568721669)).
+- [ ] These checks verify static build and automated repository tests only. They do not verify production OIDC, live database connectivity, private storage, real student accounts, or concurrent exam delivery.
 
 ## Current verified baseline
 
