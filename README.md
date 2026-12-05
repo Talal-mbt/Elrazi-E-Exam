@@ -119,3 +119,15 @@ These migrations have not been applied to a live database. Back up and test them
 - API routing: protected route adapters and an explicit composition root; the default local API remains a health-check scaffold until real services are configured.
 
 - Deadline worker: batches expired in-progress attempts with `FOR UPDATE SKIP LOCKED`, auto-submits them, then grades from the server-held snapshot. It must run as a single elected worker process in production; the repository does not start it automatically.
+
+
+### Frontend foundation (current increment)
+
+- Responsive Student Portal screens: overview, academic record, registered courses, examinations, published results and notifications.
+- Responsive Elrazi Control Center modules: overview, students, academic structure, identity review, question bank, examinations, result approvals, staff/roles, audit log and settings.
+- Local preview forms for student records, sourced MCQ drafts (4–5 options, answer key and explanation), and examination drafts (fixed/random pool, attempt limit and independent question/option randomization).
+- Examination interface preview with answer selection, question navigation, review flags and a visible countdown.
+- Typed API client in `src/lib/api.ts` for student and administrator endpoints. Bearer tokens remain in memory; production authentication still requires OIDC integration.
+- Every preview is explicitly marked as demonstration data. Preview actions do not create official student records, verify identity, submit official answers or publish real results.
+
+Frontend workflow and production connection requirements: [docs/frontend-workflows.md](docs/frontend-workflows.md).
