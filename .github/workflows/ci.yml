@@ -62,3 +62,5 @@ jobs:
         run: npm run db:seed:demo
       - name: Verify 12,000-student database
         run: npm run test:demo-db
+      - name: Verify actor-scoped PostgreSQL RLS
+        run: npm run test:rls-db
