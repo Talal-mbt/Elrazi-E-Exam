@@ -7,6 +7,7 @@ This repository contains a configured API composition path. It is not a deployed
 Set these values in the hosting provider's secret/environment manager. Do not commit real values and do not place them in any `VITE_*` browser variable.
 
 - `API_PORT`: API listener port (default `8787`).
+- `API_ALLOWED_ORIGINS`: comma-separated exact HTTPS browser origins allowed to perform protected write requests. Required in production. Do not include paths or wildcards.
 - `API_DATABASE_URL`: PostgreSQL connection string for the non-owner, non-superuser API runtime role. Required when `NODE_ENV=production`.
 - `MIGRATION_DATABASE_URL`: separate deployment-only connection string for schema migrations. Required in production only by `npm run db:migrate`; never configure it in the API service.
 - `MIGRATION_SCHEMA_OWNER_ROLE`: required in production migrations; normally `elrazi_schema_owner`, a validated non-login role that the migrator may assume with `SET ROLE`.
@@ -37,7 +38,7 @@ Migrations are intentionally not run automatically by API startup. Apply them as
 - `GET /health/live`: process liveness.
 - `GET /health/ready`: database connectivity check. A successful readiness response does not replace deployment, authentication, or end-to-end checks.
 
-## Request database context\n\nAuthenticated API and exam-attempt requests now execute repository work through one checked-out connection and one outer transaction. The server sets actor type, actor UUID, staff college/department scopes, and explicit global-staff scope using transaction-local settings. Repository-local transactions are nested as savepoints. Migration 015 provides safe accessor functions for later RLS policies. RLS itself is not yet enabled: it remains blocked on role/grant provisioning, complete query/worker inventory, and PostgreSQL positive/negative isolation tests.\n\n## Current limitations
+## Request database context\n\nBrowser write requests are checked against the exact `API_ALLOWED_ORIGINS` allowlist and cross-site Fetch Metadata is rejected. Native clients that send neither Origin nor browser Fetch Metadata remain supported. This is an additional CSRF boundary; it does not replace authentication or authorization.\n\nAuthenticated API and exam-attempt requests now execute repository work through one checked-out connection and one outer transaction. The server sets actor type, actor UUID, staff college/department scopes, and explicit global-staff scope using transaction-local settings. Repository-local transactions are nested as savepoints. Migration 015 provides safe accessor functions for later RLS policies. RLS itself is not yet enabled: it remains blocked on role/grant provisioning, complete query/worker inventory, and PostgreSQL positive/negative isolation tests.\n\n## Current limitations
 
 - No production database, identity-provider tenant, JWKS endpoint, or secrets are configured in this repository.
 - The university must confirm issuer, audience, signing algorithm, token type, and account-subject mapping before OIDC integration can be accepted.
