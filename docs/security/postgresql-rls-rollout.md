@@ -7,7 +7,7 @@ Status: design gate; **not enabled**. This document deliberately does not apply 
 1. Runtime API credentials are neither schema owner nor superuser and cannot `BYPASSRLS`.
 2. Schema migration credentials are separate from runtime credentials and are not available to the running API.
 3. Every protected request runs its repository work in a transaction on one checked-out connection.
-4. At transaction start, the server sets transaction-local context with parameterized `set_config(..., true)`: actor type, actor UUID, and (for staff) verified assignment scope. Values come only from the authenticated local principal, never request JSON or unverified token role claims.
+4. At transaction start, the server sets transaction-local context with parameterized `set_config(..., true)`: actor type, actor UUID, verified staff college/department UUID arrays, and an explicit global-staff-assignment flag. Values come only from the authenticated local principal, never request JSON or unverified token role claims.
 5. Missing, malformed, or unknown context means deny. Never use session-level `SET` for user identity on pooled connections.
 6. Student context can access only that student's own profile, eligibility, attempt, answer, and receipt data. Student context cannot read question answer keys, explanations, grading fields, admin results, identity evidence, staff records, or audit history.
 7. Staff access remains constrained by server-side RBAC and college/department scope. RLS is a second boundary, not a replacement for service authorization.
@@ -40,16 +40,16 @@ Do not grant runtime role membership in schema owner or migrator. Revoke PUBLIC 
 
 ## Required implementation sequence
 
-1. Inventory every repository query and transaction, including direct client connections and background jobs. Identify queries that intentionally execute before principal resolution.
-2. Introduce a request-scoped transaction executor. Authentication lookup uses a narrowly scoped pre-authentication path; after principal resolution, all service/repository operations use one transaction and transaction-local actor context. Existing repository-owned transactions must be refactored to join that transaction or use safe savepoints.
-3. Add tests proving context is set on the same connection as every query, is cleared on commit/rollback/release, cannot bleed between concurrent requests, and is absent on unauthenticated requests.
+1. [x] Inventory repository transaction patterns and introduce the first request-wide context executor. Repositories now share one checked-out connection per authenticated request; repository-local transactions are mapped to savepoints. This is covered by unit checks for context propagation and pool isolation. Continue inventorying background workers and pre-authentication paths before RLS enablement.
+2. [x] Introduce a request-scoped transaction executor. Authentication lookup uses the pre-authentication pool path; after principal resolution, API and attempt services run in one transaction with transaction-local actor context. Existing repository-owned transactions are safely nested as savepoints.
+3. [x] Add unit tests proving same-connection context, explicit staff scope, nested savepoints, rollback, and no context bleed to subsequent pool queries. [ ] Add PostgreSQL integration tests for simultaneous student/staff requests and unauthenticated pre-authentication behavior.
 4. Create roles and grants in a disposable PostgreSQL environment. Verify API credentials cannot create/alter schema, bypass RLS, read protected tables without context, or assume migration/owner roles.
 5. Add RLS policies table-by-table. Start with high-confidence ownership tables; add scope predicates using trusted assignment IDs. Test both USING and WITH CHECK paths.
 6. Enable FORCE ROW LEVEL SECURITY only after ownership, grants, and every query path are proven under the non-owner API role. Keep a separately controlled maintenance path for migrations and restore.
 7. Run positive and negative matrix tests: student A vs student B, staff college A vs college B, revoked staff assignment, inactive accounts, missing context, malformed context, admin-only results, answer-key secrecy, and concurrent pool reuse.
 8. Only then mark RLS complete. A successful migration or a policy existing in the catalog is not proof of effective isolation.
 
-## Current blockers
+## Implemented context foundation\n\n- `server/db/transaction-context.mjs` provides the contextual pool and `AsyncLocalStorage` transaction boundary.\n- Migration `015-transaction-context-functions.sql` adds actor and verified staff-scope accessors for subsequent RLS policies.\n- Authenticated API and exam-attempt routes use this context.\n- CI run 394 (latest verified at last check) passed web checks; the synthetic database job was still running when inspected.\n\n## Current blockers
 
 - Repositories use direct pool queries and several repository-local transactions; request-wide transaction context is not yet propagated.
 - The university OIDC issuer/audience and managed MFA configuration have not been selected.
