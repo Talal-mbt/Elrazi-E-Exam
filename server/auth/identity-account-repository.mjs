@@ -135,8 +135,8 @@ export function createIdentityAccountRepository(pool) {
 
     async findActiveSession(tokenHash) {
       const result = await pool.query(`
-        SELECT sess.id AS session_id, sess.auth_level, sess.csrf_token_hash, sess.idle_expires_at,
-          sess.absolute_expires_at, sess.revoked_at, ia.status AS account_status,
+        SELECT sess.id AS session_id, sess.account_id, sess.auth_level, sess.csrf_token_hash, sess.idle_expires_at,
+          sess.absolute_expires_at, sess.revoked_at, ia.status AS account_status, ia.must_change_password,
           ia.account_type, ia.student_id, s.student_number, ia.staff_id, st.display_name,
           COALESCE((
             SELECT jsonb_agg(DISTINCT jsonb_build_object(
@@ -160,6 +160,8 @@ export function createIdentityAccountRepository(pool) {
       if (!row) return null;
       return {
         id: row.session_id,
+        accountId: row.account_id,
+        mustChangePassword: row.must_change_password,
         authLevel: row.auth_level,
         csrfTokenHash: row.csrf_token_hash,
         idleExpiresAt: row.idle_expires_at,
@@ -180,6 +182,45 @@ export function createIdentityAccountRepository(pool) {
           AND idle_expires_at > now() AND absolute_expires_at > now()
       `, [sessionId, idleExpiresAt]);
       return result.rowCount === 1;
+    },
+
+
+    async findForPasswordChange(sessionId) {
+      const result = await pool.query(`
+        SELECT ia.id, ia.password_hash, ia.status
+        FROM identity_sessions sess
+        JOIN identity_accounts ia ON ia.id = sess.account_id
+        WHERE sess.id = $1 AND sess.revoked_at IS NULL
+          AND sess.idle_expires_at > now() AND sess.absolute_expires_at > now()
+        LIMIT 1
+      `, [sessionId]);
+      const row = result.rows?.[0];
+      return row ? { id: row.id, passwordHash: row.password_hash, status: row.status } : null;
+    },
+
+    async changePassword({ accountId, sessionId, passwordHash }) {
+      const client = await pool.connect();
+      try {
+        await client.query("BEGIN");
+        const updated = await client.query(`
+          UPDATE identity_accounts SET password_hash = $3, must_change_password = false,
+            password_changed_at = now(), failed_login_count = 0, locked_until = NULL, updated_at = now()
+          WHERE id = $1 AND status = 'ACTIVE'
+            AND EXISTS (SELECT 1 FROM identity_sessions WHERE id = $2 AND account_id = $1 AND revoked_at IS NULL)
+        `, [accountId, sessionId, passwordHash]);
+        if (updated.rowCount !== 1) { await client.query("ROLLBACK"); return false; }
+        await client.query(`
+          UPDATE identity_sessions SET revoked_at = now(), revoke_reason = 'PASSWORD_CHANGED'
+          WHERE account_id = $1 AND id <> $2 AND revoked_at IS NULL
+        `, [accountId, sessionId]);
+        await client.query("COMMIT");
+        return true;
+      } catch (error) {
+        try { await client.query("ROLLBACK"); } catch { /* preserve original error */ }
+        throw error;
+      } finally {
+        client.release();
+      }
     },
 
     async revokeSession(tokenHash, reason = "REVOKED") {
