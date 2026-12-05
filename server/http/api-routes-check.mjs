@@ -140,3 +140,20 @@ test("question draft update and retirement are routed through scoped services", 
   assert.equal(seen[1].type, "retire");
   assert.equal(seen[1].input.reason, "Outdated reference");
 });
+
+test("administrative write routes reject an untrusted browser Origin before authentication", async () => {
+  let authenticated = false;
+  const handler = createApiRouteHandler({
+    authenticationService: { authenticateAuthorizationHeader: async () => { authenticated = true; return { staffId: "staff-1", assignments: [] }; } },
+    attemptService: {}, studentPortalService: {}, questionService: {}, examinationService: {}, resultService: {}, identityReviewService: {}
+  });
+  const req = Object.assign(Readable.from([Buffer.from("{}")]), {
+    method: "POST", url: "/v1/admin/examinations",
+    headers: { authorization: "Bearer staff", origin: "https://attacker.example", "sec-fetch-site": "cross-site" }
+  });
+  const response = res();
+  await handler(req, response);
+  assert.equal(response.status, 403);
+  assert.equal(JSON.parse(response.body).error, "ORIGIN_NOT_ALLOWED");
+  assert.equal(authenticated, false);
+});
