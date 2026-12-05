@@ -35,3 +35,17 @@
 .student-live-privacy{max-width:1240px;margin:18px auto;color:#71849a;font-size:11px;line-height:1.6;padding:0 3px}
 @media(max-width:900px){.student-live-profile{grid-template-columns:repeat(3,minmax(0,1fr))}.student-live-profile div:nth-child(3){border-right:0}.student-live-profile div:nth-child(n+4){border-top:1px solid #edf1f5}}
 @media(max-width:700px){.student-live-portal{padding:10px 10px 26px}.student-live-portal>header{align-items:flex-start;flex-direction:column;padding:16px;gap:14px}.student-live-brand img{width:45px;height:50px}.student-live-header-actions{width:100%;justify-content:space-between}.student-live-profile{grid-template-columns:repeat(2,minmax(0,1fr));padding:5px}.student-live-profile div{padding:11px;border-top:1px solid #edf1f5;border-right:1px solid #edf1f5!important}.student-live-profile div:nth-child(2n){border-right:0!important}.student-live-profile div:first-child,.student-live-profile div:nth-child(2){border-top:0}.student-live-exams{padding:16px}.student-live-heading{align-items:flex-start}.student-live-exams article{align-items:flex-start;flex-direction:column}.student-live-exam-action{justify-items:start;min-width:0;width:100%}.student-live-exam-action button{width:100%}}
+
+
+/* Student portal — institutional student experience */
+.student-live-portal{max-width:1320px;margin:0 auto;padding:24px clamp(14px,3vw,38px) 48px;background:linear-gradient(180deg,#f3f7fb,#fff 340px);color:#172b43}
+.student-live-portal>header{position:sticky;top:0;z-index:20;border:1px solid #e2eaf1;border-radius:16px;background:rgba(255,255,255,.95);box-shadow:0 8px 28px #163d5f0b;backdrop-filter:blur(14px)}
+.student-live-brand h1{color:#102b4e;letter-spacing:-.035em}.student-live-brand p{color:#718197}
+.student-live-profile{gap:0;border:1px solid #e3eaf1;border-radius:15px;background:#fff;box-shadow:0 8px 24px #173b5c08}
+.student-live-profile div{padding:19px;border-color:#edf1f5}.student-live-profile strong{color:#163d62;font-size:16px}
+.student-live-exams{margin-top:22px;padding:clamp(17px,2.5vw,28px);border:1px solid #e3eaf1;border-radius:16px;background:#fff;box-shadow:0 8px 28px #173b5c08}
+.student-live-heading h2{color:#102b4e;font-size:22px;letter-spacing:-.03em}.student-live-heading p{color:#74859a}
+.student-live-exams article{padding:19px 0;border-bottom:1px solid #edf1f5}.student-live-exams article h3{color:#173b5d}
+.student-live-exam-action button{min-height:43px;border-radius:9px;background:linear-gradient(135deg,#1c6ba7,#124a7b);font-weight:700;box-shadow:0 5px 12px #174f7d20}
+.student-live-state{padding:28px;border:1px dashed #cbd8e4;border-radius:12px;background:#f8fafc;color:#66798e;text-align:center}
+@media(max-width:700px){.student-live-portal{padding:10px 10px 28px}.student-live-portal>header{border-radius:12px}.student-live-profile{border-radius:12px}.student-live-exams{border-radius:12px}}
