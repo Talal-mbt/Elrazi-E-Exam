@@ -72,7 +72,7 @@ SELECT md5('semester:'||y||':'||s.code)::uuid, ay.id, s.code, s.name,
        s.start_date, s.end_date, y=2026 AND s.code='S1', true
 FROM generate_series(2022,2026) AS y
 JOIN academic_years ay ON ay.label=y||'/'||(y+1)
-CROSS JOIN (VALUES
+CROSS JOIN LATERAL (VALUES
   ('S1','Semester 1', make_date(y,9,1), make_date(y+1,1,31)),
   ('S2','Semester 2', make_date(y+1,2,1), make_date(y+1,6,30))
 ) AS s(code,name,start_date,end_date)
@@ -98,9 +98,9 @@ SELECT md5('offering:'||co.code||':'||cr.code||':'||ay.label||':'||sm.code)::uui
 FROM cohorts co
 JOIN programmes pr ON pr.id=co.programme_id
 JOIN courses cr ON cr.programme_id=pr.id
-  AND cr.academic_year_level=(2026-co.admission_year+1)
-JOIN academic_years ay ON ay.label=co.admission_year+(cr.academic_year_level-1)||'/'||
-  (co.admission_year+cr.academic_year_level)
+  AND cr.academic_year_level <= (2026-co.admission_year+1)
+JOIN academic_years ay ON ay.label=(co.admission_year+cr.academic_year_level-1)::text||'/'||
+  (co.admission_year+cr.academic_year_level)::text
 JOIN semesters sm ON sm.academic_year_id=ay.id
 ON CONFLICT (id) DO NOTHING;
 
