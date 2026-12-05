@@ -179,11 +179,13 @@ export function createLocalAuthenticationService({
     const cookies = request?.headers?.cookie;
     const sessionToken = readCookie(cookies, sessionCookieName);
     const unsafe = !["GET", "HEAD", "OPTIONS"].includes(String(request?.method ?? "GET").toUpperCase());
-    return authenticateSession(sessionToken, {
-      csrfCookieToken: readCookie(cookies, "elrazi_csrf"),
+    const csrfToken = readCookie(cookies, "elrazi_csrf");
+    const session = await authenticateSession(sessionToken, {
+      csrfCookieToken: csrfToken,
       csrfHeaderToken: request?.headers?.["x-csrf-token"],
       requireCsrf: unsafe
     });
+    return Object.freeze({ ...session, sessionToken, csrfToken });
   }
 
   async function logout(sessionToken) {
