@@ -96,3 +96,19 @@ test("rejects malformed source checksums and traversal filenames", async () => {
     sourceSha256: "bad", mappingVersion: "v1", rows: [row]
   }), { code: "INVALID_IMPORT_FILENAME" });
 });
+
+test("rejects nested mapping metadata that could accidentally contain row values", async () => {
+  const service = createDataImportService({
+    importRepository: { async createBatch() { throw new Error("must not persist"); } },
+    encryptionProvider: {
+      async encrypt() { throw new Error("must not encrypt"); },
+      async fingerprint() { throw new Error("must not fingerprint"); }
+    }
+  });
+  await assert.rejects(() => service.createBatch({
+    principal: staff, entityType: "STUDENT", sourceFilename: "students.csv",
+    sourceSha256: "d".repeat(64), mappingVersion: "v1",
+    mappingConfig: { student_number: { header: "Student ID", value: "private" } },
+    rows: [row]
+  }), { code: "INVALID_MAPPING_CONFIG" });
+});
