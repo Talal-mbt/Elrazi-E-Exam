@@ -166,17 +166,16 @@ function StudentForm({onClose,onSave,initialStudent}:{onClose:()=>void;onSave:(s
 }
 function parseCsvRows(source:string):string[][] {
   const rows:string[][]=[]; let row:string[]=[]; let cell=""; let quoted=false;
-  for(let i=0;i<source.length;i++){const ch=source[i];if(ch==='"'){if(quoted&&source[i+1]==='"'){cell+='"';i++;}else quoted=!quoted;}else if(ch===","&&!quoted){row.push(cell.trim());cell="";}else if((ch==="\\n"||ch==="\\r")&&!quoted){if(ch==="\\r"&&source[i+1]==="\\n")i++;row.push(cell.trim());if(row.some(v=>v!==""))rows.push(row);row=[];cell="";}else cell+=ch;}
+  for(let i=0;i<source.length;i++){const ch=source[i];if(ch==='"'){if(quoted&&source[i+1]==='"'){cell+='"';i++;}else quoted=!quoted;}else if(ch===","&&!quoted){row.push(cell.trim());cell="";}else if((ch==="\n"||ch==="\r")&&!quoted){if(ch==="\r"&&source[i+1]==="\n")i++;row.push(cell.trim());if(row.some(v=>v!==""))rows.push(row);row=[];cell="";}else cell+=ch;}
   row.push(cell.trim());if(row.some(v=>v!==""))rows.push(row);return rows;
 }
 function BulkStudentImport({existingNumbers,onClose,onImport}:{existingNumbers:Set<string>;onClose:()=>void;onImport:(rows:Student[])=>void}) {
-  const [csv,setCsv]=useState("name,number,college,year,batch\\nDemo Student New,009900,Medicine,First,2026");
+  const [csv,setCsv]=useState("name,number,college,year,batch\nDemo Student New,009900,Medicine,First,2026");
   const [fileName,setFileName]=useState("");
   const parsed=parseCsvRows(csv);
   const headers=(parsed[0]??[]).map(h=>h.toLowerCase().trim());
   const required=["name","number","college","year","batch"];
   const missing=required.filter(h=>!headers.includes(h));
-  const numberIndex=headers.indexOf("number");
   const seen=new Set<string>(existingNumbers);
   const valid:Student[]=[];const errors:string[]=[];
   if(parsed.length>1&&missing.length===0){for(let i=1;i<parsed.length;i++){const cells=parsed[i];const get=(key:string)=>cells[headers.indexOf(key)]??"";const number=get("number");const name=get("name");const college=get("college");const year=get("year");const batch=get("batch");if(!name||!number||!college||!year||!batch){errors.push("Row "+(i+1)+": required value missing");continue;}if(seen.has(number)){errors.push("Row "+(i+1)+": duplicate university number");continue;}if(!demoProgrammes.some(p=>p.college.toLowerCase()===college.toLowerCase())){errors.push("Row "+(i+1)+": college not in demo catalogue");continue;}if(!yearLabels.includes(year)){errors.push("Row "+(i+1)+": academic year must be First–Fifth");continue;}seen.add(number);valid.push({id:"ST-"+(Date.now()+i).toString().slice(-8),name,number,college,year,batch,status:"Pending"});}}
