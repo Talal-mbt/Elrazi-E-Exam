@@ -96,5 +96,7 @@ export const adminApi = {
   activateExamination: (examId: string) =>
     request(`/v1/admin/examinations/${encodeURIComponent(examId)}/activate`, { method: "POST", body: "{}" }),
   publishResults: (examId: string) =>
-    request(`/v1/admin/examinations/${encodeURIComponent(examId)}/publish-results`, { method: "POST", body: "{}" })
+    request(`/v1/admin/examinations/${encodeURIComponent(examId)}/publish-results`, { method: "POST", body: "{}" }),
+  decideIdentityCase: (caseId: string, decision: { expectedStatus: string; nextStatus: string; studentId?: string; reason?: string }) =>
+    request(`/v1/admin/identity-cases/${encodeURIComponent(caseId)}/decision`, { method: "POST", body: JSON.stringify(decision) })
 };
