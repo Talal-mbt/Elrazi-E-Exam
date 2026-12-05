@@ -27,7 +27,7 @@ The archive must not be copied wholesale. It is an Ultimate Medical/Lovable appl
 - The exam UI describes 200 questions, a 120-minute default, 0.5 marks per correct answer and no negative marking.
 - Exam attempts are designed around server-authoritative time, answer acknowledgement, version checking, idempotent writes, deadline enforcement and immutable attempt snapshots.
 - The server is intended to withhold answer keys and unpublished scores from the student client.
-- Results follow separate pending-approval, approval and publication gates.
+- The source archive had a student publication workflow, but Elrazi E-Exam deliberately does not adopt it: results are admin-only after closure and grading.
 - The archive includes independent administrator authentication with MFA, scoped permissions and audit logging.
 - The documentation explicitly says load capacity (2,000–3,000 concurrent sessions) and production device flows were not yet verified. These must remain acceptance tests, not assumed guarantees.
 
@@ -41,7 +41,7 @@ Elrazi E-Exam is an examination platform only. Reuse must stay within that bound
 - question authoring, review and approval;
 - exam scheduling, configuration and delivery;
 - attempt timing, autosave, resume, submission and grading;
-- result review, approval, publication and reports;
+- private administrator result review and reports;
 - staff accounts, roles, MFA, scoped permissions, audit and operational monitoring.
 
 **Do not import as product scope:**
@@ -67,7 +67,7 @@ The archive contains identity-capture modules and transcript/subject pages. Thei
 2. **Student exam experience:** port the examination screen behaviour and responsive layout, preserving the current repository's existing visual structure and Elrazi branding.
 3. **Attempt reliability:** port/adapt encrypted local outbox, acknowledged autosave, retry/idempotency, resume and server-deadline handling; add regression tests.
 4. **Question and exam administration:** adapt question review/approval, exam creation, fixed/random selection, order settings, scheduling and attempt limits.
-5. **Results workflow:** adapt pending approval, review, approval, publication, notifications and reporting.
+5. **Results workflow:** expose result records only to authorized administrators after closure and complete grading; do not publish results to students.
 6. **Control Center security:** implement server-enforced roles/scopes, MFA, session revocation and audit logs.
 7. **Verification:** run unit/API/database tests, end-to-end student/admin flows, mobile device checks and a separately authorized load test.
 
