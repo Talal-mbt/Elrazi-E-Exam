@@ -1,0 +1,35 @@
+# University data import and cutover runbook
+
+## Purpose
+
+Prepare the platform to receive the university's real academic and student data later, without placing source spreadsheets in GitHub or mixing them with demo records. This is a workflow contract, not a claim that a production import has already been run.
+
+## Import sequence
+
+1. **Inventory and freeze the source.** Obtain an authorized export from the university's student registry. Record its owner, export date, row count, encoding and SHA-256 file checksum. Preserve the original export in the university's approved private storage, not in this repository.
+2. **Agree the official mapping.** Map the university's actual names and codes to colleges, departments, programmes, cohorts, academic years, semesters, courses, course offerings, students and course registrations. Do not invent missing institutional codes or infer academic year from admission year.
+3. **Normalize without losing identifiers.** Treat student numbers, national/document numbers, course codes and cohort codes as strings. Preserve leading zeroes. Keep Arabic and English names in separate fields and preserve their original spelling. Dates require an agreed format and timezone.
+4. **Dry-run validation.** Map the source to canonical row shapes and run `validateImportRows`. Review row numbers, field names and error codes only; do not print personal values into logs, CI output or support tickets. Resolve duplicate identifiers with the registry before import.
+5. **Encrypt staging payloads.** Before inserting any source row into `data_import_records`, encrypt the complete normalized payload using an approved envelope-encryption design. Store ciphertext, nonce and key version only. Keys belong in a managed secret/key service, never in source control or the database. The import tables are not a substitute for encryption implementation.
+6. **Review and approve.** An authorized registry owner confirms counts, mapping, duplicates, rejected rows and the target academic year. Import is blocked if the batch is not fully validated and approved.
+7. **Commit to canonical tables.** Apply the batch using database transactions and stable external identifiers. Use upserts only where the mapping explicitly defines a safe natural key. Record source-to-target IDs and audit events. Do not overwrite verified identity data or published academic history silently.
+8. **Reconcile.** Compare source totals with inserted, updated, skipped and rejected counts; verify cohort/course registration counts and representative student academic profiles. Obtain written sign-off from the university data owner.
+9. **Cut over.** Keep the demo environment separate. Enable the official dataset only after backup/restore has been tested, reconciliation is signed off, authentication is configured and the production environment is approved.
+10. **Retain and dispose.** Follow the university retention schedule for encrypted staging and source exports. Keep the minimal import audit trail; remove temporary files and keys according to the approved policy.
+
+## Canonical entities supported by the first validation pass
+
+- `ACADEMIC_STRUCTURE`: `COLLEGE`, `DEPARTMENT`, `PROGRAMME`, `COHORT`, `ACADEMIC_YEAR`, `SEMESTER`, `COURSE`. Rows use `record_type`, `code`, `name_ar`, `name_en`, and `parent_code` where required.
+- `STUDENT`: `student_number`, `cohort_code`, `current_academic_year`, optional `academic_status`.
+- `COURSE_REGISTRATION`: `student_number`, `course_code`, `cohort_code`, `semester_code`, optional `status`.
+- `QUESTION_BANK`: `course_code`, `stem`, 4–5 uniquely keyed `options`, `correct_option_key`, `source_reference`.
+
+The validator accepts already-mapped normalized rows. It does not parse arbitrary Excel workbooks, decide ambiguous mappings, create official records, or import identity documents. Those stages require the university's actual sample headers and approved mapping.
+
+## Production blockers
+
+- Official university export format and academic hierarchy are not yet supplied.
+- OIDC provider, staff/student identity linking and MFA policy are not configured.
+- Encryption/key management and private object storage are not configured.
+- No database credentials or production database are attached.
+- No real import has been staged, validated, committed or reconciled.
