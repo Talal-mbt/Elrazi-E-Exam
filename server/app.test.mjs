@@ -29,10 +29,10 @@ test("readiness fails closed until database configuration exists", async () => {
   });
 });
 
-test("readiness reports configuration but does not claim connectivity", async () => {
+test("readiness remains blocked until database connectivity is implemented", async () => {
   await withServer({ env: { DATABASE_URL: "postgresql://configured-placeholder" } }, async (base) => {
     const response = await fetch(`${base}/health/ready`);
-    assert.equal(response.status, 200);
+    assert.equal(response.status, 503);
     assert.equal((await response.json()).checks.database, "configured_not_verified");
   });
 });
