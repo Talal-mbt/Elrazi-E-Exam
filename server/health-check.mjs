@@ -59,3 +59,11 @@ test("readiness hides database failure details", async () => {
     assert.equal((await response.json()).checks.database, "unavailable");
   });
 });
+
+test("fully composed server identifies its configured mode", async () => {
+  await withServer({ env: {}, serviceMode: "configured" }, async (base) => {
+    const response = await fetch(`${base}/health/live`);
+    assert.equal(response.status, 200);
+    assert.equal((await response.json()).mode, "configured");
+  });
+});
