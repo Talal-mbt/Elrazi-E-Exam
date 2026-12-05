@@ -111,3 +111,32 @@ test("first-login password change updates the hash through the repository", asyn
   assert.equal(change[1].accountId, "account-1");
   assert.equal(change[1].passwordHash, "hash:a-new-strong-password");
 });
+
+test("cookie sessions require matching CSRF cookie and request header on writes", async () => {
+  const repo = repository();
+  const service = createLocalAuthenticationService({ identityRepository: repo, passwordHasher });
+  const login = await service.login({ identifier: "student", password: "correct-password" });
+  const request = {
+    method: "POST",
+    headers: {
+      cookie: "elrazi_session=" + login.sessionToken + "; elrazi_csrf=" + login.csrfToken,
+      "x-csrf-token": login.csrfToken
+    }
+  };
+  const authenticated = await service.authenticateRequest(request);
+  assert.equal(authenticated.principal.studentId, "student-1");
+  await assert.rejects(service.authenticateRequest({
+    method: "POST",
+    headers: { cookie: "elrazi_session=" + login.sessionToken + "; elrazi_csrf=" + login.csrfToken }
+  }), { code: "CSRF_VALIDATION_FAILED" });
+});
+
+test("duplicate session cookies are rejected rather than ambiguously selected", async () => {
+  const repo = repository();
+  const service = createLocalAuthenticationService({ identityRepository: repo, passwordHasher });
+  const login = await service.login({ identifier: "student", password: "correct-password" });
+  await assert.rejects(service.authenticateRequest({
+    method: "GET",
+    headers: { cookie: "elrazi_session=" + login.sessionToken + "; elrazi_session=" + login.sessionToken }
+  }), { code: "AUTHENTICATION_REQUIRED" });
+});
