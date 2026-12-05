@@ -32,6 +32,20 @@ jobs:
         with:
           node-version: 24
           package-manager-cache: false
+      - name: Activate the high-resolution campus photo
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile
+          import shutil
+          assets = Path("public/assets")
+          archive = assets / "elrazi-campus-new-files.zip"
+          with ZipFile(archive) as bundle:
+              bundle.extract("elrazi-campus-8k.webp", assets)
+              bundle.extract("elrazi-campus-12k.webp", assets)
+          shutil.copy2(assets / "elrazi-campus-8k.webp", assets / "elrazi-campus.webp")
+          print("Activated 8192x4603 campus background; retained 12288x6904 master.")
+          PY
       - name: Install dependencies
         run: npm install --no-audit --no-fund
       - name: Build the website
