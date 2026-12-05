@@ -108,6 +108,7 @@ For a fresh PostgreSQL database, review and apply the SQL files in this order:
 4. `docs/architecture/004-attempt-hardening.sql`
 5. `docs/architecture/005-question-provenance.sql`
 6. `docs/architecture/006-encrypted-import-staging.sql`
+7. `docs/architecture/007-identity-field-encryption.sql`
 
 These migrations have not been applied to a live database. Back up and test them in a disposable staging database first. The OIDC provider, database credentials, encryption keys, and private object storage remain deployment decisions.
 
