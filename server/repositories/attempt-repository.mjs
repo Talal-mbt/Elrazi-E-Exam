@@ -1,4 +1,4 @@
-import { randomInt } from "node:crypto";
+import { createHash, randomInt, timingSafeEqual } from "node:crypto";
 
 /**
  * Server-authoritative examination attempt lifecycle.
@@ -120,44 +120,100 @@ export function createAttemptRepository(pool) {
       }
     },
 
-    async saveAnswer({ attemptId, studentId, questionId, selectedOptionKey, flagged = false, clientEventId = null, now = new Date() }) {
+    async saveAnswer({ attemptId, studentId, questionId, selectedOptionKey, flagged = false, clientEventId, now = new Date() }) {
       if (!attemptId || !studentId || !questionId || typeof selectedOptionKey !== "string") {
         throw new TypeError("attemptId, studentId, questionId and selectedOptionKey are required.");
       }
-      const result = await pool.query(`
-        WITH owned AS (
-          SELECT id, question_snapshot
-          FROM exam_attempts
-          WHERE id = $1 AND student_id = $2 AND status = 'IN_PROGRESS'
-            AND deadline_at > $6::timestamptz
-        ), valid_question AS (
-          SELECT o.id
-          FROM owned o
-          WHERE EXISTS (
-            SELECT 1 FROM jsonb_array_elements(o.question_snapshot) q
-            WHERE q->>'id' = $3
-              AND EXISTS (
-                SELECT 1 FROM jsonb_array_elements(q->'options') opt
-                WHERE COALESCE(opt->>'key', opt->>'id') = $4
-              )
+      if (typeof clientEventId !== "string" || clientEventId.length < 16 || clientEventId.length > 128) {
+        throw new TypeError("A valid idempotency key is required.");
+      }
+      const instant = new Date(now);
+      const requestHash = createHash("sha256")
+        .update(JSON.stringify({ attemptId, questionId, selectedOptionKey, flagged: Boolean(flagged) }))
+        .digest();
+      const client = await pool.connect();
+      try {
+        await client.query("BEGIN");
+        await client.query(`
+          DELETE FROM api_idempotency_records
+          WHERE principal_type = 'STUDENT' AND principal_id = $1
+            AND route_key = 'attempt.answer' AND idempotency_key = $2
+            AND expires_at <= $3
+        `, [studentId, clientEventId, instant.toISOString()]);
+        const reservation = await client.query(`
+          INSERT INTO api_idempotency_records
+            (principal_type, principal_id, route_key, idempotency_key, request_hash, expires_at)
+          VALUES ('STUDENT', $1, 'attempt.answer', $2, $3, $4::timestamptz + interval '24 hours')
+          ON CONFLICT (principal_type, principal_id, route_key, idempotency_key) DO NOTHING
+          RETURNING id
+        `, [studentId, clientEventId, requestHash, instant.toISOString()]);
+
+        if (!reservation.rows?.length) {
+          const prior = await client.query(`
+            SELECT request_hash, response_body
+            FROM api_idempotency_records
+            WHERE principal_type = 'STUDENT' AND principal_id = $1
+              AND route_key = 'attempt.answer' AND idempotency_key = $2
+            FOR UPDATE
+          `, [studentId, clientEventId]);
+          const previousHash = prior.rows?.[0]?.request_hash;
+          if (!previousHash || previousHash.length !== requestHash.length ||
+              !timingSafeEqual(previousHash, requestHash)) {
+            throw fail("IDEMPOTENCY_KEY_REUSED");
+          }
+          if (prior.rows[0].response_body) {
+            await client.query("COMMIT");
+            return prior.rows[0].response_body;
+          }
+          throw fail("IDEMPOTENCY_REQUEST_IN_PROGRESS");
+        }
+
+        const result = await client.query(`
+          WITH owned AS (
+            SELECT id, question_snapshot
+            FROM exam_attempts
+            WHERE id = $1 AND student_id = $2 AND status = 'IN_PROGRESS'
+              AND deadline_at > $6::timestamptz
+          ), valid_question AS (
+            SELECT o.id
+            FROM owned o
+            WHERE EXISTS (
+              SELECT 1 FROM jsonb_array_elements(o.question_snapshot) q
+              WHERE q->>'id' = $3
+                AND EXISTS (
+                  SELECT 1 FROM jsonb_array_elements(q->'options') opt
+                  WHERE COALESCE(opt->>'key', opt->>'id') = $4
+                )
+            )
           )
-        )
-        INSERT INTO exam_answers (attempt_id, question_id, selected_option_key, is_flagged, saved_at)
-        SELECT $1, $3::uuid, $4, $5, $6 FROM valid_question
-        ON CONFLICT (attempt_id, question_id)
-        DO UPDATE SET selected_option_key = EXCLUDED.selected_option_key,
-                      is_flagged = EXCLUDED.is_flagged, saved_at = EXCLUDED.saved_at
-        RETURNING attempt_id, question_id, selected_option_key, is_flagged, saved_at
-      `, [attemptId, studentId, questionId, selectedOptionKey, Boolean(flagged), now]);
-      if (!result.rows?.length) throw failForAnswer("ANSWER_NOT_ACCEPTED");
-      if (clientEventId) {
-        await pool.query(`
+          INSERT INTO exam_answers (attempt_id, question_id, selected_option_key, is_flagged, saved_at)
+          SELECT $1, $3::uuid, $4, $5, $6 FROM valid_question
+          ON CONFLICT (attempt_id, question_id)
+          DO UPDATE SET selected_option_key = EXCLUDED.selected_option_key,
+                        is_flagged = EXCLUDED.is_flagged, saved_at = EXCLUDED.saved_at
+          RETURNING attempt_id, question_id, selected_option_key, is_flagged, saved_at
+        `, [attemptId, studentId, questionId, selectedOptionKey, Boolean(flagged), instant.toISOString()]);
+        if (!result.rows?.length) throw fail("ANSWER_NOT_ACCEPTED");
+        const saved = result.rows[0];
+        await client.query(`
           INSERT INTO exam_attempt_events (attempt_id, event_type, client_event_id, metadata)
           VALUES ($1, $3, $2, jsonb_build_object('question_id', $4::text, 'flagged', $5::boolean))
           ON CONFLICT (attempt_id, client_event_id) DO NOTHING
-        `, [attemptId, clientEventId, flagged ? 'FLAG_CHANGED' : 'ANSWER_SAVED', questionId, Boolean(flagged)]);
+        `, [attemptId, clientEventId, flagged ? "FLAG_CHANGED" : "ANSWER_SAVED", questionId, Boolean(flagged)]);
+        await client.query(`
+          UPDATE api_idempotency_records
+          SET response_status = 200, response_body = $2::jsonb
+          WHERE principal_type = 'STUDENT' AND principal_id = $1
+            AND route_key = 'attempt.answer' AND idempotency_key = $3
+        `, [studentId, JSON.stringify(saved), clientEventId]);
+        await client.query("COMMIT");
+        return saved;
+      } catch (error) {
+        await client.query("ROLLBACK");
+        throw error;
+      } finally {
+        client.release();
       }
-      return result.rows[0];
     },
 
     async submitAttempt({ attemptId, studentId, now = new Date(), automatic = false }) {
