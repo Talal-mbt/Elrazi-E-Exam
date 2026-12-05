@@ -151,11 +151,11 @@ WITH student_rows AS (
   JOIN cohorts co ON co.programme_id=pr.id
   CROSS JOIN LATERAL generate_series(1,p.students_per_intake) AS g(student_seq)
 )
-INSERT INTO students (id, student_number, cohort_id, current_academic_year, academic_status, is_demo)
+INSERT INTO students (id, student_number, cohort_id, current_academic_year, academic_status, is_demo, registration_method)
 SELECT md5('student:'||code||':'||student_number)::uuid,
        student_number, cohort_id, year_level,
        CASE WHEN student_seq % 101=0 THEN 'SUSPENDED' ELSE 'ACTIVE' END,
-       true
+       true, 'SYSTEM'
 FROM student_rows
 ON CONFLICT (id) DO UPDATE SET
   cohort_id=EXCLUDED.cohort_id,
