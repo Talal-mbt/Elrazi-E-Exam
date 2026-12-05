@@ -82,6 +82,7 @@ test("starting again resumes the existing active attempt without exposing answer
         }] };
       }
       if (sql.includes("SELECT s.id")) return { rows: [{ id: "student-1" }] };
+      if (sql.includes("SELECT question_id, selected_option_key, is_flagged, saved_at")) return { rows: [{ question_id: snapshot[0].id, selected_option_key: "B", is_flagged: true, saved_at: "2026-12-05T10:30:00.000Z" }] };
       if (sql.includes("SELECT id, attempt_number, started_at, deadline_at, status, question_snapshot")) {
         return { rows: [{
           id: "attempt-1", attempt_number: 1, started_at: "2026-12-05T10:00:00.000Z",
@@ -103,6 +104,9 @@ test("starting again resumes the existing active attempt without exposing answer
   assert.equal(result.id, "attempt-1");
   assert.equal(result.resumed, true);
   assert.equal(result.questions.length, 1);
+  assert.equal(result.savedAnswers.length, 1);
+  assert.equal(result.savedAnswers[0].selected_option_key, "B");
+  assert.equal(result.savedAnswers[0].is_flagged, true);
   assert.equal("correctOptionKey" in result.questions[0], false);
   assert.equal("explanation" in result.questions[0], false);
   assert.equal(calls.some(sql => sql.includes("INSERT INTO exam_attempts")), false);
