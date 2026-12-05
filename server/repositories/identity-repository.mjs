@@ -8,6 +8,21 @@ export function createIdentityRepository(pool) {
   if (!pool || typeof pool.connect !== "function") throw new TypeError("A PostgreSQL pool with connect() is required.");
 
   return {
+    async getCaseScope({ caseId }) {
+      const result = await pool.query(`
+        SELECT d.college_id, d.id AS department_id
+        FROM identity_enrollment_cases ic
+        LEFT JOIN students s ON s.id = ic.student_id
+          OR (ic.student_id IS NULL AND s.student_number = ic.submitted_student_number)
+        LEFT JOIN cohorts co ON co.id = s.cohort_id
+        LEFT JOIN programmes p ON p.id = co.programme_id
+        LEFT JOIN departments d ON d.id = p.department_id
+        WHERE ic.id = $1
+        LIMIT 1
+      `, [caseId]);
+      return result.rows?.[0] ?? null;
+    },
+
     async decideCase({ caseId, expectedStatus, nextStatus, reviewerId, studentId = null, reason = "" }) {
       if (!caseId || !expectedStatus) throw new TypeError("caseId and expectedStatus are required.");
       const client = await pool.connect();
