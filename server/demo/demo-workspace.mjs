@@ -122,7 +122,7 @@ export function createDemoWorkspace({env=process.env,clock=Date.now}={}) {
     },
     createQuestion(actor,input){
       authorize(actor,"questions:write");
-      if(!input||typeof input.text!=="string"||input.text.trim().length<10||!Array.isArray(input.options)||![4,5].includes(input.options.length)||!input.options.every(o=>o.key&&o.text?.trim())||!input.options.some(o=>o.key===input.answerKey)||!input.source?.trim()) fail("DEMO_QUESTION_INVALID");
+      if(!input||typeof input.text!=="string"||input.text.trim().length<10||input.text.trim().length>5000||!Array.isArray(input.options)||![4,5].includes(input.options.length)||!input.options.every(o=>["A","B","C","D","E"].includes(o?.key)&&typeof o.text==="string"&&o.text.trim().length>0&&o.text.trim().length<=500)||new Set(input.options.map(o=>o.key)).size!==input.options.length||!input.options.some(o=>o.key===input.answerKey)||typeof input.source!=="string"||input.source.trim().length<3||input.source.trim().length>500||String(input.explanation??"").length>5000) fail("DEMO_QUESTION_INVALID");
       const q={id:randomUUID(),courseId:input.courseId??"demo-course-anatomy",text:input.text.trim(),options:clone(input.options),answerKey:input.answerKey,explanation:String(input.explanation??""),source:String(input.source),status:"DRAFT",authorId:actor.id,reviewerId:null,version:1};
       state.questions.push(q);audit(actor.id,"QUESTION_CREATED",q.id);return clone(q);
     },
@@ -140,7 +140,7 @@ export function createDemoWorkspace({env=process.env,clock=Date.now}={}) {
     createExam(actor,input){
       authorize(actor,"exams:write");
       const ids=[...new Set(input?.questionIds??[])];
-      if(!input?.title?.trim()||ids.length<1||ids.length>200||ids.some(id=>question(id).status!=="APPROVED")) fail("DEMO_EXAM_INVALID_QUESTION_SET");
+      if(typeof input?.title!=="string"||!input.title.trim()||input.title.trim().length>160||ids.length<1||ids.length>200||ids.some(id=>question(id).status!=="APPROVED")) fail("DEMO_EXAM_INVALID_QUESTION_SET");
       const duration=Number(input.durationMinutes??120),limit=Number(input.attemptLimit??1);
       if(!Number.isInteger(duration)||duration<1||duration>300||!Number.isInteger(limit)||limit<1||limit>10) fail("DEMO_EXAM_SETTINGS_INVALID");
       const e={id:randomUUID(),title:input.title.trim(),courseId:input.courseId??"demo-course-anatomy",questionIds:ids,durationMinutes:duration,attemptLimit:limit,randomizeQuestions:input.randomizeQuestions!==false,randomizeOptions:input.randomizeOptions!==false,status:"DRAFT",opensAt:null,closesAt:null};
