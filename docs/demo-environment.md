@@ -10,14 +10,14 @@ Never import real student data into this dataset. Live conversion must use a sep
 
 The version 1.0.0 seed creates:
 
-- 8 demo faculties / colleges and 8 generic departments.
-- 8 demo programmes across 8 academic models.
+- 9 demo colleges (8 undergraduate faculties plus Graduate Studies) and 9 demo departments.
+- 8 undergraduate demo programmes, each with a draft curriculum version and a generic demo track.
 - 35 intake cohorts spanning 2022–2026.
 - Exactly 12,000 synthetic students: 1,500 per programme.
 - 3 five-year programme models with 300 students in each of five intakes.
 - 5 four-year programme models with 375 students in each of four intakes.
 - 5 academic years (2022/23–2026/27), each with two semesters.
-- 140 demo courses (four per programme year level).
+- 140 demo courses (four per programme year level), linked to their programme curriculum and generic track.
 - Historical course offerings for the relevant cohort/year/semester combinations.
 - Four current-semester course registrations per student (48,000 registrations).
 - Academic-history snapshots for each student for every year from admission through 2026/27.
