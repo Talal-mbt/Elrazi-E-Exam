@@ -50,9 +50,9 @@ export function createApiRouteHandler({ authenticationService, attemptService, s
     const url = new URL(req.url ?? "/", "http://localhost");
     const path = url.pathname;
     const route = [
-      { method: "POST", regex: /^\\/v1\\/auth\\/login$/, key: "auth-login" },
-      { method: "GET", regex: /^\\/v1\\/auth\\/session$/, key: "auth-session" },
-      { method: "POST", regex: /^\\/v1\\/auth\\/logout$/, key: "auth-logout" },
+      { method: "POST", regex: /^\/v1\/auth\/login$/, key: "auth-login" },
+      { method: "GET", regex: /^\/v1\/auth\/session$/, key: "auth-session" },
+      { method: "POST", regex: /^\/v1\/auth\/logout$/, key: "auth-logout" },
       { method: "GET", regex: /^\/v1\/me\/academic-profile$/, key: "profile" },
       { method: "GET", regex: /^\/v1\/me\/examinations$/, key: "examinations" },
       { method: "GET", regex: /^\/v1\/admin\/course-offerings$/, key: "admin-offerings" },
