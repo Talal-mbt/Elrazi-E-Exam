@@ -11,6 +11,8 @@ function validateRow(entityType, row) {
   }
   if (entityType === "STUDENT") {
     if (!text(row.student_number)) errors.push(fieldError("student_number", "REQUIRED_TEXT"));
+    if (!text(row.full_name_ar)) errors.push(fieldError("full_name_ar", "REQUIRED_TEXT"));
+    if (!text(row.full_name_en)) errors.push(fieldError("full_name_en", "REQUIRED_TEXT"));
     if (!text(row.cohort_code)) errors.push(fieldError("cohort_code", "REQUIRED_TEXT"));
     if (!Number.isInteger(row.current_academic_year) || row.current_academic_year < 1 || row.current_academic_year > 12) {
       errors.push(fieldError("current_academic_year", "INTEGER_OUT_OF_RANGE"));
