@@ -198,6 +198,14 @@ The repository currently contains demo/preview UI and service foundations. It is
 - [x] Replaced the active API composition with first-party local identity accounts; cookie/CSRF and password-change route tests pass. OIDC verifier utilities remain isolated and are not the active login path.
 
 
+## Latest verification — demo workflows and documentation — 2026-12-05
+
+- [x] CI run [47574259500](https://github.com/Talal-mbt/Elrazi-E-Exam/actions/runs/47574259500) passed on commit `48999fea4ce7e84a76b642b82fd56b6a2a0f344679d60872816843bb22cdde78`: typecheck, unit tests, API tests, expanded demo-workspace tests, production build, database migrations, synthetic 12,000-student verification and actor-scoped PostgreSQL RLS.
+- [x] GitHub Pages Preview run [47574255398](https://github.com/Talal-mbt/Elrazi-E-Exam/actions/runs/47574255398) passed for the same commit.
+- [x] Added demo invigilator monitoring, result-approval separation, deadline auto-submission and exam attempt-limit tests.
+- [x] Updated stale OIDC references to match the active first-party local identity architecture.
+- [ ] The remaining release blockers below are not simulated as production services; do not use real student data or run live exams until those gates are closed.
+
 ## Latest verification — 2026-12-05
 
 - [x] CI run 47571700753 passed TypeScript checks, unit tests, API/auth route tests, production build, all database migrations, synthetic 12,000-student database verification and actor-scoped PostgreSQL RLS.
