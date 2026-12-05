@@ -43,6 +43,7 @@ const statusFor = (code) => ({
   QUESTION_SET_INVALID: 409,
   ATTEMPT_NOT_READY_FOR_GRADING: 409,
   IDEMPOTENCY_KEY_REQUIRED: 400,
+  INVALID_ANSWER_PAYLOAD: 400,
   IDEMPOTENCY_KEY_REUSED: 409,
   IDEMPOTENCY_REQUEST_IN_PROGRESS: 409,
   INVALID_JSON: 400,
@@ -88,9 +89,15 @@ export function createAttemptRouteHandler({ authenticationService, attemptServic
           send(res, 400, { error: "IDEMPOTENCY_KEY_REQUIRED" });
           return true;
         }
+        const selectedOptionKey = body.selectedOptionKey ?? null;
+        if ((selectedOptionKey !== null && typeof selectedOptionKey !== "string") ||
+            (body.flagged !== undefined && typeof body.flagged !== "boolean")) {
+          send(res, 400, { error: "INVALID_ANSWER_PAYLOAD" });
+          return true;
+        }
         const save = () => attemptService.answer({
           principal, attemptId: answer[1], questionId: answer[2],
-          selectedOptionKey: body.selectedOptionKey ?? null, flagged: body.flagged === true,
+          selectedOptionKey, flagged: body.flagged === true,
           clientEventId: idempotencyKey
         });
         result = transactionContext ? await transactionContext.run(principal, save) : await save();
