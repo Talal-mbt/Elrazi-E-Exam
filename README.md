@@ -144,3 +144,10 @@ npm run db:migrate
 ```
 
 The migration runner uses a PostgreSQL advisory lock and records migration checksums in `schema_migrations`. It does not seed university student records. Never run migrations against a production database before testing on a disposable staging database and taking a verified backup. The regular `npm run start:api` command remains a health-only scaffold until the production service composition and verified identity provider are configured.
+
+
+### API composition and identity review
+
+`server/system.mjs` composes the PostgreSQL repositories and protected services into one API server when supplied with a real database pool and the university-approved OIDC token verifier. No demo verifier or bypass login is included. The ordinary scaffold does not activate this composition until those trusted dependencies are configured.
+
+Identity review decisions are exposed at `POST /v1/admin/identity-cases/{caseId}/decision`. The reviewer identity and academic scope are derived server-side; unlinked cases require university-wide reviewer permission.
