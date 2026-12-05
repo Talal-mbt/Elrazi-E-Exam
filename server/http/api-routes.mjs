@@ -65,13 +65,12 @@ export function createApiRouteHandler({ authenticationService, attemptService, s
       switch (route.key) {
         case "profile": result = await studentPortalService.profile({ principal }); break;
         case "examinations": result = await studentPortalService.examinations({ principal }); break;
-        case "results": result = await resultService.studentResults({ principal }); break;
         case "question-create": result = await questionService.create({ principal, courseId: route.match[1], draft: data }); break;
         case "question-submit": result = await questionService.submit({ principal, questionId: route.match[1] }); break;
         case "question-approve": result = await questionService.approve({ principal, questionId: route.match[1] }); break;
         case "exam-create": result = await examinationService.create({ principal, draft: data }); break;
         case "exam-activate": result = await examinationService.activate({ principal, examinationId: route.match[1] }); break;
-        case "result-publish": result = await resultService.publish({ principal, examinationId: route.match[1] }); break;
+        case "admin-results": result = await resultService.adminResults({ principal, examinationId: route.match[1] }); break;
         case "identity-decision": result = await identityReviewService.decide({ principal, caseId: route.match[1], expectedStatus: data.expectedStatus, nextStatus: data.nextStatus, studentId: data.studentId, reason: data.reason }); break;
       }
       send(res, route.key === "question-create" || route.key === "exam-create" ? 201 : 200, { data: result });
