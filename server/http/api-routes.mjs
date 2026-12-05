@@ -48,6 +48,8 @@ export function createApiRouteHandler({ authenticationService, attemptService, s
       { method: "GET", regex: /^\/v1\/me\/examinations$/, key: "examinations" },
       { method: "GET", regex: /^\/v1\/admin\/courses\/([0-9a-f-]{36})\/questions$/i, key: "question-list" },
       { method: "POST", regex: /^\/v1\/admin\/courses\/([0-9a-f-]{36})\/questions$/i, key: "question-create" },
+      { method: "PUT", regex: /^\\/v1\\/admin\\/questions\\/([0-9a-f-]{36})$/i, key: "question-update" },
+      { method: "POST", regex: /^\\/v1\\/admin\\/questions\\/([0-9a-f-]{36})\\/retire$/i, key: "question-retire" },
       { method: "POST", regex: /^\/v1\/admin\/questions\/([0-9a-f-]{36})\/submit$/i, key: "question-submit" },
       { method: "POST", regex: /^\/v1\/admin\/questions\/([0-9a-f-]{36})\/approve$/i, key: "question-approve" },
       { method: "POST", regex: /^\/v1\/admin\/examinations$/, key: "exam-create" },
