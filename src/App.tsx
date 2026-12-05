@@ -75,6 +75,7 @@ function getInitialAdminSection(): Section {
 export default function App() {
   const [surface, setSurface] = useState<"student" | "admin">(() => getInitialView() === "admin" ? "admin" : "student");
   const [authSession, setAuthSession] = useState<AuthSession | null>(() => getApiSession());
+  const [authChecked, setAuthChecked] = useState(false);
   const [adminSection, setAdminSection] = useState<Section>(() => getInitialAdminSection());
   function navigateAdminSection(section: Section) {
     setAdminSection(section);
@@ -108,7 +109,7 @@ export default function App() {
       if (window.location.hash === "#/login" || !window.location.hash) updatePreviewView(target, target === "admin" ? "Overview" : undefined);
     }).catch(() => {
       if (active) { clearApiAccessToken(); setAuthSession(null); }
-    });
+    }).finally(() => { if (active) setAuthChecked(true); });
     return () => { active = false; };
   }, []);
   useEffect(() => {
@@ -154,7 +155,9 @@ export default function App() {
       setNotice("Sign out could not be completed. Please retry.");
     }
   };
-  if (window.location.hash === "#/login" && !hasApiAccessToken()) return <SignInPage onAuthenticated={handleAuthenticated} />;
+  if (window.location.hash === "#/login" && !hasApiAccessToken()) return authChecked
+    ? <SignInPage onAuthenticated={handleAuthenticated} />
+    : <main className="auth-site"><section className="auth-form-panel"><div className="auth-card">Checking your existing university session…</div></section></main>;
   if (authSession?.mustChangePassword) return <PasswordChangePage onComplete={() => {
     const updated = getApiSession();
     if (updated) setAuthSession(updated);
