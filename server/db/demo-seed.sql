@@ -29,6 +29,13 @@ SELECT md5('college:'||p.code)::uuid, p.code, p.name_ar, p.name_en, true, true
 FROM demo_programmes p
 ON CONFLICT (id) DO UPDATE SET name_ar=EXCLUDED.name_ar, name_en=EXCLUDED.name_en, is_demo=true, is_active=true;
 
+-- Graduate studies is represented as a college in the catalogue, but has no invented
+-- postgraduate programme or student cohort until the registrar supplies those records.
+INSERT INTO colleges (id, code, name_ar, name_en, is_active, is_demo)
+VALUES (md5('college:DEMO-GRAD')::uuid, 'DEMO-GRAD',
+        'كلية الدراسات العليا والبحث العلمي', 'College of Graduate Studies and Scientific Research', true, true)
+ON CONFLICT (id) DO UPDATE SET is_demo=true, is_active=true;
+
 -- One demo department and one demo programme per college. Real structures can later have
 -- multiple departments/programmes without changing this data model.
 INSERT INTO departments (id, college_id, code, name_ar, name_en, is_active, is_demo)
@@ -38,9 +45,9 @@ FROM demo_programmes p JOIN colleges c ON c.code=p.code
 ON CONFLICT (id) DO UPDATE SET name_ar=EXCLUDED.name_ar, name_en=EXCLUDED.name_en, is_demo=true, is_active=true;
 
 INSERT INTO programmes (id, department_id, code, name_ar, name_en, duration_years,
-                        duration_is_provisional, duration_source, is_active, is_demo)
+                        duration_is_provisional, duration_source, award_level, study_mode, is_active, is_demo)
 SELECT md5('programme:'||p.code)::uuid, d.id, p.code||'-BSC', p.name_ar, p.name_en,
-       p.duration_years, p.duration_is_provisional, p.duration_source, true, true
+       p.duration_years, p.duration_is_provisional, p.duration_source, 'BACHELOR', 'REGULAR', true, true
 FROM demo_programmes p
 JOIN departments d ON d.code=p.code||'-DEPT'
 ON CONFLICT (id) DO UPDATE SET
@@ -49,16 +56,38 @@ ON CONFLICT (id) DO UPDATE SET
   duration_is_provisional=EXCLUDED.duration_is_provisional,
   duration_source=EXCLUDED.duration_source, is_demo=true, is_active=true;
 
+-- Each programme receives a draft demo curriculum version and a generic track.
+-- Actual tracks and approved curriculum versions will be loaded from the registrar.
+INSERT INTO programme_curricula (id, programme_id, version_code, effective_from, status, is_demo)
+SELECT md5('curriculum:'||p.code||':DEMO-V1')::uuid, pr.id, 'DEMO-V1',
+       DATE '2022-09-01', 'DRAFT', true
+FROM demo_programmes p
+JOIN programmes pr ON pr.code=p.code||'-BSC'
+ON CONFLICT (id) DO UPDATE SET status='DRAFT', is_demo=true;
+
+INSERT INTO programme_specializations (id, programme_id, code, name_ar, name_en, is_active, is_demo)
+SELECT md5('specialization:'||p.code||':GENERAL')::uuid, pr.id, 'GENERAL',
+       'المسار العام التجريبي', 'Demo general track', true, true
+FROM demo_programmes p
+JOIN programmes pr ON pr.code=p.code||'-BSC'
+ON CONFLICT (id) DO UPDATE SET name_ar=EXCLUDED.name_ar, name_en=EXCLUDED.name_en, is_demo=true, is_active=true;
+
+INSERT INTO departments (id, college_id, code, name_ar, name_en, is_active, is_demo)
+VALUES (md5('department:DEMO-GRAD')::uuid, md5('college:DEMO-GRAD')::uuid,
+        'DEMO-GRAD-DEPT', 'قسم الدراسات العليا التجريبي', 'Demo Graduate Studies Department', true, true)
+ON CONFLICT (id) DO UPDATE SET is_demo=true, is_active=true;
+
 -- Five-year programmes receive 2022-2026 cohorts; four-year programmes receive 2023-2026.
-INSERT INTO cohorts (id, programme_id, code, name, admission_year, is_active, is_demo)
+INSERT INTO cohorts (id, programme_id, curriculum_id, code, name, admission_year, is_active, is_demo)
 SELECT md5('cohort:'||p.code||':'||y.admission_year)::uuid,
-       pr.id, p.code||'-'||y.admission_year,
+       pr.id, cur.id, p.code||'-'||y.admission_year,
        'Demo intake '||y.admission_year||' - '||p.name_en,
        y.admission_year, true, true
 FROM demo_programmes p
 JOIN programmes pr ON pr.code=p.code||'-BSC'
+JOIN programme_curricula cur ON cur.programme_id=pr.id AND cur.version_code='DEMO-V1'
 CROSS JOIN LATERAL generate_series(2026-p.duration_years+1, 2026) AS y(admission_year)
-ON CONFLICT (id) DO UPDATE SET name=EXCLUDED.name, is_demo=true, is_active=true;
+ON CONFLICT (id) DO UPDATE SET name=EXCLUDED.name, curriculum_id=EXCLUDED.curriculum_id, is_demo=true, is_active=true;
 
 -- Academic years and two semesters per year, 2022/23 through 2026/27.
 INSERT INTO academic_years (id, label, starts_on, ends_on, is_current, is_demo)
@@ -79,17 +108,23 @@ CROSS JOIN LATERAL (VALUES
 ON CONFLICT (id) DO UPDATE SET is_current=EXCLUDED.is_current, is_demo=true;
 
 -- Four synthetic courses per academic year level. Course codes are intentionally marked DEMO.
-INSERT INTO courses (id, programme_id, code, name_ar, name_en, academic_year_level, is_active, is_demo)
-SELECT md5('course:'||p.code||':'||lvl||':'||n)::uuid, pr.id,
+INSERT INTO courses (id, programme_id, curriculum_id, specialization_id, code, name_ar, name_en,
+                      academic_year_level, credit_hours, is_core, is_active, is_demo)
+SELECT md5('course:'||p.code||':'||lvl||':'||n)::uuid, pr.id, cur.id, spec.id,
        p.code||'-Y'||lvl||'-C'||lpad(n::text,2,'0'),
        'مقرر تجريبي '||lvl||' - '||n||' - '||p.name_ar,
        'Demo Course '||lvl||'.'||n||' - '||p.name_en,
-       lvl, true, true
+       lvl, 3.0, true, true, true
 FROM demo_programmes p
 JOIN programmes pr ON pr.code=p.code||'-BSC'
+JOIN programme_curricula cur ON cur.programme_id=pr.id AND cur.version_code='DEMO-V1'
+JOIN programme_specializations spec ON spec.programme_id=pr.id AND spec.code='GENERAL'
 CROSS JOIN LATERAL generate_series(1,p.duration_years) AS levels(lvl)
 CROSS JOIN generate_series(1,4) AS courses(n)
-ON CONFLICT (id) DO UPDATE SET name_ar=EXCLUDED.name_ar, name_en=EXCLUDED.name_en, is_demo=true, is_active=true;
+ON CONFLICT (id) DO UPDATE SET
+  curriculum_id=EXCLUDED.curriculum_id, specialization_id=EXCLUDED.specialization_id,
+  name_ar=EXCLUDED.name_ar, name_en=EXCLUDED.name_en,
+  credit_hours=EXCLUDED.credit_hours, is_demo=true, is_active=true;
 
 -- Course offerings across the correct historical academic years and both semesters.
 INSERT INTO course_offerings (id, course_id, semester_id, cohort_id, is_demo)
@@ -187,6 +222,9 @@ SELECT 'ELRAZI-12000-STUDENTS', '1.0.0', 12000, count(*),
        jsonb_build_object(
          'synthetic_only', true,
          'programmes', (SELECT count(*) FROM programmes WHERE is_demo=true),
+         'curricula', (SELECT count(*) FROM programme_curricula WHERE is_demo=true),
+         'specializations', (SELECT count(*) FROM programme_specializations WHERE is_demo=true),
+         'colleges', (SELECT count(*) FROM colleges WHERE is_demo=true),
          'cohorts', (SELECT count(*) FROM cohorts WHERE is_demo=true),
          'courses', (SELECT count(*) FROM courses WHERE is_demo=true),
          'course_offerings', (SELECT count(*) FROM course_offerings WHERE is_demo=true),
