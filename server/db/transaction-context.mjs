@@ -49,9 +49,10 @@ export function createDatabaseContext(pool) {
       const assignments = actorType === "STAFF" && Array.isArray(principal.assignments) ? principal.assignments : [];
       const colleges = validIds(assignments.map((assignment) => assignment?.collegeId));
       const departments = validIds(assignments.map((assignment) => assignment?.departmentId));
+      const globalAccess = assignments.some((assignment) => assignment?.collegeId == null && assignment?.departmentId == null);
       await client.query(
-        "SELECT set_config('app.actor_type', $1, true), set_config('app.actor_id', $2, true), set_config('app.staff_college_ids', $3, true), set_config('app.staff_department_ids', $4, true)",
-        [actorType, actorId ?? "", JSON.stringify(colleges), JSON.stringify(departments)]
+        "SELECT set_config('app.actor_type', $1, true), set_config('app.actor_id', $2, true), set_config('app.staff_college_ids', $3, true), set_config('app.staff_department_ids', $4, true), set_config('app.staff_global_access', $5, true)",
+        [actorType, actorId ?? "", JSON.stringify(colleges), JSON.stringify(departments), globalAccess ? "true" : "false"]
       );
       const result = await storage.run({ client, principal }, operation);
       await client.query("COMMIT");
