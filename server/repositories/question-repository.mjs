@@ -4,6 +4,29 @@ export function createQuestionRepository(pool) {
   if (!pool || typeof pool.query !== "function" || typeof pool.connect !== "function") throw new TypeError("A PostgreSQL pool is required.");
   const fail = (code) => Object.assign(new Error(code), { code });
   return {
+    async getCourseScope({ courseId }) {
+      const result = await pool.query(`
+        SELECT c.id AS course_id, d.id AS department_id, d.college_id
+        FROM courses c
+        JOIN programmes p ON p.id = c.programme_id
+        JOIN departments d ON d.id = p.department_id
+        WHERE c.id = $1 AND c.is_active = true
+      `, [courseId]);
+      return result.rows?.[0] ?? null;
+    },
+
+    async getQuestionScope({ questionId }) {
+      const result = await pool.query(`
+        SELECT q.id AS question_id, d.id AS department_id, d.college_id
+        FROM question_bank_questions q
+        JOIN courses c ON c.id = q.course_id
+        JOIN programmes p ON p.id = c.programme_id
+        JOIN departments d ON d.id = p.department_id
+        WHERE q.id = $1
+      `, [questionId]);
+      return result.rows?.[0] ?? null;
+    },
+
     async createDraft({ courseId, createdBy, draft }) {
       const checked = validateQuestionDraft(draft);
       if (!checked.valid) throw Object.assign(new Error("INVALID_QUESTION_DRAFT"), { code: "INVALID_QUESTION_DRAFT", details: checked.errors });
