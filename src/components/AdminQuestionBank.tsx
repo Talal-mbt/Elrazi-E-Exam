@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { adminApi } from "../lib/api";
 import "./AdminQuestionBank.css";
 
@@ -9,7 +9,7 @@ type QuestionRow = {
   options: Array<{ key: string; text: string }>;
   correct_option_key: string;
   explanation: string | null;
-  source_reference: string;
+  source_reference: string | null;
   status: string;
   created_at: string;
   updated_at: string;
@@ -80,7 +80,7 @@ export default function AdminQuestionBank({ courseId }: Props) {
       options: question.options.map((option) => ({ ...option })),
       correctOptionKey: question.correct_option_key,
       explanation: question.explanation ?? "",
-      sourceReference: question.source_reference
+      sourceReference: question.source_reference ?? ""
     });
     setShowEditor(true);
   };
@@ -94,7 +94,7 @@ export default function AdminQuestionBank({ courseId }: Props) {
       correctOptionKey: current.options.slice(0, count).some((option) => option.key === current.correctOptionKey) ? current.correctOptionKey : "A"
     }));
   };
-  const saveDraft = async (event: React.FormEvent) => {
+  const saveDraft = async (event: FormEvent) => {
     event.preventDefault();
     setSaving(true);
     setFailure("");
