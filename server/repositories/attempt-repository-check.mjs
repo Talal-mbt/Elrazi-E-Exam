@@ -144,3 +144,16 @@ test("repeated submission returns the original submission instead of changing st
   assert.ok(calls.includes("COMMIT"));
   assert.equal(calls.some(sql => sql.includes("UPDATE exam_attempts")), false);
 });
+
+test("flagging an unanswered question is saved without inventing an answer choice", async () => {
+  const pool = poolForAnswer();
+  const repo = createAttemptRepository(pool);
+  await repo.saveAnswer({
+    attemptId: "a", studentId: "s", questionId: "q",
+    selectedOptionKey: null, flagged: true, clientEventId: "flag-only-event-0001"
+  });
+  const insert = pool.calls.find((call) => call.sql.includes("INSERT INTO exam_answers"));
+  assert.ok(insert);
+  assert.equal(insert.params[3], null);
+  assert.equal(insert.params[4], true);
+});
