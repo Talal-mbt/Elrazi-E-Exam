@@ -77,3 +77,12 @@ The archive contains identity-capture modules and transcript/subject pages. Thei
 - The source archive has not been built or run in this environment.
 - Its automated tests have not been executed here.
 - The presence of source code does not establish production readiness or a capacity guarantee.
+
+
+## Owner-confirmed implementation decisions (2026-12-05)
+
+- The student exam screen must be the same **Real Exam** model found in the supplied application source, based on `src/components/elrazy/examination.tsx` and its encrypted outbox/retry flow. Port and adapt the behaviour; do not copy unrelated Ultimate Medical features.
+- The question bank is created and maintained from inside Elrazi Control Center. Staff can manually add questions, including four/five options, one correct option, explanation and source reference. Questions pass through draft, independent review and approval before use. Bulk import can follow later.
+- The question bank is not supplied as a fixed bundled bank. The owner will add the actual question content later through the application.
+- Results are strictly private to authorized administrators. Students must never receive scores, grades, answer keys, explanations or result analytics. The Control Center may show results only after the exam has ended and all non-voided attempts are finalized and graded.
+- Do not implement student result publication or a student-visible "My Results" feature unless the owner explicitly changes this decision later.
