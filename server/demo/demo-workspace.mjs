@@ -1,7 +1,7 @@
 import { randomInt, randomUUID } from "node:crypto";
 
 const ROLES = Object.freeze({
-  DEMO_ADMIN: new Set(["demo:reset","students:read","students:import","identity:review","questions:write","questions:review","exams:write","exams:monitor","results:read","results:export","audit:read"]),
+  DEMO_ADMIN: new Set(["demo:reset","students:read","students:import","identity:review","questions:read","questions:write","questions:review","exams:read","exams:write","exams:monitor","results:grade","results:approve","results:read","results:export","audit:read"]),
   DEMO_REVIEWER: new Set(["students:read","identity:review","questions:read","questions:review","exams:read","exams:monitor","results:read","audit:read"]),
   DEMO_AUTHOR: new Set(["questions:read","questions:write","exams:read"]),
   DEMO_INVIGILATOR: new Set(["exams:read","exams:monitor"]),
@@ -59,6 +59,7 @@ export function createDemoWorkspace({env=process.env,clock=Date.now}={}) {
   const exam=(id)=>state.exams.find(x=>x.id===id)??fail("DEMO_EXAM_NOT_FOUND");
   const attempt=(id)=>state.attempts.find(x=>x.id===id)??fail("DEMO_ATTEMPT_NOT_FOUND");
   const publicQuestion=(q)=>({id:q.id,text:q.text,options:clone(q.options),version:q.version});
+  const canReadQuestion = (actor) => authorize(actor,"questions:read");
   return Object.freeze({
     mode:"DEMO_ONLY",
     roles:Object.keys(ROLES),
@@ -69,6 +70,19 @@ export function createDemoWorkspace({env=process.env,clock=Date.now}={}) {
         return {mode:"DEMO_ONLY",student:clone(own),exams:state.exams.filter(e=>e.status==="PUBLISHED").map(e=>({id:e.id,title:e.title,status:e.status})),attempts:clone(state.attempts.filter(a=>a.studentId===own.id).map(({answers,...a})=>({...a,answers:Object.keys(answers).length})))};
       }
       return {mode:"DEMO_ONLY",counts:{students:state.students.length,questions:state.questions.length,exams:state.exams.length,attempts:state.attempts.length,pendingIdentity:state.identityCases.filter(x=>x.status==="PENDING").length},students:clone(state.students),questions:clone(state.questions),exams:clone(state.exams),attempts:clone(state.attempts),audit:clone(state.audit.slice(0,100))};
+    },
+    questionCatalog(actor){
+      canReadQuestion(actor);
+      return clone(state.questions.map(({answerKey,explanation,...q})=>q));
+    },
+    examinationList(actor){
+      authorize(actor,"exams:read");
+      return clone(state.exams.map(({questionIds,...e})=>({...e,questionCount:questionIds.length})));
+    },
+    monitorExam(actor,examId){
+      authorize(actor,"exams:monitor");const e=exam(examId);
+      const attempts=state.attempts.filter(a=>a.examId===examId);
+      return {exam:{id:e.id,title:e.title,status:e.status},counts:{started:attempts.length,inProgress:attempts.filter(a=>a.status==="IN_PROGRESS").length,submitted:attempts.filter(a=>["SUBMITTED","GRADED"].includes(a.status)).length,graded:attempts.filter(a=>a.status==="GRADED").length}};
     },
     stageStudentImport(actor,rows){
       authorize(actor,"students:import");
@@ -169,7 +183,7 @@ export function createDemoWorkspace({env=process.env,clock=Date.now}={}) {
       return {receiptId:a.id,status:a.status,submittedAt:a.submittedAt};
     },
     gradeExam(actor,examId){
-      authorize(actor,"results:read");const e=exam(examId);
+      authorize(actor,"results:grade");const e=exam(examId);
       if(e.status!=="CLOSED") fail("DEMO_RESULTS_NOT_READY");
       const rows=state.attempts.filter(a=>a.examId===examId&&a.status==="SUBMITTED");
       for(const a of rows){
@@ -180,8 +194,16 @@ export function createDemoWorkspace({env=process.env,clock=Date.now}={}) {
       }
       audit(actor.id,"EXAM_GRADED",examId,{attempts:rows.length});return clone(rows.map(a=>({studentId:a.studentId,attemptId:a.id,score:a.score,grade:a.grade})));
     },
+    approveResults(actor,examId){
+      authorize(actor,"results:approve");const e=exam(examId);
+      if(e.status!=="CLOSED"||state.attempts.some(a=>a.examId===examId&&a.status==="SUBMITTED")||state.attempts.some(a=>a.examId===examId&&a.status!=="GRADED")) fail("DEMO_RESULTS_NOT_READY");
+      if(state.resultApprovals.some(x=>x.examId===examId)) fail("DEMO_RESULTS_ALREADY_APPROVED");
+      const approval={id:randomUUID(),examId,approvedBy:actor.id,approvedAt:nowIso(clock)};
+      state.resultApprovals.push(approval);audit(actor.id,"RESULTS_APPROVED",examId);return clone(approval);
+    },
     results(actor,examId){
       authorize(actor,"results:read");const e=exam(examId);if(e.status!=="CLOSED")fail("DEMO_RESULTS_NOT_READY");
+      if(!state.resultApprovals.some(x=>x.examId===examId))fail("DEMO_RESULTS_NOT_APPROVED");
       if(state.attempts.some(a=>a.examId===examId&&a.status==="SUBMITTED")) fail("DEMO_RESULTS_NOT_READY");
       return clone(state.attempts.filter(a=>a.examId===examId&&a.status==="GRADED").map(a=>({studentId:a.studentId,studentNumber:student(a.studentId).studentNumber,score:a.score,grade:a.grade})));
     },
