@@ -13,7 +13,7 @@ async function rewrite(directory) {
     }
     if (!/\.(?:js|css|html|json|webmanifest)$/i.test(entry.name)) continue;
     const source = await readFile(path, "utf8");
-    const updated = source.replaceAll("/assets/", prefix);
+    const updated = source.replace(/(?<!\\/Elrazi-E-Exam)\\/assets\\//g, prefix);
     if (updated !== source) await writeFile(path, updated);
   }
 }
