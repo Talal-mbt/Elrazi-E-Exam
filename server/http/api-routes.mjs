@@ -50,6 +50,8 @@ export function createApiRouteHandler({ authenticationService, attemptService, s
     const route = [
       { method: "GET", regex: /^\/v1\/me\/academic-profile$/, key: "profile" },
       { method: "GET", regex: /^\/v1\/me\/examinations$/, key: "examinations" },
+      { method: "GET", regex: /^\/v1\/admin\/course-offerings$/, key: "admin-offerings" },
+      { method: "GET", regex: /^\/v1\/admin\/course-offerings\/([0-9a-f-]{36})\/examinations$/i, key: "admin-exams" },
       { method: "GET", regex: /^\/v1\/admin\/courses\/([0-9a-f-]{36})\/questions$/i, key: "question-list" },
       { method: "POST", regex: /^\/v1\/admin\/courses\/([0-9a-f-]{36})\/questions$/i, key: "question-create" },
       { method: "PUT", regex: new RegExp("^/v1/admin/questions/([0-9a-f-]{36})$", "i"), key: "question-update" },
