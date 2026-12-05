@@ -1,9 +1,40 @@
-/* Visible, persistent campus photo watermark on every E-Exam page. */
+/* Campus photo is a persistent, pale page backdrop. Keep content cards readable. */
 html, body, #root { min-height: 100%; }
 body { margin: 0; min-height: 100vh; background: #f7f9fc; }
-body::before { content: ""; position: fixed; inset: 0; z-index: 0; pointer-events: none; background-image: linear-gradient(rgba(255,255,255,.70), rgba(255,255,255,.70)), url("/Elrazi-E-Exam/assets/elrazi-campus.webp"); background-position: center; background-size: cover; background-repeat: no-repeat; }
-#root { position: relative; z-index: 1; min-height: 100vh; }
-.app-shell { background: linear-gradient(rgba(248,251,255,.68), rgba(234,243,252,.68)) !important; }
-.control-app, .student-live-portal { background-color: rgba(243,247,251,.68) !important; }
-.exam-hero { background-image: linear-gradient(90deg,rgba(255,255,255,.78),rgba(255,255,255,.64)),url("/Elrazi-E-Exam/assets/elrazi-campus.webp") !important; background-size: cover !important; background-position: center 48% !important; }
-@media (max-width: 700px) { body::before { background-position: center; } }
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(rgba(255,255,255,.58), rgba(255,255,255,.58)),
+    url("/Elrazi-E-Exam/assets/elrazi-campus.webp");
+  background-position: center;
+  background-size: cover;
+  background-repeat: no-repeat;
+}
+#root { position: relative; z-index: 1; min-height: 100vh; background: transparent !important; }
+/* The opaque page-level surfaces were hiding body::before. */
+.app-shell,
+.control-app,
+.workspace,
+.student-app,
+.exam-preview,
+.student-live-portal {
+  background: rgba(245,248,252,.58) !important;
+}
+.workspace { background-image: linear-gradient(rgba(245,248,252,.58),rgba(245,248,252,.58)) !important; }
+.exam-hero {
+  background-image:
+    linear-gradient(90deg,rgba(255,255,255,.74),rgba(255,255,255,.58)),
+    url("/Elrazi-E-Exam/assets/elrazi-campus.webp") !important;
+  background-size: cover !important;
+  background-position: center 48% !important;
+}
+@media (max-width: 700px) {
+  body::before { background-position: center; }
+  .app-shell,.control-app,.workspace,.student-app,.exam-preview,.student-live-portal {
+    background: rgba(245,248,252,.52) !important;
+  }
+}
