@@ -4,12 +4,39 @@ type Section = "Overview" | "Students" | "Academic Structure" | "Identity Review
 type Student = { id: string; name: string; number: string; college: string; year: string; status: "Active" | "Pending" | "Suspended"; batch: string };
 type Question = { id: string; subject: string; topic: string; stem: string; status: "Draft" | "In review" | "Approved"; source: string; options?: string[]; correctOption?: string; explanation?: string };
 type Exam = { id: string; title: string; subject: string; date: string; duration: string; status: "Draft" | "Scheduled" | "Open" | "Closed"; selectionMode?: "Fixed" | "Random"; maxAttempts?: number; randomizeQuestions?: boolean; randomizeOptions?: boolean };
-const initialStudents: Student[] = [
-  { id: "ST-0001", name: "Demo Student One", number: "2022-0001", college: "Medicine", year: "Fifth", status: "Active", batch: "2022" },
-  { id: "ST-0002", name: "Demo Student Two", number: "2023-0148", college: "Medicine", year: "Fourth", status: "Active", batch: "2023" },
-  { id: "ST-0003", name: "Demo Student Three", number: "2024-0321", college: "Pharmacy", year: "Third", status: "Pending", batch: "2024" },
-  { id: "ST-0004", name: "Demo Student Four", number: "2021-0084", college: "Medical Laboratory", year: "Fifth", status: "Suspended", batch: "2021" }
+const demoProgrammes = [
+  { code: "MED", college: "Medicine", duration: 5, intakeStart: 2022, perIntake: 300 },
+  { code: "DEN", college: "Dentistry", duration: 5, intakeStart: 2022, perIntake: 300 },
+  { code: "PHA", college: "Pharmacy", duration: 5, intakeStart: 2022, perIntake: 300 },
+  { code: "LAB", college: "Medical Laboratory Sciences", duration: 4, intakeStart: 2023, perIntake: 375 },
+  { code: "IT", college: "Information Technology", duration: 4, intakeStart: 2023, perIntake: 375 },
+  { code: "BUS", college: "Business Administration", duration: 4, intakeStart: 2023, perIntake: 375 },
+  { code: "RAD", college: "Medical Radiologic Sciences", duration: 4, intakeStart: 2023, perIntake: 375 },
+  { code: "DT", college: "Dental Technology", duration: 4, intakeStart: 2023, perIntake: 375 }
 ];
+const yearLabels = ["First", "Second", "Third", "Fourth", "Fifth"];
+function buildDemoStudents(): Student[] {
+  return demoProgrammes.flatMap(programme =>
+    Array.from({ length: 2026 - programme.intakeStart + 1 }, (_, intakeIndex) => {
+      const batch = programme.intakeStart + intakeIndex;
+      return Array.from({ length: programme.perIntake }, (_, index) => {
+        const sequence = String(index + 1).padStart(4, "0");
+        const number = `DEMO-${programme.code}-${batch}-${sequence}`;
+        const level = 2026 - batch + 1;
+        return {
+          id: number,
+          name: `Demo Student ${programme.code} ${batch} ${sequence}`,
+          number,
+          college: programme.college,
+          year: yearLabels[level - 1] ?? `Year ${level}`,
+          status: (index + 1) % 101 === 0 ? "Suspended" as const : "Active" as const,
+          batch: String(batch)
+        };
+      });
+    }).flat()
+  );
+}
+const initialStudents: Student[] = buildDemoStudents();
 const initialQuestions: Question[] = [
   { id: "Q-001", subject: "Obs and Gyne", topic: "Obstetrics", stem: "A pregnant patient at 32 weeks presents with painless vaginal bleeding...", status: "Approved", source: "University-approved reference" },
   { id: "Q-002", subject: "Internal Medicine", topic: "Cardiology", stem: "Which finding is most consistent with left ventricular failure?", status: "In review", source: "Harrison's Principles of Internal Medicine" },
@@ -39,6 +66,8 @@ export default function App() {
   const [questions, setQuestions] = useState(initialQuestions);
   const [exams, setExams] = useState(initialExams);
   const [search, setSearch] = useState("");
+  const [studentPage, setStudentPage] = useState(1);
+  const [studentPageSize, setStudentPageSize] = useState(25);
   const [showStudentForm, setShowStudentForm] = useState(false);
   const [showQuestionForm, setShowQuestionForm] = useState(false);
   const [showExamForm, setShowExamForm] = useState(false);
@@ -47,6 +76,8 @@ export default function App() {
   const [published, setPublished] = useState(false);
   const [examMode, setExamMode] = useState(false);
   const filteredStudents = useMemo(() => students.filter(s => [s.name, s.number, s.college, s.batch].join(" ").toLowerCase().includes(search.toLowerCase())), [students, search]);
+  const studentPageCount = Math.max(1, Math.ceil(filteredStudents.length / studentPageSize));
+  const visibleStudents = useMemo(() => filteredStudents.slice((studentPage - 1) * studentPageSize, studentPage * studentPageSize), [filteredStudents, studentPage, studentPageSize]);
   const filteredQuestions = useMemo(() => questions.filter(q => [q.stem, q.subject, q.topic, q.id].join(" ").toLowerCase().includes(search.toLowerCase())), [questions, search]);
   const filteredExams = useMemo(() => exams.filter(e => [e.title, e.subject, e.id].join(" ").toLowerCase().includes(search.toLowerCase())), [exams, search]);
   function flash(message: string) { setNotice(message); window.setTimeout(() => setNotice(""), 2800); }
@@ -61,7 +92,7 @@ export default function App() {
         <div className="page-heading"><div><div className="eyebrow">ELRAZI CONTROL CENTER / {adminSection.toUpperCase()}</div><h1>{adminSection}</h1><p>{sectionDescription(adminSection)}</p></div><div className="heading-date">SATURDAY · 05 DECEMBER 2026</div></div>
         {notice && <div className="toast">{notice}</div>}
         {adminSection === "Overview" && <Overview students={students} questions={questions} exams={exams} identityStatus={identityStatus} onNavigate={setAdminSection} />}
-        {adminSection === "Students" && <section className="panel"><div className="panel-toolbar"><div><h2>Student directory</h2><p>Search and inspect registered student records.</p></div><button className="primary-btn" onClick={() => setShowStudentForm(true)}>＋ Add student</button></div><SearchBox value={search} onChange={setSearch} placeholder="Search by name, university number, college or batch..." /><DataTable headers={["Student", "University number", "College", "Academic year", "Batch", "Status"]}>{filteredStudents.map(s => <tr key={s.id}><td><b>{s.name}</b><small>{s.id}</small></td><td>{s.number}</td><td>{s.college}</td><td>{s.year}</td><td>{s.batch}</td><td><Status>{s.status}</Status></td></tr>)}</DataTable><p className="table-foot">{filteredStudents.length} demonstration records</p></section>}
+        {adminSection === "Students" && <section className="panel"><div className="panel-toolbar"><div><h2>Student directory</h2><p>Search and inspect registered student records.</p></div><button className="primary-btn" onClick={() => setShowStudentForm(true)}>＋ Add student</button></div><SearchBox value={search} onChange={value=>{setSearch(value);setStudentPage(1);}} placeholder="Search by name, university number, college or batch..." /><DataTable headers={["Student", "University number", "College", "Academic year", "Batch", "Status"]}>{visibleStudents.map(s => <tr key={s.id}><td><b>{s.name}</b><small>{s.id}</small></td><td>{s.number}</td><td>{s.college}</td><td>{s.year}</td><td>{s.batch}</td><td><Status>{s.status}</Status></td></tr>)}</DataTable><div className="pagination-bar"><span>Showing {filteredStudents.length===0?0:(studentPage-1)*studentPageSize+1}–{Math.min(studentPage*studentPageSize,filteredStudents.length)} of {filteredStudents.length.toLocaleString()} matching records · {students.length.toLocaleString()} total demo students</span><div><label>Rows <select value={studentPageSize} onChange={e=>{setStudentPageSize(Number(e.target.value));setStudentPage(1);}}><option value={25}>25</option><option value={50}>50</option><option value={100}>100</option></select></label><button disabled={studentPage<=1} onClick={()=>setStudentPage(v=>Math.max(1,v-1))}>Previous</button><b>Page {studentPage} / {studentPageCount}</b><button disabled={studentPage>=studentPageCount} onClick={()=>setStudentPage(v=>Math.min(studentPageCount,v+1))}>Next</button></div></div></section>}
         {adminSection === "Academic Structure" && <AcademicStructure onNotice={flash} />}
         {adminSection === "Identity Review" && <section className="panel"><div className="panel-toolbar"><div><h2>Identity verification queue</h2><p>Only authorized reviewers should access submitted identity evidence.</p></div><Status>2 pending</Status></div><div className="identity-warning">Privacy boundary: this preview contains no identity documents, photographs or biometric data. Production review requires private encrypted storage and audited access.</div>{["ST-0003 · Demo Student Three","ST-0005 · Demo Student Five"].map((name,i)=><div className="review-card" key={name}><div className="review-avatar">ID</div><div className="review-main"><b>{name}</b><small>Document submitted · {i===0?"National identity card":"Passport"} · Received {i===0?"Today":"Yesterday"}</small><Status>{identityStatus[i]}</Status></div><div className="review-actions"><button className="outline-btn" onClick={()=>flash("No real document is attached in demo mode.")}>View evidence</button><button className="primary-btn" onClick={()=>setIdentityStatus(v=>v.map((x,j)=>j===i?"Approved in demo":x))}>Approve demo</button><button className="soft-btn" onClick={()=>setIdentityStatus(v=>v.map((x,j)=>j===i?"Resubmission requested":x))}>Request resubmission</button></div></div>)}</section>}
         {adminSection === "Question Bank" && <section className="panel"><div className="panel-toolbar"><div><h2>Question repository</h2><p>Drafting, independent review and approval workflow.</p></div><button className="primary-btn" onClick={()=>setShowQuestionForm(true)}>＋ Create question</button></div><SearchBox value={search} onChange={setSearch} placeholder="Search question text, subject or topic..." /><DataTable headers={["Question ID","Question preview","Subject / topic","Source","Workflow"]}>{filteredQuestions.map(q=><tr key={q.id}><td><b>{q.id}</b></td><td className="question-preview">{q.stem}</td><td>{q.subject}<small>{q.topic}</small></td><td>{q.source}</td><td><Status>{q.status}</Status></td></tr>)}</DataTable><div className="panel-note">Approval is a separate permission from authoring. An author cannot approve their own question. Bulk Excel/PDF import will be added in the next build increment.</div></section>}
@@ -89,8 +120,18 @@ function Overview({students,questions,exams,identityStatus,onNavigate}:{students
   return <><div className="metric-grid">{metrics.map(([a,b,c])=><div className="metric-card" key={a}><span>{a}</span><b>{b}</b><small>{c}</small></div>)}</div><div className="dashboard-grid"><section className="panel"><div className="panel-toolbar"><div><h2>Upcoming examinations</h2><p>Next scheduled university assessments.</p></div><button className="text-link" onClick={()=>onNavigate("Examinations")}>View all →</button></div>{exams.filter(e=>e.status==="Scheduled"||e.status==="Draft").map(e=><div className="list-row" key={e.id}><div className="list-icon">▤</div><div className="list-grow"><b>{e.title}</b><small>{e.subject} · {e.date}</small></div><Status>{e.status}</Status></div>)}</section><section className="panel"><div className="panel-toolbar"><div><h2>Tasks requiring attention</h2><p>Operational review queue.</p></div></div><button className="task-row" onClick={()=>onNavigate("Identity Review")}><span className="task-dot amber"/>Identity verification requests<small>{identityStatus.filter(s=>s==="Pending review").length} pending →</small></button><button className="task-row" onClick={()=>onNavigate("Question Bank")}><span className="task-dot blue"/>Questions awaiting review<small>{questions.filter(q=>q.status==="In review").length} pending →</small></button><button className="task-row" onClick={()=>onNavigate("Result Approvals")}><span className="task-dot green"/>Result publication workflow<small>Open queue →</small></button></section></div><section className="panel quick-panel"><h2>Quick access</h2><div className="quick-grid">{(["Students","Question Bank","Examinations","Staff & Roles"] as Section[]).map((s,i)=><button key={s} onClick={()=>onNavigate(s)}><span>{["♙","☷","▤","♧"][i]}</span><b>{s}</b><small>Open module →</small></button>)}</div></section></>;
 }
 function AcademicStructure({onNotice}:{onNotice:(s:string)=>void}) {
-  const groups=[["Colleges","Medicine · Pharmacy · Dentistry · Nursing"],["Departments","Clinical and pre-clinical departments"],["Programmes","Degree and academic programmes"],["Academic years","First year through fifth year"],["Semesters","Semester 1 · Semester 2 · Summer"],["Batches / cohorts","Admission year and student groups"],["Courses","Course catalogue and offerings"]];
-  return <section className="panel"><div className="panel-toolbar"><div><h2>Academic configuration</h2><p>The final university structure will be loaded from the registrar's approved data.</p></div><button className="primary-btn" onClick={()=>onNotice("Academic structure editor will be connected after the university's official structure is supplied.")}>＋ Add record</button></div><div className="structure-grid">{groups.map(([a,b])=><article key={a}><span>▦</span><div><b>{a}</b><small>{b}</small></div><button onClick={()=>onNotice(a+" module opened in preview.")}>Configure →</button></article>)}</div><div className="panel-note">No actual college, department, programme or course data has been assumed. The production structure must match the university registrar's official records.</div></section>;
+  const catalogue=[
+    ["Medicine","5 years","Published historical duration"],
+    ["Dentistry","5 years","Published historical duration"],
+    ["Pharmacy","5 years","Published historical duration"],
+    ["Medical Laboratory Sciences","4 years","Published historical duration"],
+    ["Information Technology","4 years","Published historical duration"],
+    ["Business Administration","4 years","Confirm current plan"],
+    ["Medical Radiologic Sciences","4 years","Provisional demo assumption"],
+    ["Dental Technology","4 years","Provisional demo assumption"]
+  ];
+  const groups=[["Colleges / faculties","8 demo faculties"],["Departments","8 generic demo departments"],["Programmes","8 demo programme models"],["Intake cohorts","35 cohorts · 2022–2026"],["Academic years","2022/23 through 2026/27"],["Semesters","2 semesters per academic year"],["Courses","140 demo courses · 4 per programme year"]];
+  return <section className="panel"><div className="panel-toolbar"><div><h2>Academic configuration</h2><p>Editable reference catalogue for the isolated 12,000-student demo.</p></div><button className="primary-btn" onClick={()=>onNotice("The catalogue is a demo baseline. Official registrar values will replace it during controlled setup.")}>＋ Add record</button></div><div className="structure-grid">{groups.map(([a,b])=><article key={a}><span>▦</span><div><b>{a}</b><small>{b}</small></div><button onClick={()=>onNotice(a+" configuration opened in demo preview.")}>Configure →</button></article>)}</div><h3 className="subheading">Demo programme catalogue</h3><div className="table-scroll"><table className="data-table"><thead><tr><th>Faculty / programme</th><th>Duration</th><th>Duration source / status</th></tr></thead><tbody>{catalogue.map(([name,duration,source])=><tr key={name}><td><b>{name}</b></td><td>{duration}</td><td>{source}</td></tr>)}</tbody></table></div><div className="panel-note">Durations shown as provisional are demo assumptions only. Nursing, Optometry and Physiotherapy appear in an older admission guide but are not seeded until the registrar confirms whether they remain active and provides the approved structure.</div></section>;
 }
 function StaffRoles({onNotice}:{onNotice:(s:string)=>void}) {
   const roles=[["Super Administrator","Full university-wide authority"],["Examination Manager","Create and manage examinations"],["Question Editor","Create and edit draft questions"],["Question Reviewer","Independent question approval"],["Results Officer","Review and publish approved results"],["College Registrar","Manage records within assigned college"],["Invigilator","Monitor assigned examination sessions"]];
