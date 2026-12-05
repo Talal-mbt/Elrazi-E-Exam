@@ -24,3 +24,27 @@ test("unknown endpoint is left to outer server", async () => {
   const req=Object.assign(Readable.from([]),{method:"GET",url:"/v1/unknown",headers:{}});
   assert.equal(await handler(req,res()),false);
 });
+
+test("result endpoints use the authenticated principal", async () => {
+  const calls = [];
+  const handler = createApiRouteHandler({
+    authenticationService: { authenticateAuthorizationHeader: async () => ({ type: "STUDENT", studentId: "s-1", staffId: "staff-1", assignments: [] }) },
+    attemptService: {}, studentPortalService: { profile: async () => ({}), examinations: async () => [] },
+    questionService: {}, examinationService: {},
+    resultService: {
+      studentResults: async ({ principal }) => { calls.push(["read", principal.studentId]); return [{ grade: "A" }]; },
+      publish: async ({ principal, examinationId }) => { calls.push(["publish", principal.staffId, examinationId]); return { is_active: true }; }
+    }
+  });
+  const get = Object.assign(Readable.from([]), { method: "GET", url: "/v1/me/results", headers: { authorization: "Bearer student" } });
+  const getResponse = res();
+  await handler(get, getResponse);
+  assert.equal(getResponse.status, 200);
+  assert.deepEqual(calls[0], ["read", "s-1"]);
+  const examId = "00000000-0000-4000-8000-000000000002";
+  const post = Object.assign(Readable.from([]), { method: "POST", url: `/v1/admin/examinations/${examId}/publish-results`, headers: { authorization: "Bearer staff" } });
+  const postResponse = res();
+  await handler(post, postResponse);
+  assert.equal(postResponse.status, 200);
+  assert.deepEqual(calls[1], ["publish", "staff-1", examId]);
+});
