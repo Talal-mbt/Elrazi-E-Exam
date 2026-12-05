@@ -24,6 +24,6 @@ const parseHosts = (value = process.env.API_ALLOWED_HOSTS ?? "") =>
 export function isTrustedHost(req, { allowedHosts = parseHosts(), production = process.env.NODE_ENV === "production" } = {}) {
   const host = req.headers?.host;
   if (typeof host !== "string" || !host.trim()) return !production;
-  if (/[\\s,/@]/.test(host)) return false;
+  if (/[\s,/@]/.test(host)) return false;
   return allowedHosts.has(host.toLowerCase());
 }
