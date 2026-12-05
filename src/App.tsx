@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import AdminOperationsPanel from "./components/AdminOperationsPanel";
+import StudentOperationsPortal from "./components/StudentOperationsPortal";
 import { hasApiAccessToken } from "./lib/api";
 
 type Section = "Overview" | "Students" | "Academic Structure" | "Identity Review" | "Question Bank" | "Examinations" | "Results Review" | "Staff & Roles" | "Audit Log" | "Settings";
@@ -90,7 +91,7 @@ export default function App() {
   function flash(message: string) { setNotice(message); window.setTimeout(() => setNotice(""), 2800); }
 
   if (examMode) return <ExamPreview onExit={() => setExamMode(false)} />;
-  if (surface === "student") return <StudentPortal onAdmin={() => setSurface("admin")} onStartExam={() => setExamMode(true)} />;
+  if (surface === "student") return hasApiAccessToken() ? <StudentOperationsPortal onAdmin={() => setSurface("admin")} /> : <StudentPortal onAdmin={() => setSurface("admin")} onStartExam={() => setExamMode(true)} />;
   return <main className="workspace"><PreviewNotice />
     <header className="workspace-top"><Logo /><div className="top-actions"><span className="secure-label">◈ University workspace</span><button className="outline-btn" onClick={() => setSurface("student")}>Student Portal ↗</button><div className="user-chip"><span>SA</span><div><b>System Administrator</b><small>Preview account</small></div></div></div></header>
     <div className="workspace-layout">
