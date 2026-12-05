@@ -200,3 +200,22 @@ test("admin course offering and scoped examination catalogues use authenticated 
   }
   assert.equal(seen[1][2], offeringId);
 });
+
+test("inactive or unlinked university accounts return HTTP 403", async () => {
+  const handler = createApiRouteHandler({
+    authenticationService: {
+      authenticateAuthorizationHeader: async () => {
+        throw Object.assign(new Error("ACCOUNT_INACTIVE_OR_UNLINKED"), { code: "ACCOUNT_INACTIVE_OR_UNLINKED" });
+      }
+    },
+    attemptService: {}, studentPortalService: { profile: async () => ({}) },
+    questionService: {}, examinationService: {}, resultService: {}, identityReviewService: {}
+  });
+  const req = Object.assign(Readable.from([]), {
+    method: "GET", url: "/v1/me/academic-profile", headers: { authorization: "Bearer unlinked" }
+  });
+  const response = res();
+  await handler(req, response);
+  assert.equal(response.status, 403);
+  assert.equal(JSON.parse(response.body).error, "ACCOUNT_INACTIVE_OR_UNLINKED");
+});
