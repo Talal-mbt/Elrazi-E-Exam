@@ -59,3 +59,52 @@ test("idempotency key cannot be reused for a different payload", async () => {
   }), { code: "IDEMPOTENCY_KEY_REUSED" });
   assert.ok(pool.calls.some(x => x.sql === "ROLLBACK"));
 });
+
+
+test("starting again resumes the existing active attempt without exposing answer keys", async () => {
+  const calls = [];
+  const snapshot = [{
+    id: "00000000-0000-4000-8000-000000000010",
+    position: 1,
+    stem: "Sample question",
+    options: [{ key: "A", text: "First" }, { key: "B", text: "Second" }, { key: "C", text: "Third" }, { key: "D", text: "Fourth" }],
+    correctOptionKey: "C",
+    explanation: "Private explanation"
+  }];
+  const client = {
+    async query(sql) {
+      calls.push(sql);
+      if (sql.includes("SELECT id, course_offering_id, title")) {
+        return { rows: [{
+          id: "exam-1", title: "Test", question_count: 1, duration_seconds: 7200,
+          opens_at: null, closes_at: null, max_attempts: 2, status: "OPEN",
+          selection_mode: "FIXED", question_order_randomized: false, option_order_randomized: false
+        }] };
+      }
+      if (sql.includes("SELECT s.id")) return { rows: [{ id: "student-1" }] };
+      if (sql.includes("SELECT id, attempt_number, started_at, deadline_at, status, question_snapshot")) {
+        return { rows: [{
+          id: "attempt-1", attempt_number: 1, started_at: "2026-12-05T10:00:00.000Z",
+          deadline_at: "2026-12-05T12:00:00.000Z", status: "IN_PROGRESS",
+          question_snapshot: snapshot
+        }] };
+      }
+      return { rows: [] };
+    },
+    release() {}
+  };
+  const pool = { query: client.query.bind(client), connect: async () => client };
+  const repo = createAttemptRepository(pool);
+  const result = await repo.startAttempt({
+    studentId: "student-1",
+    examinationId: "exam-1",
+    now: new Date("2026-12-05T11:00:00.000Z")
+  });
+  assert.equal(result.id, "attempt-1");
+  assert.equal(result.resumed, true);
+  assert.equal(result.questions.length, 1);
+  assert.equal("correctOptionKey" in result.questions[0], false);
+  assert.equal("explanation" in result.questions[0], false);
+  assert.equal(calls.some(sql => sql.includes("INSERT INTO exam_attempts")), false);
+  assert.ok(calls.includes("COMMIT"));
+});
