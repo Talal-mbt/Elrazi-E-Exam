@@ -466,3 +466,33 @@ input:focus,select:focus,textarea:focus{outline:3px solid #dcecf9!important;bord
   .workspace-layout { grid-template-columns: 230px minmax(0, 1fr); }
   .workspace-content { padding: 26px 22px; }
 }
+
+
+/* University campus backdrop: original high-resolution photo, softened by a light veil. */
+body { background: transparent; }
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(rgba(247,250,255,.74), rgba(235,243,252,.78)),
+    url("/assets/elrazi-campus-brand.svg");
+  background-position: center top;
+  background-size: cover;
+  background-repeat: no-repeat;
+}
+.app-shell {
+  position: relative;
+  z-index: 1;
+  background: rgba(234,243,252,.16);
+}
+@media (max-width: 700px) {
+  body::before {
+    background-position: center top;
+    background-size: auto 100vh;
+    background-repeat: repeat-y;
+  }
+  .app-shell { background: rgba(234,243,252,.12); }
+}
