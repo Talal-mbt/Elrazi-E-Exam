@@ -25,12 +25,13 @@ const statusFor = (code) => ({
   SELF_APPROVAL_NOT_ALLOWED: 409, INVALID_QUESTION_DRAFT: 422,
   INVALID_EXAM_DRAFT: 422, QUESTION_SET_INVALID: 422,
   QUESTION_SET_INCOMPLETE: 409, EXAM_NOT_DRAFT: 409,
-  EXAM_NOT_CLOSED: 409, RESULTS_NOT_READY: 409
+  EXAM_NOT_CLOSED: 409, RESULTS_NOT_READY: 409,
+  IDENTITY_CASE_NOT_FOUND: 404, IDENTITY_CASE_STATE_CONFLICT: 409
 }[code] ?? 400);
 
 /** One authenticated API router for student portal, question bank, exam setup and attempts. */
-export function createApiRouteHandler({ authenticationService, attemptService, studentPortalService, questionService, examinationService, resultService }) {
-  if (!authenticationService || !attemptService || !studentPortalService || !questionService || !examinationService || !resultService) {
+export function createApiRouteHandler({ authenticationService, attemptService, studentPortalService, questionService, examinationService, resultService, identityReviewService }) {
+  if (!authenticationService || !attemptService || !studentPortalService || !questionService || !examinationService || !resultService || !identityReviewService) {
     throw new TypeError("All API services and authenticationService must be configured.");
   }
   const attemptRoutes = createAttemptRouteHandler({ authenticationService, attemptService });
@@ -70,6 +71,7 @@ export function createApiRouteHandler({ authenticationService, attemptService, s
         case "exam-create": result = await examinationService.create({ principal, draft: data }); break;
         case "exam-activate": result = await examinationService.activate({ principal, examinationId: route.match[1] }); break;
         case "result-publish": result = await resultService.publish({ principal, examinationId: route.match[1] }); break;
+        case "identity-decision": result = await identityReviewService.decide({ principal, caseId: route.match[1], expectedStatus: data.expectedStatus, nextStatus: data.nextStatus, studentId: data.studentId, reason: data.reason }); break;
       }
       send(res, route.key === "question-create" || route.key === "exam-create" ? 201 : 200, { data: result });
     } catch (error) {
