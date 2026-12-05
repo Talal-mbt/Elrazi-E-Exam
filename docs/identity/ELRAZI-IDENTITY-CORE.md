@@ -58,6 +58,8 @@ Do not create the first super-admin credential until the owner-controlled bootst
 
 - `server/auth/password-hasher.mjs` uses the maintained `argon2` package with Argon2id (19 MiB memory, 2 iterations, parallelism 1, 32-byte output) and enforces a 12-character minimum / 1,024-byte UTF-8 maximum.
 - Password-hasher tests cover valid verification, wrong-password rejection, policy enforcement, and malformed-hash failure.
+- `server/auth/totp.mjs` implements RFC 6238 six-digit TOTP, Base32 secret generation/decoding, provisioning URIs, constant-time code checks, and high-entropy one-time recovery-code generation with SHA-256 digests.
+- TOTP tests include RFC 6238 vectors, time-window boundaries, and recovery-code hash verification.
 - `server/auth/local-session.mjs` creates independent 256-bit opaque session and CSRF tokens.
 - Only SHA-256 digests are intended for persistence; raw session credentials are returned for the HTTP cookie boundary only.
 - Session token and CSRF digest comparisons use constant-time comparisons.
