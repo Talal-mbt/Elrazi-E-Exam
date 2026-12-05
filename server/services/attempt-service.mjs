@@ -10,9 +10,9 @@ export function createAttemptService({ attemptRepository, eligibilityService }) 
       if (!eligibility.eligible) throw Object.assign(new Error("STUDENT_NOT_ELIGIBLE"), { code: "STUDENT_NOT_ELIGIBLE", reasons: eligibility.reasons });
       return attemptRepository.startAttempt({ studentId: principal.studentId, examinationId, now });
     },
-    async answer({ principal, attemptId, questionId, selectedOptionKey, clientEventId, now }) {
+    async answer({ principal, attemptId, questionId, selectedOptionKey, flagged = false, clientEventId, now }) {
       if (!principal?.studentId) throw Object.assign(new Error("AUTHENTICATION_REQUIRED"), { code: "AUTHENTICATION_REQUIRED" });
-      return attemptRepository.saveAnswer({ attemptId, studentId: principal.studentId, questionId, selectedOptionKey, clientEventId, now });
+      return attemptRepository.saveAnswer({ attemptId, studentId: principal.studentId, questionId, selectedOptionKey, flagged, clientEventId, now });
     },
     async submit({ principal, attemptId, now }) {
       if (!principal?.studentId) throw Object.assign(new Error("AUTHENTICATION_REQUIRED"), { code: "AUTHENTICATION_REQUIRED" });
