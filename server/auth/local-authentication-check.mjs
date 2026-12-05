@@ -20,10 +20,12 @@ function repository(account = baseAccount) {
     async recordSuccessfulLogin(id) { this.calls.push(["success", id]); },
     async acceptTotpStep(id, step) { this.calls.push(["totp", id, step]); return true; },
     async consumeRecoveryCode(id, hash) { this.calls.push(["recovery", id, hash]); return true; },
-    async createSession(data) { this.calls.push(["create", data]); sessions.set(data.tokenHash.toString("hex"), { id:"session-1", authLevel:data.authLevel, idleExpiresAt:data.idleExpiresAt, absoluteExpiresAt:data.absoluteExpiresAt, accountStatus:"ACTIVE", principal:{type:"STUDENT",studentId:"student-1"} }); return {id:"session-1"}; },
+    async createSession(data) { this.calls.push(["create", data]); sessions.set(data.tokenHash.toString("hex"), { id:"session-1", accountId:"account-1", mustChangePassword:true, csrfTokenHash:data.csrfTokenHash, authLevel:data.authLevel, idleExpiresAt:data.idleExpiresAt, absoluteExpiresAt:data.absoluteExpiresAt, accountStatus:"ACTIVE", principal:{type:"STUDENT",studentId:"student-1"} }); return {id:"session-1"}; },
     async findActiveSession(hash) { return sessions.get(hash.toString("hex")) ?? null; },
     async touchSession(id, expiry) { this.calls.push(["touch", id, expiry]); return true; },
-    async revokeSession(hash, reason) { this.calls.push(["revoke", hash, reason]); return true; }
+    async revokeSession(hash, reason) { this.calls.push(["revoke", hash, reason]); return true; },
+    async findForPasswordChange(sessionId) { this.calls.push(["find-password", sessionId]); return account; },
+    async changePassword(data) { this.calls.push(["change-password", data]); return true; }
   };
 }
 
@@ -98,4 +100,14 @@ test("inactive and unlinked accounts never receive a session", async () => {
   const service = createLocalAuthenticationService({ identityRepository: repo, passwordHasher });
   await assert.rejects(service.login({ identifier: "student", password: "correct-password" }), { code: "INVALID_CREDENTIALS" });
   assert.equal(repo.calls.some(([name]) => name === "create"), false);
+});
+
+test("first-login password change updates the hash through the repository", async () => {
+  const repo = repository();
+  const service = createLocalAuthenticationService({ identityRepository: repo, passwordHasher });
+  const result = await service.changePassword({ sessionId: "session-1", currentPassword: "correct-password", newPassword: "a-new-strong-password" });
+  assert.deepEqual(result, { changed: true, mustChangePassword: false });
+  const change = repo.calls.find(([name]) => name === "change-password");
+  assert.equal(change[1].accountId, "account-1");
+  assert.equal(change[1].passwordHash, "hash:a-new-strong-password");
 });
