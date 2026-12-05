@@ -56,7 +56,7 @@ test("invalid password increments failure counter and returns generic error", as
 });
 
 test("staff login requires an encrypted TOTP secret and rejects replayed steps", async () => {
-  const secret = "JBSWY3DPEHPK3PXP";
+  const secret = "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP";
   const account = {
     ...baseAccount, accountType: "STAFF", studentId: null, studentNumber: null, staffId: "staff-1",
     mfaEnabled: true, mfaSecretCiphertext: Buffer.from("cipher"), mfaSecretNonce: Buffer.alloc(12),
@@ -86,7 +86,7 @@ test("staff recovery codes are verified and consumed once", async () => {
     mfaSecretKeyVersion: "kms-v1", mfaLastAcceptedStep: null, mfaRecoveryHashes: recoveryHashes
   };
   const repo = repository(account);
-  const encryptionProvider = { async decrypt() { return "JBSWY3DPEHPK3PXP"; } };
+  const encryptionProvider = { async decrypt() { return "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP"; } };
   const service = createLocalAuthenticationService({ identityRepository: repo, passwordHasher, encryptionProvider });
   const result = await service.login({ identifier: "staff", password: "correct-password", recoveryCode: recoveryCodes[0] });
   assert.equal(result.authLevel, "MFA");
