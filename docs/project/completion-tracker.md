@@ -52,7 +52,8 @@ This is an examination platform. Academic data is limited to identity linkage an
 - [x] Server-side question listing and permission checks.
 - [ ] Connect the Control Center UI to authenticated APIs (current forms are preview-only).
 - [x] Add server-side draft editing restricted to the original author, immutable question version snapshots, independent approval versioning, and authorized retirement with audit history. CI run 430 passed web, API, migration, and PostgreSQL demo-database checks.
-- [ ] Connect the Control Center UI to the authenticated question-bank APIs and add review/approval controls (current UI remains preview-only).
+- [x] Build a responsive API-backed `AdminQuestionBank` component for create, list, edit, submit, approve, and retire workflows.
+- [ ] Mount the component in the authenticated Control Center, wire the selected official course ID, and complete live role/permission tests; the current app shell remains preview-only until OIDC is configured.
 - [ ] Add bulk import with safe staging, validation, duplicate handling and rollback.
 - [ ] Add search, filters, pagination and export permissions.
 - [ ] Ensure student payloads never contain correct keys, explanations or private source metadata.
@@ -69,7 +70,7 @@ This is an examination platform. Academic data is limited to identity linkage an
 - [x] Implement server-backed reload/resume of existing active attempts and restore saved answers.
 - [ ] Define and enforce multi-device/session rules; connect only after university OIDC subject/session policy is approved.
 - [x] Add final confirmation, server submission lock, and student receipt-only completion screen in the new component.
-- [ ] Mount the component into the authenticated student exam route after OIDC integration and verify all student paths remain free of score/grade data.
+- [ ] Mount the component into the authenticated student exam route after OIDC integration and verify all student paths remain free of score/grade data. The current preview app still does not supply a production OIDC token.
 - [ ] Verify answer keys and grading logic remain server-side.
 
 ## Phase 4 — Student eligibility and exam administration
