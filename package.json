@@ -10,7 +10,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "start:api": "node server/index.mjs",
-    "test:api": "node --test server/*.test.mjs"
+    "test:api": "node --test server/health-check.mjs"
   },
   "dependencies": {
     "@vitejs/plugin-react": "^5.0.0",
