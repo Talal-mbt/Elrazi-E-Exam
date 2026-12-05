@@ -182,7 +182,8 @@ export function createDemoWorkspace({env=process.env,clock=Date.now}={}) {
     },
     results(actor,examId){
       authorize(actor,"results:read");const e=exam(examId);if(e.status!=="CLOSED")fail("DEMO_RESULTS_NOT_READY");
-      if(state.attempts.some(a=>a.examId===examId&&a.status==="SUBMITTED")) fail("DEMO_RESULTS_NOT_READY");\n      return clone(state.attempts.filter(a=>a.examId===examId&&a.status==="GRADED").map(a=>({studentId:a.studentId,studentNumber:student(a.studentId).studentNumber,score:a.score,grade:a.grade})));
+      if(state.attempts.some(a=>a.examId===examId&&a.status==="SUBMITTED")) fail("DEMO_RESULTS_NOT_READY");
+      return clone(state.attempts.filter(a=>a.examId===examId&&a.status==="GRADED").map(a=>({studentId:a.studentId,studentNumber:student(a.studentId).studentNumber,score:a.score,grade:a.grade})));
     },
     exportResults(actor,examId){
       authorize(actor,"results:export");const rows=this.results(actor,examId);
