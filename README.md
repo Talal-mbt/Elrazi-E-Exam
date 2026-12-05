@@ -6,8 +6,8 @@ Elrazi E-Exam is a dedicated examination system, separate from Ultimate Medical 
 
 ## Product modules
 
-- **Student Exam Portal** — identity enrollment from the student's own device, approved student sign-in, assigned examinations, timed MCQ sessions, answer review, submission and published results.
-- **Elrazi Control Center** — scoped administrative access for identity review, academic record linkage, student provisioning, question-bank review, exam preparation, live monitoring, result approval and publication.
+- **Student Exam Portal** — identity enrollment from the student's own device, approved student sign-in, assigned examinations, timed MCQ sessions, answer review and submission. Student results are never exposed.
+- **Elrazi Control Center** — scoped administrative access for identity review, academic record linkage, student provisioning, question-bank review, exam preparation, live monitoring, private administrative result review after exam closure and grading.
 - **Exam engine** — server-authoritative timers, immutable attempt snapshots, randomized question/option order, idempotent answer saves and automatic grading.
 - **Operations** — audit history, notifications, exports, backups and operational monitoring.
 
@@ -33,7 +33,7 @@ The student examination screen follows the supplied Elrazi University reference:
 - Question options: four or five.
 - The exam author may choose a fixed set or random selection from approved questions.
 - Question order and option order are independently configurable.
-- Results remain unavailable to students until an authorized administrator approves and publishes them.
+- Students never receive results. Authorized administrators can review them only after the examination closes and grading is complete.
 - Academic records are grouped by academic year (1st–5th).
 - Attempts and result-release policies are configured by authorized administrators.
 
@@ -41,7 +41,7 @@ The student examination screen follows the supplied Elrazi University reference:
 
 - Student enrollment is self-service but grants no exam access until university approval.
 - Student and administrator identities are separate.
-- Browser clients never receive answer keys, service-role credentials or unpublished results.
+- Student clients never receive answer keys, grades, scores, explanations or result analytics.
 - The server is authoritative for identity approval, academic eligibility, attempt limits, deadlines, answer persistence and grading.
 - Mutating actions are transactional, idempotent where applicable and audited.
 - Production database access must be deny-by-default with row-level security and server-only access to sensitive records; the initial schema migration does not yet enable or define those policies.
@@ -127,8 +127,8 @@ These migrations have not been applied to a live database. Back up and test them
 
 ### Frontend foundation (current increment)
 
-- Responsive Student Portal screens: overview, academic record, registered courses, examinations, published results and notifications.
-- Responsive Elrazi Control Center modules: overview, students, academic structure, identity review, question bank, examinations, result approvals, staff/roles, audit log and settings.
+- Responsive Student Portal screens: overview, assigned examinations and notifications.
+- Responsive Elrazi Control Center modules: overview, students, academic structure, identity review, question bank, examinations, private result review, staff/roles, audit log and settings.
 - Local preview forms for student records, sourced MCQ drafts (4–5 options, answer key and explanation), and examination drafts (fixed/random pool, attempt limit and independent question/option randomization).
 - Examination interface preview with answer selection, question navigation, review flags and a visible countdown.
 - Typed API client in `src/lib/api.ts` for student and administrator endpoints. Bearer tokens remain in memory; production authentication still requires OIDC integration.
