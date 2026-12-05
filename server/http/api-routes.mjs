@@ -36,7 +36,7 @@ export function createApiRouteHandler({ authenticationService, attemptService, s
   if (!authenticationService || !attemptService || !studentPortalService || !questionService || !examinationService || !resultService || !identityReviewService) {
     throw new TypeError("All API services and authenticationService must be configured.");
   }
-  const attemptRoutes = createAttemptRouteHandler({ authenticationService, attemptService });
+  const attemptRoutes = createAttemptRouteHandler({ authenticationService, attemptService, transactionContext });
   return async function handle(req, res) {
     const attemptHandled = await attemptRoutes(req, res);
     if (attemptHandled) return true;
