@@ -128,21 +128,35 @@ ON CONFLICT (id) DO UPDATE SET
   academic_status=EXCLUDED.academic_status,
   is_demo=true;
 
--- One current academic-history snapshot per synthetic student.
+-- One immutable academic-history row for every year each synthetic student has completed,
+-- plus the current year. This gives the progression/reporting screens real demo history.
 INSERT INTO student_academic_history
-  (id, student_id, cohort_id, academic_year_level, semester_id, academic_status, valid_from, source_reference, is_demo)
-SELECT md5('history:'||st.student_number||':2026-27')::uuid,
-       st.id, st.cohort_id, st.current_academic_year,
-       sm.id, st.academic_status, DATE '2026-09-01',
+  (id, student_id, cohort_id, academic_year_level, semester_id, academic_status,
+   valid_from, valid_until, source_reference, is_demo)
+SELECT md5('history:'||st.student_number||':'||yr.study_year)::uuid,
+       st.id, st.cohort_id, (yr.study_year-co.admission_year+1)::smallint,
+       sm.id,
+       CASE
+         WHEN yr.study_year < 2026 THEN 'PROMOTED'
+         WHEN st.academic_status='SUSPENDED' THEN 'SUSPENDED'
+         ELSE 'ACTIVE'
+       END,
+       make_date(yr.study_year,9,1),
+       CASE WHEN yr.study_year < 2026 THEN make_date(yr.study_year+1,8,31) ELSE NULL END,
        'DEMO-SEED-v1', true
 FROM students st
+JOIN cohorts co ON co.id=st.cohort_id
+CROSS JOIN LATERAL generate_series(co.admission_year,2026) AS yr(study_year)
 JOIN semesters sm ON sm.code='S1'
-JOIN academic_years ay ON ay.id=sm.academic_year_id AND ay.label='2026/2027'
+JOIN academic_years ay ON ay.id=sm.academic_year_id
+  AND ay.label=yr.study_year::text||'/'||(yr.study_year+1)::text
 WHERE st.is_demo
 ON CONFLICT (id) DO UPDATE SET
   academic_year_level=EXCLUDED.academic_year_level,
   semester_id=EXCLUDED.semester_id,
   academic_status=EXCLUDED.academic_status,
+  valid_from=EXCLUDED.valid_from,
+  valid_until=EXCLUDED.valid_until,
   is_demo=true;
 
 -- Four current-semester course registrations per student.
