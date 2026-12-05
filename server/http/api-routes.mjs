@@ -32,7 +32,7 @@ const statusFor = (code) => ({
 }[code] ?? 400);
 
 /** One authenticated API router for student portal, question bank, exam setup and attempts. */
-export function createApiRouteHandler({ authenticationService, attemptService, studentPortalService, questionService, examinationService, resultService, identityReviewService }) {
+export function createApiRouteHandler({ authenticationService, attemptService, studentPortalService, questionService, examinationService, resultService, identityReviewService, transactionContext = null }) {
   if (!authenticationService || !attemptService || !studentPortalService || !questionService || !examinationService || !resultService || !identityReviewService) {
     throw new TypeError("All API services and authenticationService must be configured.");
   }
@@ -63,6 +63,7 @@ export function createApiRouteHandler({ authenticationService, attemptService, s
     try {
       const principal = await authenticationService.authenticateAuthorizationHeader(req.headers?.authorization);
       const data = route.method === "POST" ? await body(req) : {};
+      const execute = async () => {
       let result;
       switch (route.key) {
         case "profile": result = await studentPortalService.profile({ principal }); break;
@@ -76,6 +77,9 @@ export function createApiRouteHandler({ authenticationService, attemptService, s
         case "admin-results": result = await resultService.adminResults({ principal, examinationId: route.match[1] }); break;
         case "identity-decision": result = await identityReviewService.decide({ principal, caseId: route.match[1], expectedStatus: data.expectedStatus, nextStatus: data.nextStatus, studentId: data.studentId, reason: data.reason }); break;
       }
+      return result;
+      };
+      const result = transactionContext ? await transactionContext.run(principal, execute) : await execute();
       send(res, route.key === "question-create" || route.key === "exam-create" ? 201 : 200, { data: result });
     } catch (error) {
       send(res, statusFor(error?.code), { error: error?.code ?? "REQUEST_FAILED", details: error?.details });
