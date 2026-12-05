@@ -10,7 +10,7 @@ test("student profile route uses verified principal", async () => {
   const handler=createApiRouteHandler({
     authenticationService:{authenticateAuthorizationHeader:async()=>({type:"STUDENT",studentId:"s-1"})},
     attemptService:{}, studentPortalService:{profile:async({principal})=>{principalSeen=principal;return {studentNumber:"E1"};},examinations:async()=>[]},
-    questionService:{}, examinationService:{}, resultService:{studentResults:async()=>[],publish:async()=>{}}, identityReviewService:{decide:async()=>({status:"APPROVED"})}
+    questionService:{}, examinationService:{}, resultService:{adminResults:async()=>({})}, identityReviewService:{decide:async()=>({status:"APPROVED"})}
   });
   const req=Object.assign(Readable.from([]),{method:"GET",url:"/v1/me/academic-profile",headers:{authorization:"Bearer ok"}});
   const response=res();
@@ -19,35 +19,37 @@ test("student profile route uses verified principal", async () => {
   assert.equal(principalSeen.studentId,"s-1");
 });
 
+test("student result endpoint is not exposed", async () => {
+  const handler=createApiRouteHandler({
+    authenticationService:{authenticateAuthorizationHeader:async()=>({type:"STUDENT",studentId:"s-1"})},
+    attemptService:{},studentPortalService:{},questionService:{},examinationService:{},
+    resultService:{adminResults:async()=>({})},identityReviewService:{}
+  });
+  const req=Object.assign(Readable.from([]),{method:"GET",url:"/v1/me/results",headers:{authorization:"Bearer student"}});
+  assert.equal(await handler(req,res()),false);
+});
+
+test("only the admin results route reaches the result service", async () => {
+  let received;
+  const handler=createApiRouteHandler({
+    authenticationService:{authenticateAuthorizationHeader:async()=>({type:"STAFF",staffId:"staff-1",assignments:[]})},
+    attemptService:{},studentPortalService:{},questionService:{},examinationService:{},
+    resultService:{adminResults:async(input)=>{received=input;return {results:[]};}},
+    identityReviewService:{}
+  });
+  const examId="00000000-0000-4000-8000-000000000002";
+  const req=Object.assign(Readable.from([]),{method:"GET",url:`/v1/admin/examinations/${examId}/results`,headers:{authorization:"Bearer staff"}});
+  const response=res();
+  assert.equal(await handler(req,response),true);
+  assert.equal(response.status,200);
+  assert.equal(received.principal.staffId,"staff-1");
+  assert.equal(received.examinationId,examId);
+});
+
 test("unknown endpoint is left to outer server", async () => {
   const handler=createApiRouteHandler({authenticationService:{},attemptService:{},studentPortalService:{},questionService:{},examinationService:{},resultService:{},identityReviewService:{}});
   const req=Object.assign(Readable.from([]),{method:"GET",url:"/v1/unknown",headers:{}});
   assert.equal(await handler(req,res()),false);
-});
-
-test("result endpoints use the authenticated principal", async () => {
-  const calls = [];
-  const handler = createApiRouteHandler({
-    authenticationService: { authenticateAuthorizationHeader: async () => ({ type: "STUDENT", studentId: "s-1", staffId: "staff-1", assignments: [] }) },
-    attemptService: {}, studentPortalService: { profile: async () => ({}), examinations: async () => [] },
-    questionService: {}, examinationService: {},
-    identityReviewService: { decide: async () => ({}) },
-    resultService: {
-      studentResults: async ({ principal }) => { calls.push(["read", principal.studentId]); return [{ grade: "A" }]; },
-      publish: async ({ principal, examinationId }) => { calls.push(["publish", principal.staffId, examinationId]); return { is_active: true }; }
-    }
-  });
-  const get = Object.assign(Readable.from([]), { method: "GET", url: "/v1/me/results", headers: { authorization: "Bearer student" } });
-  const getResponse = res();
-  await handler(get, getResponse);
-  assert.equal(getResponse.status, 200);
-  assert.deepEqual(calls[0], ["read", "s-1"]);
-  const examId = "00000000-0000-4000-8000-000000000002";
-  const post = Object.assign(Readable.from([]), { method: "POST", url: `/v1/admin/examinations/${examId}/publish-results`, headers: { authorization: "Bearer staff" } });
-  const postResponse = res();
-  await handler(post, postResponse);
-  assert.equal(postResponse.status, 200);
-  assert.deepEqual(calls[1], ["publish", "staff-1", examId]);
 });
 
 test("identity review decision route uses authenticated reviewer principal", async () => {
