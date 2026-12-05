@@ -1,0 +1,91 @@
+const send = (res, status, payload) => {
+  res.writeHead(status, {
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": "no-store",
+    "x-content-type-options": "nosniff"
+  });
+  res.end(JSON.stringify(payload));
+};
+
+async function readJson(req, limit = 65536) {
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size > limit) throw Object.assign(new Error("PAYLOAD_TOO_LARGE"), { code: "PAYLOAD_TOO_LARGE" });
+    chunks.push(chunk);
+  }
+  if (!size) return {};
+  try { return JSON.parse(Buffer.concat(chunks).toString("utf8")); }
+  catch { throw Object.assign(new Error("INVALID_JSON"), { code: "INVALID_JSON" }); }
+}
+
+const statusFor = (code) => ({
+  AUTHENTICATION_REQUIRED: 401,
+  INVALID_ACCESS_TOKEN: 401,
+  ACCOUNT_INACTIVE_OR_UNLINKED: 403,
+  FORBIDDEN: 403,
+  STUDENT_NOT_ELIGIBLE: 403,
+  ATTEMPT_NOT_FOUND: 404,
+  EXAM_NOT_FOUND: 404,
+  ANSWER_NOT_ACCEPTED: 409,
+  ATTEMPT_ALREADY_CLOSED: 409,
+  ATTEMPT_DEADLINE_PASSED: 409,
+  EXAM_NOT_OPEN: 409,
+  EXAM_CLOSED: 409,
+  ATTEMPTS_EXHAUSTED: 409,
+  QUESTION_SET_INCOMPLETE: 409,
+  INVALID_JSON: 400,
+  PAYLOAD_TOO_LARGE: 413
+}[code] ?? 400);
+
+/** Protected route adapter. Supply only verified authentication and service instances. */
+export function createAttemptRouteHandler({ authenticationService, attemptService }) {
+  if (!authenticationService || !attemptService) throw new TypeError("authenticationService and attemptService are required.");
+  return async function handleAttemptRoute(req, res) {
+    const url = new URL(req.url ?? "/", "http://localhost");
+    const start = url.pathname.match(/^\/v1\/examinations\/([0-9a-f-]{36})\/attempts$/i);
+    const answer = url.pathname.match(/^\/v1\/attempts\/([0-9a-f-]{36})\/answers\/([0-9a-f-]{36})$/i);
+    const submit = url.pathname.match(/^\/v1\/attempts\/([0-9a-f-]{36})\/submit$/i);
+    const grade = url.pathname.match(/^\/v1\/admin\/attempts\/([0-9a-f-]{36})\/grade$/i);
+    if (!start && !answer && !submit && !grade) return false;
+
+    const allowedMethod = start || submit || grade ? "POST" : "PUT";
+    if (req.method !== allowedMethod) {
+      res.setHeader?.("allow", allowedMethod);
+      send(res, 405, { error: "METHOD_NOT_ALLOWED" });
+      return true;
+    }
+
+    try {
+      const principal = await authenticationService.authenticateAuthorizationHeader(req.headers?.authorization);
+      const body = await readJson(req);
+      let result;
+      if (start) {
+        result = await attemptService.start({ principal, examinationId: start[1] });
+        send(res, 201, { data: result });
+      } else if (answer) {
+        const idempotencyKey = req.headers?.["idempotency-key"];
+        if (typeof idempotencyKey !== "string" || idempotencyKey.length < 16 || idempotencyKey.length > 128) {
+          send(res, 400, { error: "IDEMPOTENCY_KEY_REQUIRED" });
+          return true;
+        }
+        result = await attemptService.answer({
+          principal, attemptId: answer[1], questionId: answer[2],
+          selectedOptionKey: body.selectedOptionKey, flagged: body.flagged === true,
+          clientEventId: idempotencyKey
+        });
+        send(res, 200, { data: result });
+      } else if (submit) {
+        result = await attemptService.submit({ principal, attemptId: submit[1] });
+        send(res, 200, { data: { attemptId: result.attemptId, status: result.status, submittedAt: result.submittedAt } });
+      } else {
+        result = await attemptService.grade({ principal, attemptId: grade[1] });
+        send(res, 200, { data: result });
+      }
+    } catch (error) {
+      send(res, statusFor(error?.code), { error: error?.code ?? "REQUEST_FAILED" });
+    }
+    return true;
+  };
+}
