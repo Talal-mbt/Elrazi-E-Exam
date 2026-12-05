@@ -26,7 +26,7 @@ const batchInput = {
   records: [{
     rowNumber: 1, payloadCiphertext: Buffer.from("encrypted"),
     encryptionNonce: Buffer.alloc(12), encryptionKeyVersion: "kms-v1",
-    payloadSha256: Buffer.alloc(32, 2), status: "VALID", fieldErrors: []
+    payloadFingerprint: Buffer.alloc(32, 2), status: "VALID", fieldErrors: []
   }]
 };
 
