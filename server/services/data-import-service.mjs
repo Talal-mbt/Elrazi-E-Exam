@@ -28,7 +28,7 @@ export function createDataImportService({ importRepository, encryptionProvider, 
       });
       if (!authorization.allowed) throw fail("FORBIDDEN");
 
-      if (typeof sourceFilename !== "string" || !/^[\p{L}\p{N}._ -]{1,160}$/u.test(sourceFilename) ||
+      if (typeof sourceFilename !== "string" || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$/.test(sourceFilename) ||
           sourceFilename.includes("..")) throw fail("INVALID_IMPORT_FILENAME");
       if (typeof sourceSha256 !== "string" || !/^[a-f0-9]{64}$/i.test(sourceSha256)) {
         throw fail("INVALID_SOURCE_CHECKSUM");
@@ -36,7 +36,12 @@ export function createDataImportService({ importRepository, encryptionProvider, 
       if (typeof mappingVersion !== "string" || mappingVersion.trim().length < 1 || mappingVersion.length > 64) {
         throw fail("INVALID_MAPPING_VERSION");
       }
-      if (!mappingConfig || typeof mappingConfig !== "object" || Array.isArray(mappingConfig)) {
+      if (!mappingConfig || typeof mappingConfig !== "object" || Array.isArray(mappingConfig) ||
+          Object.keys(mappingConfig).length > 100 ||
+          Object.entries(mappingConfig).some(([field, header]) =>
+            !/^[a-z][a-z0-9_]{0,63}$/.test(field) ||
+            typeof header !== "string" || header.trim().length < 1 || header.length > 128 ||
+            /[\r\n]/.test(header))) {
         throw fail("INVALID_MAPPING_CONFIG");
       }
       if (!Array.isArray(rows) || rows.length < 1 || rows.length > maxRows) {
