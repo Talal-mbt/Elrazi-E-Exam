@@ -63,7 +63,9 @@ export function createOidcTokenVerifier({
       const header = parseJsonPart(parts[0]);
       const claims = parseJsonPart(parts[1]);
       if (header?.alg !== "RS256" || typeof header?.kid !== "string" ||
-          !header.kid || header.kid.length > 256) throw fail();
+          !header.kid || header.kid.length > 256 ||
+          (header.crit !== undefined && (!Array.isArray(header.crit) || header.crit.length > 0)) ||
+          header.b64 === false) throw fail();
 
       let jwk = (await loadKeys()).get(header.kid);
       if (!jwk) jwk = (await loadKeys(true)).get(header.kid);
@@ -72,6 +74,7 @@ export function createOidcTokenVerifier({
       let valid = false;
       try {
         const publicKey = createPublicKey({ key: jwk, format: "jwk" });
+        if (publicKey.asymmetricKeyDetails?.modulusLength < 2048) throw fail();
         valid = verifySignature(
           "RSA-SHA256",
           Buffer.from(parts[0] + "." + parts[1], "ascii"),
@@ -85,6 +88,7 @@ export function createOidcTokenVerifier({
       const skew = 60;
       if (claims?.iss !== issuer ||
           !(claims.aud === audience || (Array.isArray(claims.aud) && claims.aud.includes(audience))) ||
+          (Array.isArray(claims.aud) && claims.aud.length > 1 && claims.azp !== audience) ||
           typeof claims.sub !== "string" || !claims.sub ||
           !Number.isFinite(claims.exp) || claims.exp <= current - skew ||
           (claims.nbf !== undefined && (!Number.isFinite(claims.nbf) || claims.nbf > current + skew))) {
