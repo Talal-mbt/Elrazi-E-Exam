@@ -4,6 +4,47 @@ export function createExaminationRepository(pool) {
   if (!pool || typeof pool.query !== "function" || typeof pool.connect !== "function") throw new TypeError("A PostgreSQL pool is required.");
   const fail = (code) => Object.assign(new Error(code), { code });
   return {
+    async listOfferings() {
+      const result = await pool.query(`
+        SELECT co.id AS course_offering_id, c.id AS course_id,
+               c.code AS course_code, c.name_ar AS course_name_ar, c.name_en AS course_name_en,
+               c.academic_year_level, s.code AS semester_code, s.name AS semester_name,
+               ay.label AS academic_year, ch.code AS cohort_code, ch.name AS cohort_name,
+               d.id AS department_id, d.college_id,
+               d.name_ar AS department_name_ar, d.name_en AS department_name_en,
+               col.name_ar AS college_name_ar, col.name_en AS college_name_en
+        FROM course_offerings co
+        JOIN courses c ON c.id = co.course_id
+        JOIN semesters s ON s.id = co.semester_id
+        JOIN academic_years ay ON ay.id = s.academic_year_id
+        JOIN cohorts ch ON ch.id = co.cohort_id
+        JOIN programmes p ON p.id = c.programme_id
+        JOIN departments d ON d.id = p.department_id
+        JOIN colleges col ON col.id = d.college_id
+        ORDER BY col.name_en, d.name_en, c.academic_year_level, ay.label, s.code, ch.code, c.code
+        LIMIT 1000
+      `);
+      return result.rows ?? [];
+    },
+    async listForOffering({ courseOfferingId }) {
+      const result = await pool.query(`
+        SELECT e.id, e.title, e.status, e.opens_at, e.closes_at,
+               e.duration_seconds, e.question_count, e.max_attempts,
+               e.selection_mode, e.created_at,
+               co.id AS course_offering_id, c.id AS course_id,
+               c.code AS course_code, c.name_en AS course_name,
+               d.id AS department_id, d.college_id
+        FROM examinations e
+        JOIN course_offerings co ON co.id = e.course_offering_id
+        JOIN courses c ON c.id = co.course_id
+        JOIN programmes p ON p.id = c.programme_id
+        JOIN departments d ON d.id = p.department_id
+        WHERE co.id = $1
+        ORDER BY e.created_at DESC
+        LIMIT 200
+      `, [courseOfferingId]);
+      return result.rows ?? [];
+    },
     async getOfferingScope({ courseOfferingId }) {
       const result = await pool.query(`
         SELECT co.id, d.college_id, d.id AS department_id
