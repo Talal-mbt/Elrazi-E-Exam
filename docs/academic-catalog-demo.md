@@ -22,13 +22,13 @@ Sources:
 | Faculty of Pharmacy | Pharmacy | 5 | Historical published duration; confirm current plan |
 | Medical Laboratory Sciences | Medical Laboratory Sciences | 4 | Historical published duration; confirm current plan |
 | Information Technology | Information Technology | 4 | Historical published duration; confirm current plan |
-| Business Administration | Business Administration | 4 | Demo baseline; confirm with registrar |
+| Business Administration | Business Administration | 4 | Historical directory duration; confirm current plan |
 | Medical Radiologic Sciences | Medical Radiologic Sciences | 4 | **Provisional demo assumption** |
 | Dental Technology | Dental Technology | 4 | **Provisional demo assumption** |
 
 The public website also lists Graduate Studies and Scientific Research. The demo catalogue includes this as a ninth college with a generic department, but no postgraduate programme, duration, cohort or student is invented.
 
-The current public website and older admission guide do not establish a complete, current department/specialization list, approved curriculum or duration for every programme. Each undergraduate demo faculty therefore has one generic department and one generic programme. Each programme has a generic demo track and a draft curriculum version. These are deliberately not represented as approved university specializations or curricula.
+The current public website and older admission guide do not establish a complete, current department/specialization list, approved curriculum or duration for every programme. The website uses both “Dental Medicine and Surgery” and “Dentistry” labels; the registrar must confirm whether these represent separate organizational units or alternate labels for the same faculty before the live catalogue is approved. Each undergraduate demo faculty therefore has one generic department and one generic programme. Each programme has a generic demo track and a draft curriculum version. These are deliberately not represented as approved university specializations or curricula.
 
 ## Other programmes requiring registrar confirmation
 
