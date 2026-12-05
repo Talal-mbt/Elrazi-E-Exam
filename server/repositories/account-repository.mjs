@@ -18,7 +18,7 @@ export function createAccountRepository(pool) {
       const staff = await pool.query(`
         SELECT st.id AS staff_id, st.display_name,
           COALESCE(jsonb_agg(DISTINCT jsonb_build_object(
-            'roleCode', r.code, 'collegeId', sra.college_id, 'departmentId', sra.department_id,
+            'roleCode', r.code, 'collegeId', sra.college_id, 'departmentId', sra.department_id, 'isActive', true,
             'permissions', COALESCE((
               SELECT jsonb_agg(p.code)
               FROM role_permissions rp JOIN permissions p ON p.id = rp.permission_id
@@ -26,12 +26,12 @@ export function createAccountRepository(pool) {
             ), '[]'::jsonb)
           )) FILTER (WHERE sra.id IS NOT NULL), '[]'::jsonb) AS assignments
         FROM staff_accounts st
-        LEFT JOIN staff_role_assignments sra ON sra.staff_id = st.id
+        LEFT JOIN staff_role_assignments sra ON sra.staff_id = st.id AND sra.revoked_at IS NULL
         LEFT JOIN roles r ON r.id = sra.role_id
-        WHERE st.auth_subject = $1 AND st.is_active = true
+        WHERE st.auth_subject = $1 AND st.auth_issuer = $2 AND st.is_active = true
         GROUP BY st.id, st.display_name
         LIMIT 1
-      `, [subject]);
+      `, [subject, issuer]);
       const row = staff.rows?.[0];
       if (!row) return null;
       return { type: "STAFF", staffId: row.staff_id, displayName: row.display_name, assignments: row.assignments ?? [] };
