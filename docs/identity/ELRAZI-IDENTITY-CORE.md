@@ -56,6 +56,8 @@ Do not create the first super-admin credential until the owner-controlled bootst
 
 ### Implemented security primitives
 
+- `server/auth/password-hasher.mjs` uses the maintained `argon2` package with Argon2id (19 MiB memory, 2 iterations, parallelism 1, 32-byte output) and enforces a 12-character minimum / 1,024-byte UTF-8 maximum.
+- Password-hasher tests cover valid verification, wrong-password rejection, policy enforcement, and malformed-hash failure.
 - `server/auth/local-session.mjs` creates independent 256-bit opaque session and CSRF tokens.
 - Only SHA-256 digests are intended for persistence; raw session credentials are returned for the HTTP cookie boundary only.
 - Session token and CSRF digest comparisons use constant-time comparisons.
