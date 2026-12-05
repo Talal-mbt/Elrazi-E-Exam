@@ -42,3 +42,23 @@ test("migration runner skips matching checksums and blocks modified applied migr
     { code: "MIGRATION_CHECKSUM_MISMATCH", migrationId: "001-core-schema" }
   );
 });
+
+test("migration runner switches to a validated non-login schema owner before DDL", async () => {
+  const fake = fakePool();
+  await applyMigrations({
+    pool: fake.pool,
+    ownerRole: "elrazi_schema_owner",
+    loadMigration: async () => "BEGIN; COMMIT;"
+  });
+  const roleIndex = fake.calls.findIndex((call) => call.sql === 'SET ROLE "elrazi_schema_owner"');
+  const lockIndex = fake.calls.findIndex((call) => call.sql.includes("pg_advisory_lock"));
+  assert.ok(roleIndex >= 0 && roleIndex < lockIndex);
+});
+
+test("migration runner rejects unsafe schema owner identifiers", async () => {
+  const fake = fakePool();
+  await assert.rejects(
+    applyMigrations({ pool: fake.pool, ownerRole: 'owner"; DROP ROLE postgres;--', loadMigration: async () => "" }),
+    /safe PostgreSQL role identifier/
+  );
+});
