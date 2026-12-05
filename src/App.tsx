@@ -136,7 +136,7 @@ export default function App() {
   return <main className="workspace"><PreviewNotice />
     <header className="workspace-top"><Logo /><div className="top-actions"><span className="secure-label">◈ University workspace</span><button className="outline-btn" onClick={() => { setSurface("student"); updatePreviewView("student"); }}>Student Portal ↗</button><div className="user-chip"><span>SA</span><div><b>System Administrator</b><small>Preview account</small></div></div></div></header>
     <div className="workspace-layout">
-      <aside className="side-nav"><div className="nav-caption">UNIVERSITY MANAGEMENT</div>{menu.map(item => <button key={item.section} className={adminSection === item.section ? "selected" : ""} onClick={() => { navigateAdminSection(item.section); setSearch(""); }}><span>{item.icon}</span>{item.section}</button>)}<div className="side-foot">ELRAZI E-EXAM PLATFORM<br/>Version 0.2 · Preview</div></aside>
+      <aside className="side-nav"><div className="nav-caption">EXAMINATION OPERATIONS</div>{menu.map(item => <button key={item.section} className={adminSection === item.section ? "selected" : ""} onClick={() => { navigateAdminSection(item.section); setSearch(""); }}><span>{item.icon}</span>{item.section}</button>)}<div className="side-foot">ELRAZI E-EXAM PLATFORM<br/>Version 0.2 · Preview</div></aside>
       <section className="workspace-content">
         <div className="page-heading"><div><div className="eyebrow">ELRAZI CONTROL CENTER / {adminSection.toUpperCase()}</div><h1>{adminSection}</h1><p>{sectionDescription(adminSection)}</p></div><div className="heading-date">SATURDAY · 05 DECEMBER 2026</div></div>
         {notice && <div className="toast">{notice}</div>}
