@@ -59,13 +59,17 @@ This is an examination platform. Academic data is limited to identity linkage an
 
 ## Phase 3 — Real Exam engine
 
-- [ ] Port/adapt the supplied Ultimate Medical Real Exam component into this separate Elrazi codebase.
+- [x] Add a separate Elrazi `RealExam` React component using the server attempt APIs; preserve answer-key secrecy and keep the student receipt free of grades/results. The component is not yet mounted in the preview-only Student Portal because production OIDC login is not configured.
 - [ ] Implement the 200-question exam layout and 4–5 options per question.
 - [ ] Enforce server-authoritative 120-minute default and exam-specific deadlines.
 - [ ] Implement previous/next, question navigator and review flags.
-- [ ] Implement server-acknowledged autosave, idempotency, retry/outbox and version-conflict recovery.
-- [ ] Implement reload/resume and multi-device/session rules.
-- [ ] Implement final confirmation, submit lock and student receipt only.
+- [x] Implement server-acknowledged autosave with idempotency keys and bounded retries; allow review-flag saves without an answer selection.
+- [x] Restore previously acknowledged answers/flags on attempt resume and return authoritative server time for countdown offset.
+- [ ] Add encrypted offline outbox persistence and version-conflict recovery; current UI retains failed pending saves only in memory.
+- [x] Implement server-backed reload/resume of existing active attempts and restore saved answers.
+- [ ] Define and enforce multi-device/session rules; connect only after university OIDC subject/session policy is approved.
+- [x] Add final confirmation, server submission lock, and student receipt-only completion screen in the new component.
+- [ ] Mount the component into the authenticated student exam route after OIDC integration and verify all student paths remain free of score/grade data.
 - [ ] Verify answer keys and grading logic remain server-side.
 
 ## Phase 4 — Student eligibility and exam administration
