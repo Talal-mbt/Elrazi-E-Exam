@@ -6,29 +6,36 @@ const principal = {
   staffId: "staff-1",
   assignments: [{ isActive: true, collegeId: "college-1", departmentId: null, permissions: ["identity.case.review"] }]
 };
+function makeRepository(scope) {
+  return {
+    async getCaseScope() { return scope; },
+    async decideCase(value) { return { status: value.nextStatus, reviewerId: value.reviewerId }; }
+  };
+}
 
-test("identity review service derives reviewer from authenticated principal", async () => {
-  let input;
-  const service = createIdentityReviewService({
-    identityRepository: { async decideCase(value) { input = value; return { status: value.nextStatus }; } }
-  });
-  await service.decide({
-    principal, scope: { collegeId: "college-1" }, caseId: "case-1",
+test("identity review service derives scope and reviewer from trusted server context", async () => {
+  const service = createIdentityReviewService({ identityRepository: makeRepository({ college_id: "college-1", department_id: null }) });
+  const result = await service.decide({
+    principal, scope: { collegeId: "attacker-controlled" }, caseId: "case-1",
     expectedStatus: "IN_REVIEW", nextStatus: "REJECTED", reason: "Invalid document"
   });
-  assert.equal(input.reviewerId, "staff-1");
-  assert.equal(input.reviewerId === "client-supplied", false);
+  assert.equal(result.reviewerId, "staff-1");
+  assert.equal(result.status, "REJECTED");
 });
 
 test("identity review service denies missing or out-of-scope staff", async () => {
-  const service = createIdentityReviewService({
-    identityRepository: { async decideCase() { throw new Error("must not reach repository"); } }
-  });
+  const service = createIdentityReviewService({ identityRepository: makeRepository({ college_id: "college-2", department_id: null }) });
   await assert.rejects(service.decide({
-    principal: null, scope: {}, caseId: "case-1", expectedStatus: "IN_REVIEW", nextStatus: "APPROVED"
-  }), error => error.code === "AUTHENTICATION_REQUIRED");
+    principal: null, caseId: "case-1", expectedStatus: "IN_REVIEW", nextStatus: "APPROVED"
+  }), { code: "AUTHENTICATION_REQUIRED" });
   await assert.rejects(service.decide({
-    principal, scope: { collegeId: "college-2" }, caseId: "case-1",
-    expectedStatus: "IN_REVIEW", nextStatus: "APPROVED"
-  }), error => error.code === "FORBIDDEN");
+    principal, caseId: "case-1", expectedStatus: "IN_REVIEW", nextStatus: "APPROVED"
+  }), { code: "FORBIDDEN" });
+});
+
+test("unlinked identity cases require a university-wide review assignment", async () => {
+  const service = createIdentityReviewService({ identityRepository: makeRepository({ college_id: null, department_id: null }) });
+  await assert.rejects(service.decide({
+    principal, caseId: "unlinked", expectedStatus: "IN_REVIEW", nextStatus: "APPROVED"
+  }), { code: "FORBIDDEN" });
 });
