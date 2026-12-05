@@ -38,12 +38,14 @@ This is an examination platform. Academic data is limited to identity linkage an
 - [x] Verify authenticated route transaction-context wiring and route tests: run 397 passed both web and PostgreSQL synthetic-database jobs.
 - [x] Require separate `API_DATABASE_URL` and `MIGRATION_DATABASE_URL` credentials in production API and migration processes; development/CI may use `DATABASE_URL`.
 - [x] Add a production DBA role-provisioning runbook and require separate `API_DATABASE_URL`, `MIGRATION_DATABASE_URL`, and `MIGRATION_SCHEMA_OWNER_ROLE` in production API/migration processes.
-- [ ] Provision the actual university schema-owner, migrator, and non-owner runtime roles; verify the production grant matrix and no `BYPASSRLS`.
+
 
 - [x] Enable actor-isolation RLS on `api_idempotency_records` in migration 016 and verify own-row visibility, foreign-row write denial, missing-context denial, and actor-type isolation using a dedicated non-bypass PostgreSQL role in CI run 409.
-- [ ] Complete PostgreSQL RLS across every other protected table. Do not enable FORCE RLS until every repository and worker query uses the required context and the full isolation matrix passes.
+- [x] Enable actor-isolation RLS on `api_rate_limit_buckets` in migration 019; run 502 passed non-bypass role integration for the rate-limit RLS write path.
+- [ ] Complete PostgreSQL RLS across every other protected table, including student-owned records, attempts/answers, identity evidence, questions and results. Do not enable FORCE RLS until every repository and worker query uses the required context and the full isolation matrix passes.
 - [ ] Protect encryption keys through a managed KMS/envelope-encryption integration; do not reuse Ultimate Medical keys.
 - [x] Add shared PostgreSQL per-actor fixed-window quotas for exam start/answer/submit/grading and administrative routes, with `429` and `Retry-After`; PostgreSQL integration verified in CI run 488.
+- [x] Protect rate-limit buckets with actor-scoped RLS and execute rate-limit writes inside the authenticated transaction context; non-bypass PostgreSQL integration passed in CI run 502.
 - [ ] Add unauthenticated login/MFA throttling at the selected identity provider or gateway, import-specific quotas, abuse alerts, and secret scanning.
 - [ ] Add production TLS/HSTS, trusted-host/origin policy and deployment configuration.
 - [ ] Perform independent security review and penetration testing before real data.
