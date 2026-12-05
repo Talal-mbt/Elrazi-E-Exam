@@ -88,6 +88,10 @@ The runtime uses the AWS SDK default credential provider chain. In production, p
 
 Production startup now fails closed when the AWS KMS settings are absent or incomplete. The final AWS region and hosting provider remain deployment decisions; keep the API and KMS keys geographically close and confirm university data-residency requirements before creating non-movable KMS keys. KMS setup alone does not complete staff MFA enrollment, account provisioning, IP-based pre-authentication throttling, or production readiness.
 
+## Isolated synthetic demo workspace
+
+A separate in-memory simulator supports synthetic student imports, identity review, question author/reviewer workflows, exam lifecycle, student attempts, grading, gated results, audited exports and reset. It refuses to run in production and requires explicit development-only flags. See [docs/demo-workspace.md](docs/demo-workspace.md). It is not connected to GitHub Pages or the live authenticated Control Center and must never receive real university data.
+
 ## Separation from other projects
 
 This repository contains no Ultimate Medical accounts, subscription data, question bank, credentials, Firebase configuration or production secrets. Elrazi Digital Core remains a separate system; future integration must use an explicitly authorized API contract.
