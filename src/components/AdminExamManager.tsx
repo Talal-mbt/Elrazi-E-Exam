@@ -1,0 +1,97 @@
+import { useEffect, useMemo, useState } from "react";
+import { adminApi } from "../lib/api";
+import "./AdminExamManager.css";
+
+type Question = { id: string; question_text: string; status: string; options: Array<{ key: string; text: string }> };
+
+type Props = { courseOfferingId: string; courseName?: string };
+
+export default function AdminExamManager({ courseOfferingId, courseName }: Props) {
+  const [questions, setQuestions] = useState<Question[]>([]);
+  const [selected, setSelected] = useState<string[]>([]);
+  const [title, setTitle] = useState("");
+  const [selectionMode, setSelectionMode] = useState<"FIXED" | "RANDOM">("FIXED");
+  const [opensAt, setOpensAt] = useState("");
+  const [closesAt, setClosesAt] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [exam, setExam] = useState<{ id: string; status?: string } | null>(null);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    Promise.all([0, 1, 2, 3].map((page) => adminApi.listQuestions(courseOfferingId, page)))
+      .then((pages) => {
+        if (!active) return;
+        const unique = new Map<string, Question>();
+        for (const page of pages) for (const item of page.items) if (item.status === "APPROVED") unique.set(item.id, item as Question);
+        setQuestions([...unique.values()]);
+      })
+      .catch((cause: unknown) => { if (active) setError(cause instanceof Error ? cause.message : "QUESTION_POOL_FAILED"); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [courseOfferingId]);
+
+  const selectedQuestions = useMemo(() => questions.filter((question) => selected.includes(question.id)), [questions, selected]);
+  const toggle = (id: string) => setSelected((current) => current.includes(id) ? current.filter((value) => value !== id) : current.length >= 200 ? current : [...current, id]);
+
+  const create = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setSaving(true);
+    setError("");
+    setNotice("");
+    try {
+      const result = await adminApi.createExamination({
+        courseOfferingId,
+        title,
+        questionCount: 200,
+        durationSeconds: 7200,
+        maxAttempts: 1,
+        selectionMode,
+        questionOrderRandomized: selectionMode === "RANDOM",
+        optionOrderRandomized: true,
+        opensAt: opensAt ? new Date(opensAt).toISOString() : undefined,
+        closesAt: closesAt ? new Date(closesAt).toISOString() : undefined,
+        questionIds: selected
+      });
+      setExam({ id: result.id, status: "DRAFT" });
+      setNotice("Examination draft created. Activate it after checking the schedule and question set.");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "EXAM_CREATE_FAILED");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const activate = async () => {
+    if (!exam) return;
+    setSaving(true);
+    setError("");
+    try {
+      const result = await adminApi.activateExamination(exam.id) as { status?: string };
+      setExam({ ...exam, status: result.status ?? "ACTIVE" });
+      setNotice("Examination activation completed.");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "EXAM_ACTIVATION_FAILED");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return <section className="admin-exam-manager">
+    <header><span>ELRAZI CONTROL CENTER</span><h2>Create examination</h2><p>{courseName ?? "Selected course offering"} · 200 MCQs · 120 minutes · one attempt by default</p></header>
+    {notice && <div className="exam-manager-notice" role="status">{notice}</div>}
+    {error && <div className="exam-manager-error" role="alert">{error}</div>}
+    {exam ? <article className="exam-created-card"><span>EXAMINATION DRAFT</span><h3>{title}</h3><p>Reference: {exam.id}</p><strong>{exam.status}</strong><button onClick={() => void activate()} disabled={saving || exam.status !== "DRAFT"}>{saving ? "Working…" : "Activate examination"}</button></article> : <form onSubmit={create}>
+      <label>Examination title<input required minLength={3} maxLength={200} value={title} onChange={(event) => setTitle(event.target.value)} placeholder="e.g. Human Anatomy — Semester 1 Final" /></label>
+      <div className="exam-manager-row"><label>Selection mode<select value={selectionMode} onChange={(event) => setSelectionMode(event.target.value as "FIXED" | "RANDOM")}><option value="FIXED">Fixed question set</option><option value="RANDOM">Random selection from approved pool</option></select></label><label>Duration<input value="120 minutes" readOnly /></label></div>
+      <div className="exam-manager-row"><label>Opens at<input type="datetime-local" value={opensAt} onChange={(event) => setOpensAt(event.target.value)} /></label><label>Closes at<input type="datetime-local" value={closesAt} onChange={(event) => setClosesAt(event.target.value)} /></label></div>
+      <div className="exam-question-pool"><div className="exam-pool-heading"><strong>Approved question pool</strong><span>{selected.length} / 200 selected · {questions.length} available</span></div>
+        {loading ? <p>Loading approved questions…</p> : questions.length < 200 ? <p className="exam-pool-warning">At least 200 approved questions are required for this course. Current approved pool: {questions.length}.</p> : <div className="exam-pool-list">{questions.map((question) => <label key={question.id}><input type="checkbox" checked={selected.includes(question.id)} onChange={() => toggle(question.id)} disabled={!selected.includes(question.id) && selected.length >= 200} /><span>{question.question_text}</span><small>{question.options.length} options</small></label>)}</div>}
+      </div>
+      <footer><span>Selected {selectedQuestions.length} of 200. The server revalidates approval, course scope and question count.</span><button type="submit" disabled={saving || loading || selected.length !== 200 || questions.length < 200}>{saving ? "Creating…" : "Create draft"}</button></footer>
+    </form>}
+  </section>;
+}
