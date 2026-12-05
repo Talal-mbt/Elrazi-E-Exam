@@ -207,8 +207,15 @@ export default function RealExam({ examinationId, onExit }: Props) {
 
   return <main className="real-exam-shell">
     <header className="real-exam-header">
-      <div><span className="real-exam-kicker">ELRAZI UNIVERSITY · SECURE EXAMINATION</span><h1>{attempt.title}</h1><p>Attempt {attempt.attempt_number} · {questions.length} questions</p></div>
-      <div className={expired ? "real-exam-timer expired" : "real-exam-timer"}><span>TIME REMAINING</span><strong>{formatTime(remainingMs)}</strong></div>
+      <div className="real-exam-university-lockup">
+        <img src="/assets/elrazi-logo.webp" alt="Elrazi University" />
+        <div><span className="real-exam-kicker">جامعة الرازي · ELRAZI UNIVERSITY</span><h1>{attempt.title}</h1><p>SECURE EXAMINATION · Attempt {attempt.attempt_number} · {questions.length} questions</p></div>
+      </div>
+      <div className="real-exam-candidate-card">
+        <div className="real-exam-candidate-mark">✓</div>
+        <div className="real-exam-candidate-meta"><b>Verified university session</b><span>Attempt reference</span><strong>{attempt.id.slice(0, 12).toUpperCase()}</strong></div>
+        <div className={expired ? "real-exam-timer expired" : "real-exam-timer"}><span>TIME REMAINING</span><strong>{formatTime(remainingMs)}</strong></div>
+      </div>
     </header>
     <div className="real-exam-statusbar">
       <span>{answeredCount} / {questions.length} answered</span>
