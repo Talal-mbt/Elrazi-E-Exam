@@ -39,11 +39,11 @@ export function createRateLimiter(pool) {
         )
         ON CONFLICT (actor_type, actor_id, route_key, window_start)
         DO UPDATE SET hit_count = api_rate_limit_buckets.hit_count + 1
-        RETURNING hit_count, expires_at
+        RETURNING hit_count, GREATEST(1, CEIL(EXTRACT(EPOCH FROM expires_at - now())))::integer AS retry_after_seconds
       `, [actorType, actorId, routeKey, policy.windowSeconds]);
       const row = result.rows?.[0];
       if (!row) throw Object.assign(new Error("RATE_LIMIT_STORAGE_UNAVAILABLE"), { code: "RATE_LIMIT_STORAGE_UNAVAILABLE" });
-      const retryAfterSeconds = Math.max(1, Math.ceil((new Date(row.expires_at).getTime() - Date.now()) / 1000));
+      const retryAfterSeconds = Number(row.retry_after_seconds);
       return { allowed: Number(row.hit_count) <= policy.limit, limit: policy.limit, remaining: Math.max(0, policy.limit - Number(row.hit_count)), retryAfterSeconds };
     }
   };
