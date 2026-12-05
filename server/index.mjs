@@ -1,6 +1,5 @@
 import { createDatabasePool } from "./db/pool.mjs";
 import { createElraziSystem } from "./system.mjs";
-import { createOidcTokenVerifier } from "./auth/oidc-token-verifier.mjs";
 
 const port = Number.parseInt(process.env.API_PORT ?? "8787", 10);
 if (!Number.isInteger(port) || port < 1 || port > 65535) {
@@ -19,12 +18,7 @@ if (process.env.NODE_ENV === "production" && !process.env.API_DATABASE_URL) {
 const databasePool = createDatabasePool({ env: { ...process.env, DATABASE_URL: process.env.API_DATABASE_URL ?? process.env.DATABASE_URL } });
 let server;
 try {
-  const tokenVerifier = createOidcTokenVerifier({
-    issuer: process.env.OIDC_ISSUER,
-    audience: process.env.OIDC_AUDIENCE,
-    jwksUrl: process.env.OIDC_JWKS_URL
-  });
-  const system = createElraziSystem({ pool: databasePool, tokenVerifier, env: process.env });
+  const system = createElraziSystem({ pool: databasePool, env: process.env });
   server = system.server;
   server.on("error", async () => {
     await databasePool.end();
