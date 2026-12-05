@@ -7,6 +7,7 @@ This is an operator runbook, not an application migration. Run it only through t
 - `elrazi_schema_owner`: NOLOGIN, owns application schema objects; never used by API.
 - `elrazi_migrator`: deployment-only LOGIN, NOINHERIT, may `SET ROLE elrazi_schema_owner`; credentials available only to the migration pipeline.
 - `elrazi_api`: LOGIN, NOINHERIT, non-owner, no superuser/createdb/createrole/replication/BYPASSRLS; credentials available only to the API service.
+- `elrazi_maintenance`: separate low-privilege scheduled-maintenance login; it receives execute permission only on the narrow expired-rate-bucket cleanup function.
 - Optional worker roles must be created separately after their job-specific queries and RLS context have been audited.
 
 ## Provisioning template
@@ -23,10 +24,13 @@ CREATE ROLE elrazi_migrator
 CREATE ROLE elrazi_api
   LOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
 
+CREATE ROLE elrazi_maintenance
+  LOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
+
 GRANT elrazi_schema_owner TO elrazi_migrator;
 ```
 
-Do not grant `elrazi_schema_owner` or `elrazi_migrator` to `elrazi_api`. Do not grant API membership in any role with elevated privileges. Confirm the roles have no unintended memberships.
+After migration 020, grant `EXECUTE ON FUNCTION public.cleanup_expired_rate_limit_buckets()` only to `elrazi_maintenance`. Do not grant it to the API role. Schedule it through the university's approved job scheduler.\n\nDo not grant `elrazi_schema_owner`, `elrazi_migrator`, or `elrazi_maintenance` to `elrazi_api`. Do not grant API membership in any role with elevated privileges. Confirm the roles have no unintended memberships.
 
 The deployment pipeline sets:
 - `MIGRATION_DATABASE_URL` to the migrator login.
