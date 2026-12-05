@@ -1,5 +1,6 @@
 import { securityHeaders } from "./security-headers.mjs";
 import { isTrustedHost, isTrustedRequestOrigin } from "./origin-guard.mjs";
+import { buildCsrfCookie, buildSessionCookie } from "../auth/local-session.mjs";
 
 const send = (res, status, payload) => {
   res.writeHead(status, {
@@ -24,6 +25,8 @@ async function readJson(req, limit = 65536) {
 
 const statusFor = (code) => ({
   AUTHENTICATION_REQUIRED: 401,
+  CSRF_VALIDATION_FAILED: 403,
+  PASSWORD_CHANGE_REQUIRED: 403,
   ORIGIN_NOT_ALLOWED: 403,
   HOST_NOT_ALLOWED: 403,
   MFA_REQUIRED: 403,
@@ -78,7 +81,18 @@ export function createAttemptRouteHandler({ authenticationService, attemptServic
       return true;
     }
     try {
-      const principal = await authenticationService.authenticateAuthorizationHeader(req.headers?.authorization);
+      const authenticated = typeof authenticationService.authenticateRequest === "function"
+        ? await authenticationService.authenticateRequest(req)
+        : { principal: await authenticationService.authenticateAuthorizationHeader(req.headers?.authorization) };
+      if (authenticated.mustChangePassword) {
+        send(res, 403, { error: "PASSWORD_CHANGE_REQUIRED" });
+        return true;
+      }
+      const principal = authenticated.principal;
+      if (authenticated.sessionToken && authenticated.csrfToken) {
+        const production = process.env.NODE_ENV === "production";
+        res.setHeader?.("set-cookie", [buildSessionCookie(authenticated.sessionToken, { production, maxAgeSeconds: 30 * 60 }), buildCsrfCookie(authenticated.csrfToken, { production, maxAgeSeconds: 30 * 60 })]);
+      }
       if (rateLimiter) {
         const consume = () => rateLimiter.consume({ principal, routeKey: start ? "attempt-start" : answer ? "attempt-answer" : submit ? "attempt-submit" : "attempt-grade" });
         const limit = transactionContext ? await transactionContext.run(principal, consume) : await consume();
