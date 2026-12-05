@@ -176,3 +176,27 @@ test("administrative API returns 429 and Retry-After when shared actor quota is 
   assert.equal(JSON.parse(response.body).error, "RATE_LIMIT_EXCEEDED");
   assert.equal(serviceCalled, false);
 });
+
+test("admin course offering and scoped examination catalogues use authenticated services", async () => {
+  const seen = [];
+  const handler = createApiRouteHandler({
+    authenticationService: { authenticateAuthorizationHeader: async () => ({ type: "STAFF", staffId: "staff-1", assignments: [] }) },
+    attemptService: {}, studentPortalService: {}, questionService: {},
+    examinationService: {
+      listOfferings: async ({ principal }) => { seen.push(["offerings", principal.staffId]); return []; },
+      listForOffering: async ({ principal, courseOfferingId }) => { seen.push(["exams", principal.staffId, courseOfferingId]); return []; }
+    },
+    resultService: {}, identityReviewService: {}
+  });
+  const offeringId = "00000000-0000-4000-8000-000000000006";
+  for (const [url, expected] of [["/v1/admin/course-offerings", "offerings"], ["/v1/admin/course-offerings/" + offeringId + "/examinations", "exams"]]) {
+    const req = Object.assign(Readable.from([]), { method: "GET", url, headers: { authorization: "Bearer staff" } });
+    const response = res();
+    await handler(req, response);
+    assert.equal(response.status, 200);
+    assert.deepEqual(JSON.parse(response.body).data, []);
+    assert.equal(seen.at(-1)[0], expected);
+    assert.equal(seen.at(-1)[1], "staff-1");
+  }
+  assert.equal(seen[1][2], offeringId);
+});
