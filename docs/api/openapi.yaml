@@ -145,7 +145,7 @@ paths:
   /examinations/{examId}/attempts:
     post:
       tags: [Attempts]
-      summary: Start a new attempt after server-side eligibility checks
+      summary: Start or resume the student's active attempt after server-side eligibility checks
       parameters:
         - name: examId
           in: path
@@ -153,13 +153,13 @@ paths:
           schema: { type: string, format: uuid }
       responses:
         '201':
-          description: Attempt started; question snapshot excludes answer keys
+          description: Attempt started or safely resumed; question snapshot excludes answer keys
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Attempt'
         '403': { description: Identity, academic, course, schedule, or attempt policy blocks entry }
-        '409': { description: Exam is not open or an attempt is already active }
+        '409': { description: Exam is not open or the existing attempt deadline has passed }
   /attempts/{attemptId}/answers/{questionId}:
     put:
       tags: [Attempts]
@@ -201,14 +201,25 @@ paths:
           in: path
           required: true
           schema: { type: string, format: uuid }
-        - name: Idempotency-Key
-          in: header
-          required: true
-          schema: { type: string, minLength: 16, maxLength: 128 }
       responses:
-        '200': { description: Submitted or already submitted }
+        '200': { description: Submitted; repeating a closed attempt returns a conflict }
         '403': { description: Attempt is not owned by the student }
         '409': { description: Attempt cannot be submitted in its current state }
+  /admin/attempts/{attemptId}/grade:
+    post:
+      tags: [Administration, Attempts]
+      summary: Grade a submitted attempt using its private server-side question snapshot
+      parameters:
+        - name: attemptId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200': { description: Attempt graded by the server }
+        '401': { description: Staff authentication is required }
+        '403': { description: The staff member lacks exam.grade permission }
+        '404': { description: Attempt not found }
+        '409': { description: Attempt is not submitted or already graded }
   /me/results:
     get:
       tags: [Examinations]
