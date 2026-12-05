@@ -17,3 +17,13 @@ export function isTrustedRequestOrigin(req, { allowedOrigins = parseOrigins(), p
   if (typeof fetchSite === "string" && !["same-origin", "none"].includes(fetchSite)) return false;
   return true;
 }
+
+const parseHosts = (value = process.env.API_ALLOWED_HOSTS ?? "") =>
+  new Set(String(value).split(",").map((host) => host.trim().toLowerCase()).filter(Boolean));
+
+export function isTrustedHost(req, { allowedHosts = parseHosts(), production = process.env.NODE_ENV === "production" } = {}) {
+  const host = req.headers?.host;
+  if (typeof host !== "string" || !host.trim()) return !production;
+  if (/[\\s,/@]/.test(host)) return false;
+  return allowedHosts.has(host.toLowerCase());
+}
