@@ -15,6 +15,7 @@ import { createQuestionService } from "./services/question-service.mjs";
 import { createResultService } from "./services/result-service.mjs";
 import { createStudentPortalService } from "./services/student-portal-service.mjs";
 import { createConfiguredServer } from "./bootstrap.mjs";
+import { createDatabaseContext } from "./db/transaction-context.mjs";
 
 /**
  * Compose the complete API from a trusted PostgreSQL pool and university OIDC verifier.
@@ -28,15 +29,16 @@ export function createElraziSystem({ pool, tokenVerifier, env = process.env }) {
     throw new TypeError("A verified university OIDC tokenVerifier is required.");
   }
 
+  const databaseContext = createDatabaseContext(pool);
   const repositories = {
-    accounts: createAccountRepository(pool),
-    academic: createAcademicRepository(pool),
-    attempts: createAttemptRepository(pool),
-    examinations: createExaminationRepository(pool),
-    identity: createIdentityRepository(pool),
-    questions: createQuestionRepository(pool),
-    results: createResultRepository(pool),
-    students: createStudentRepository(pool)
+    accounts: createAccountRepository(databaseContext.pool),
+    academic: createAcademicRepository(databaseContext.pool),
+    attempts: createAttemptRepository(databaseContext.pool),
+    examinations: createExaminationRepository(databaseContext.pool),
+    identity: createIdentityRepository(databaseContext.pool),
+    questions: createQuestionRepository(databaseContext.pool),
+    results: createResultRepository(databaseContext.pool),
+    students: createStudentRepository(databaseContext.pool)
   };
   const services = {
     authentication: createAuthenticationService({ tokenVerifier, accountRepository: repositories.accounts }),
@@ -63,7 +65,8 @@ export function createElraziSystem({ pool, tokenVerifier, env = process.env }) {
     examinationService: services.examinations,
     resultService: services.results,
     identityReviewService: services.identityReview,
-    serviceMode: "configured"
+    serviceMode: "configured",
+    transactionContext: databaseContext
   });
-  return { server, repositories, services };
+  return { server, repositories, services, transactionContext: databaseContext };
 }
