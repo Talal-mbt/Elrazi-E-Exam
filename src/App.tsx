@@ -116,6 +116,23 @@ export default function App() {
   if (surface === "student") return hasApiAccessToken()
     ? <StudentOperationsPortal onAdmin={() => { setSurface("admin"); updatePreviewView("admin"); }} />
     : <StudentPortal onAdmin={() => { setSurface("admin"); updatePreviewView("admin"); }} onStartExam={() => { setExamMode(true); updatePreviewView("exam"); }} />;
+
+  // Authenticated sessions must never fall through to the local mock-data workspace.
+  // Only modules backed by the authorized server API are exposed in this surface.
+  if (hasApiAccessToken()) return <main className="workspace">
+    <header className="workspace-top"><Logo /><div className="top-actions"><span className="secure-label">◈ Authenticated university workspace</span><button className="outline-btn" onClick={() => { setSurface("student"); updatePreviewView("student"); }}>Student Portal ↗</button></div></header>
+    <div className="workspace-layout">
+      <aside className="side-nav"><div className="nav-caption">ELRAZI CONTROL CENTER</div>{menu.map(item => <button key={item.section} className={adminSection === item.section ? "selected" : ""} onClick={() => navigateAdminSection(item.section)}><span>{item.icon}</span>{item.section}</button>)}<div className="side-foot">ELRAZI E-EXAM PLATFORM<br/>Authenticated workspace</div></aside>
+      <section className="workspace-content">
+        <div className="page-heading"><div><div className="eyebrow">ELRAZI CONTROL CENTER / {adminSection.toUpperCase()}</div><h1>{adminSection}</h1><p>{sectionDescription(adminSection)}</p></div></div>
+        {adminSection === "Question Bank" && <AdminOperationsPanel mode="questions" />}
+        {adminSection === "Examinations" && <AdminOperationsPanel mode="exams" />}
+        {adminSection === "Results Review" && <AdminOperationsPanel mode="results" />}
+        {!["Question Bank", "Examinations", "Results Review"].includes(adminSection) && <section className="panel"><div className="panel-toolbar"><div><h2>{adminSection}</h2><p>This module is not connected to the production API yet. Demo records are intentionally hidden in authenticated sessions.</p></div></div><div className="identity-warning">No mock data is shown here. This section will become available after its server-side services, scoped permissions and audit events are implemented and tested.</div></section>}
+      </section>
+    </div>
+  </main>;
+
   return <main className="workspace"><PreviewNotice />
     <header className="workspace-top"><Logo /><div className="top-actions"><span className="secure-label">◈ University workspace</span><button className="outline-btn" onClick={() => { setSurface("student"); updatePreviewView("student"); }}>Student Portal ↗</button><div className="user-chip"><span>SA</span><div><b>System Administrator</b><small>Preview account</small></div></div></div></header>
     <div className="workspace-layout">
