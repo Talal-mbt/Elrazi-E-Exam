@@ -50,8 +50,10 @@ Do not grant runtime role membership in schema owner or migrator. Revoke PUBLIC 
 8. Only then mark RLS complete. A successful migration or a policy existing in the catalog is not proof of effective isolation.
 
 ## Implemented context and first RLS slice\n\n- `server/db/transaction-context.mjs` provides the contextual pool and `AsyncLocalStorage` transaction boundary.\n- Migration `015-transaction-context-functions.sql` adds actor and verified staff-scope accessors for subsequent RLS policies.
-- Migration `016-idempotency-actor-rls.sql` enables actor-isolation RLS for `api_idempotency_records` only. Other protected tables remain untouched until their access patterns and grants are verified.
-- `server/db/rls-integration-check.mjs` tests the first policy using a dedicated `NOBYPASSRLS` test role: own-row visibility, foreign-row write denial, missing-context denial, and actor-type isolation. CI now runs this after the synthetic database seed.\n- Authenticated API and exam-attempt routes use this context.\n- CI run 394 (latest verified at last check) passed web checks; the synthetic database job was still running when inspected.\n\n## Current blockers
+- Migration `016-idempotency-actor-rls.sql` enables actor-isolation RLS for `api_idempotency_records`.
+- Migration `019-rate-limit-actor-rls.sql` enables actor-isolation RLS for `api_rate_limit_buckets`; rate-limit queries execute within the authenticated transaction context.
+- Migration `020-rate-limit-maintenance-function.sql` adds a narrow SECURITY DEFINER cleanup function. It must be owned by the non-login schema owner and executable only by a separate maintenance identity. Other protected tables remain untouched until their access patterns and grants are verified.
+- `server/db/rls-integration-check.mjs` tests both actor policies using a dedicated `NOBYPASSRLS` test role: own-row visibility, foreign-row write denial, missing-context denial, actor-type isolation, rate-limit quotas, and the restricted expiry-cleanup function. CI runs this after the synthetic database seed.\n- Authenticated API and exam-attempt routes use this context.\n- CI run 394 (latest verified at last check) passed web checks; the synthetic database job was still running when inspected.\n\n## Current blockers
 
 - Background workers and any non-HTTP repository entry points still need explicit service context before RLS can be enabled on the tables they touch.
 - The university OIDC issuer/audience and managed MFA configuration have not been selected.
