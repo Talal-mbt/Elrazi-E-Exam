@@ -220,29 +220,25 @@ paths:
         '403': { description: The staff member lacks exam.grade permission }
         '404': { description: Attempt not found }
         '409': { description: Attempt is not submitted or already graded }
-  /me/results:
+  /admin/examinations/{examId}/results:
     get:
-      tags: [Examinations]
-      summary: List only results formally published by the university
+      tags: [Administration, Examinations]
+      summary: Read examination results in the protected Control Center only
+      description: >
+        Requires staff authentication and scoped result.read permission. Results are
+        withheld until the examination is closed and every non-voided attempt is
+        finalized and graded. There is deliberately no student results endpoint.
+      parameters:
+        - name: examId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
       responses:
-        '200':
-          description: Published results only
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [items]
-                properties:
-                  items:
-                    type: array
-                    items:
-                      type: object
-                      required: [examId, score, grade, publishedAt]
-                      properties:
-                        examId: { type: string, format: uuid }
-                        score: { type: number, minimum: 0, maximum: 100 }
-                        grade: { type: string, enum: [A, B, C, D, F] }
-                        publishedAt: { type: string, format: date-time }
+        '200': { description: Private administrative result list and grading readiness }
+        '401': { description: Staff authentication is required }
+        '403': { description: The staff member lacks result.read permission }
+        '404': { description: Examination not found }
+        '409': { description: Examination is not closed or grading is incomplete }
   /admin/identity/enrollments/{caseId}/decision:
     post:
       tags: [Administration]
