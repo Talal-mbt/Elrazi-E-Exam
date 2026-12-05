@@ -1,0 +1,342 @@
+openapi: 3.1.0
+info:
+  title: Elrazi E-Exam API
+  version: 0.1.0
+  description: >
+    Provider-neutral API contract for the Elrazi University examination platform.
+    This is a design contract, not a statement that these endpoints are deployed.
+servers:
+  - url: https://exam-api.example.invalid/v1
+    description: Placeholder only; replace after choosing and securing production hosting.
+security:
+  - bearerAuth: []
+tags:
+  - name: Authentication
+  - name: Identity enrollment
+  - name: Academic profile
+  - name: Examinations
+  - name: Attempts
+  - name: Administration
+paths:
+  /auth/student/login:
+    post:
+      tags: [Authentication]
+      security: []
+      summary: Authenticate an already-approved student
+      description: Pending, rejected, suspended, or unlinked students must not receive an exam-capable session.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [studentNumber, password]
+              properties:
+                studentNumber: { type: string, minLength: 1, maxLength: 64 }
+                password: { type: string, minLength: 1, maxLength: 256, format: password }
+      responses:
+        '200':
+          description: Authenticated approved student
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [accessToken, expiresIn, student]
+                properties:
+                  accessToken: { type: string }
+                  expiresIn: { type: integer }
+                  student: { $ref: '#/components/schemas/StudentSummary' }
+        '401': { description: Invalid credentials }
+        '403': { description: Account not approved or not eligible for student access }
+        '429': { description: Rate limit exceeded }
+  /identity/enrollments:
+    post:
+      tags: [Identity enrollment]
+      security: []
+      summary: Create a pending identity enrollment case
+      description: >
+        Accepts metadata and private evidence upload references. The server must issue
+        short-lived upload permissions; never accept public object URLs or trust client OCR.
+        Enrollment does not activate the account.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [studentNumber, documentType, consent]
+              properties:
+                studentNumber: { type: string, maxLength: 64 }
+                documentType:
+                  type: string
+                  enum: [PASSPORT, NATIONAL_ID, BIRTH_CERTIFICATE]
+                consent: { type: boolean, const: true }
+                evidenceUploadIds:
+                  type: array
+                  minItems: 1
+                  items: { type: string, maxLength: 128 }
+                declaredNationalId:
+                  type: string
+                  description: Optional string; preserve leading zeroes. Never coerce to number.
+      responses:
+        '202':
+          description: Enrollment accepted for review
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [caseId, status]
+                properties:
+                  caseId: { type: string, format: uuid }
+                  status: { type: string, const: PENDING }
+        '400': { description: Invalid submission or missing consent }
+        '409': { description: Possible duplicate identity requiring review }
+        '413': { description: Evidence exceeds upload limits }
+        '429': { description: Rate limit exceeded }
+  /identity/enrollments/{caseId}:
+    get:
+      tags: [Identity enrollment]
+      summary: Get the current student's enrollment status
+      parameters:
+        - $ref: '#/components/parameters/CaseId'
+      responses:
+        '200':
+          description: Enrollment status and safe review feedback
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [caseId, status]
+                properties:
+                  caseId: { type: string, format: uuid }
+                  status:
+                    type: string
+                    enum: [PENDING, IN_REVIEW, NEEDS_RESUBMISSION, APPROVED, REJECTED]
+                  feedback: { type: string }
+        '404': { description: Case not found or not owned by this student }
+  /me/academic-profile:
+    get:
+      tags: [Academic profile]
+      summary: Get the authenticated student's linked academic profile
+      responses:
+        '200':
+          description: Current and historical academic context
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AcademicProfile'
+        '403': { description: Identity or academic record is not approved/active }
+  /me/examinations:
+    get:
+      tags: [Examinations]
+      summary: List exams assigned to the student's active course registrations
+      responses:
+        '200':
+          description: Available and upcoming examinations
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/ExamSummary' }
+  /examinations/{examId}/attempts:
+    post:
+      tags: [Attempts]
+      summary: Start a new attempt after server-side eligibility checks
+      parameters:
+        - name: examId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '201':
+          description: Attempt started; question snapshot excludes answer keys
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Attempt'
+        '403': { description: Identity, academic, course, schedule, or attempt policy blocks entry }
+        '409': { description: Exam is not open or an attempt is already active }
+  /attempts/{attemptId}/answers/{questionId}:
+    put:
+      tags: [Attempts]
+      summary: Save or replace one answer idempotently
+      parameters:
+        - name: attemptId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: questionId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string, minLength: 16, maxLength: 128 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [selectedOptionKey]
+              properties:
+                selectedOptionKey: { type: string, maxLength: 32 }
+                flagged: { type: boolean, default: false }
+      responses:
+        '200': { description: Answer saved }
+        '403': { description: Attempt is not owned by the student or is closed }
+        '404': { description: Question is not part of this attempt snapshot }
+        '409': { description: Attempt deadline has passed }
+  /attempts/{attemptId}/submit:
+    post:
+      tags: [Attempts]
+      summary: Submit the attempt; repeated requests must be safe
+      parameters:
+        - name: attemptId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string, minLength: 16, maxLength: 128 }
+      responses:
+        '200': { description: Submitted or already submitted }
+        '403': { description: Attempt is not owned by the student }
+        '409': { description: Attempt cannot be submitted in its current state }
+  /me/results:
+    get:
+      tags: [Examinations]
+      summary: List only results formally published by the university
+      responses:
+        '200':
+          description: Published results only
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [examId, score, grade, publishedAt]
+                      properties:
+                        examId: { type: string, format: uuid }
+                        score: { type: number, minimum: 0, maximum: 100 }
+                        grade: { type: string, enum: [A, B, C, D, F] }
+                        publishedAt: { type: string, format: date-time }
+  /admin/identity/enrollments/{caseId}/decision:
+    post:
+      tags: [Administration]
+      summary: Approve, reject, or request resubmission with a reason
+      description: Requires identity-review permission and an audited staff session. Approval triggers academic record linking and evidence deletion workflow.
+      parameters:
+        - $ref: '#/components/parameters/CaseId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [decision, reason]
+              properties:
+                decision:
+                  type: string
+                  enum: [APPROVE, REJECT, REQUEST_RESUBMISSION]
+                reason: { type: string, minLength: 3, maxLength: 1000 }
+                studentRecordId: { type: string, format: uuid }
+      responses:
+        '200': { description: Decision recorded and audit event created }
+        '403': { description: Missing scoped identity-review permission }
+        '409': { description: Case is no longer reviewable or student link conflicts }
+  /admin/examinations/{examId}/publish-results:
+    post:
+      tags: [Administration]
+      summary: Publish graded results to eligible students
+      description: Requires result-publication permission, a completed grading state, and an audit event.
+      parameters:
+        - name: examId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200': { description: Results published }
+        '403': { description: Missing result-publication permission }
+        '409': { description: Grading is incomplete or exam is not ready }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    CaseId:
+      name: caseId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+  schemas:
+    StudentSummary:
+      type: object
+      required: [studentNumber, displayName, identityStatus]
+      properties:
+        studentNumber: { type: string }
+        displayName: { type: string }
+        identityStatus: { type: string, const: APPROVED }
+    AcademicProfile:
+      type: object
+      required: [studentNumber, academicStatus, college, programme, cohort, academicYear, semester, courses]
+      properties:
+        studentNumber: { type: string }
+        academicStatus: { type: string }
+        college: { type: string }
+        department: { type: string }
+        programme: { type: string }
+        cohort: { type: string }
+        academicYear: { type: string }
+        semester: { type: string }
+        courses:
+          type: array
+          items: { type: string }
+    ExamSummary:
+      type: object
+      required: [id, title, opensAt, closesAt, durationSeconds, attemptsRemaining]
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        opensAt: { type: string, format: date-time }
+        closesAt: { type: string, format: date-time }
+        durationSeconds: { type: integer, minimum: 1 }
+        attemptsRemaining: { type: integer, minimum: 0 }
+    Attempt:
+      type: object
+      required: [id, startedAt, deadlineAt, questions]
+      properties:
+        id: { type: string, format: uuid }
+        startedAt: { type: string, format: date-time }
+        deadlineAt: { type: string, format: date-time }
+        questions:
+          type: array
+          items:
+            type: object
+            required: [id, stem, options]
+            properties:
+              id: { type: string, format: uuid }
+              stem: { type: string }
+              options:
+                type: array
+                minItems: 4
+                maxItems: 5
+                items:
+                  type: object
+                  required: [key, text]
+                  properties:
+                    key: { type: string }
+                    text: { type: string }
