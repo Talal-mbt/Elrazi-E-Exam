@@ -4,7 +4,9 @@ import ExamPreview from "./preview/ExamPreview";
 import { Logo, PreviewNotice, Status } from "./preview/PreviewPrimitives";
 import AdminOperationsPanel from "./components/AdminOperationsPanel";
 import StudentOperationsPortal from "./components/StudentOperationsPortal";
-import { hasApiAccessToken } from "./lib/api";
+import { authApi, clearApiAccessToken, getApiSession, hasApiAccessToken, type AuthSession } from "./lib/api";
+import SignInPage from "./components/SignInPage";
+import PasswordChangePage from "./components/PasswordChangePage";
 import { appRouteHash, resolveAppRoute } from "./lib/route-map";
 
 type Section = "Overview" | "Students" | "Academic Structure" | "Identity Review" | "Question Bank" | "Examinations" | "Results Review" | "Staff & Roles" | "Audit Log" | "Settings";
@@ -72,6 +74,7 @@ function getInitialAdminSection(): Section {
 
 export default function App() {
   const [surface, setSurface] = useState<"student" | "admin">(() => getInitialView() === "admin" ? "admin" : "student");
+  const [authSession, setAuthSession] = useState<AuthSession | null>(() => getApiSession());
   const [adminSection, setAdminSection] = useState<Section>(() => getInitialAdminSection());
   function navigateAdminSection(section: Section) {
     setAdminSection(section);
@@ -96,10 +99,27 @@ export default function App() {
   const [published, setPublished] = useState(false);
   const [examMode, setExamMode] = useState(() => getInitialView() === "exam");
   useEffect(() => {
+    let active = true;
+    authApi.session().then((session) => {
+      if (!active) return;
+      setAuthSession(session);
+      const target = session.principal.type === "STAFF" ? "admin" : "student";
+      setSurface(target);
+      if (window.location.hash === "#/login" || !window.location.hash) updatePreviewView(target, target === "admin" ? "Overview" : undefined);
+    }).catch(() => {
+      if (active) { clearApiAccessToken(); setAuthSession(null); }
+    });
+    return () => { active = false; };
+  }, []);
+  useEffect(() => {
     const syncRoute = () => {
       const route = resolveAppRoute(window.location.hash, window.location.search);
-      setSurface(route.surface === "admin" ? "admin" : "student");
+      let nextSurface: "student" | "admin" = route.surface === "admin" ? "admin" : "student";
+      if (authSession?.principal.type === "STUDENT" && nextSurface === "admin") nextSurface = "student";
+      if (authSession?.principal.type === "STAFF" && nextSurface === "student") nextSurface = "admin";
+      setSurface(nextSurface);
       setAdminSection(route.adminSection);
+      if (authSession && nextSurface !== route.surface) updatePreviewView(nextSurface, nextSurface === "admin" ? "Overview" : undefined);
       setExamMode(route.surface === "exam");
     };
     window.addEventListener("hashchange", syncRoute);
@@ -108,7 +128,7 @@ export default function App() {
       window.removeEventListener("hashchange", syncRoute);
       window.removeEventListener("popstate", syncRoute);
     };
-  }, []);
+  }, [authSession]);
   const filteredStudents = useMemo(() => students.filter(s => [s.name, s.number, s.college, s.batch].join(" ").toLowerCase().includes(search.toLowerCase()) && (studentCollegeFilter === "All faculties" || s.college === studentCollegeFilter) && (studentYearFilter === "All years" || s.year === studentYearFilter) && (studentStatusFilter === "All statuses" || s.status === studentStatusFilter)), [students, search, studentCollegeFilter, studentYearFilter, studentStatusFilter]);
   const studentPageCount = Math.max(1, Math.ceil(filteredStudents.length / studentPageSize));
   const visibleStudents = useMemo(() => filteredStudents.slice((studentPage - 1) * studentPageSize, studentPage * studentPageSize), [filteredStudents, studentPage, studentPageSize]);
@@ -116,15 +136,38 @@ export default function App() {
   const filteredExams = useMemo(() => exams.filter(e => [e.title, e.subject, e.id].join(" ").toLowerCase().includes(search.toLowerCase())), [exams, search]);
   function flash(message: string) { setNotice(message); window.setTimeout(() => setNotice(""), 2800); }
 
-  if (examMode) return <ExamPreview onExit={() => { setExamMode(false); setSurface("student"); updatePreviewView("student"); }} />;
+  const handleAuthenticated = (session: AuthSession) => {
+    setAuthSession(session);
+    const target = session.principal.type === "STAFF" ? "admin" : "student";
+    setSurface(target);
+    setExamMode(false);
+    updatePreviewView(target, target === "admin" ? "Overview" : undefined);
+  };
+  const handleSignOut = async () => {
+    try {
+      await authApi.logout();
+      setAuthSession(null);
+      setSurface("student");
+      window.location.hash = "#/login";
+    } catch {
+      setNotice("Sign out could not be completed. Please retry.");
+    }
+  };
+  if (window.location.hash === "#/login" && !hasApiAccessToken()) return <SignInPage onAuthenticated={handleAuthenticated} />;
+  if (authSession?.mustChangePassword) return <PasswordChangePage onComplete={() => {
+    const updated = getApiSession();
+    if (updated) setAuthSession(updated);
+    updatePreviewView(authSession.principal.type === "STAFF" ? "admin" : "student", authSession.principal.type === "STAFF" ? "Overview" : undefined);
+  }} />;
+  if (examMode && !authSession) return <ExamPreview onExit={() => { setExamMode(false); setSurface("student"); updatePreviewView("student"); }} />;
   if (surface === "student") return hasApiAccessToken()
-    ? <StudentOperationsPortal onAdmin={() => { setSurface("admin"); updatePreviewView("admin"); }} />
-    : <StudentPortalPreview onAdmin={() => { setSurface("admin"); updatePreviewView("admin"); }} onStartExam={() => { setExamMode(true); updatePreviewView("exam"); }} />;
+    ? <StudentOperationsPortal onSignOut={handleSignOut} />
+    : <StudentPortalPreview onAdmin={() => { setSurface("admin"); updatePreviewView("admin"); }} onStartExam={() => { setExamMode(true); updatePreviewView("exam"); }} onSignIn={() => { window.location.hash = "#/login"; }} />;
 
   // Authenticated sessions must never fall through to the local mock-data workspace.
   // Only modules backed by the authorized server API are exposed in this surface.
   if (hasApiAccessToken()) return <main className="workspace">
-    <header className="workspace-top"><Logo /><div className="top-actions"><span className="secure-label">◈ Authenticated university workspace</span><button className="outline-btn" onClick={() => { setSurface("student"); updatePreviewView("student"); }}>Student Portal ↗</button></div></header>
+    <header className="workspace-top"><Logo /><div className="top-actions"><span className="secure-label">◈ Authenticated university workspace</span><button className="outline-btn" onClick={() => { setSurface("student"); updatePreviewView("student"); }}>Student Portal ↗</button><button className="outline-btn" onClick={handleSignOut}>Sign out</button></div></header>
     <div className="workspace-layout">
       <aside className="side-nav"><div className="nav-caption">ELRAZI CONTROL CENTER</div>{menu.map(item => <button key={item.section} className={adminSection === item.section ? "selected" : ""} onClick={() => navigateAdminSection(item.section)}><span>{item.icon}</span>{item.section}</button>)}<div className="side-foot">ELRAZI E-EXAM PLATFORM<br/>Authenticated workspace</div></aside>
       <section className="workspace-content">
@@ -138,7 +181,7 @@ export default function App() {
   </main>;
 
   return <main className="workspace"><PreviewNotice />
-    <header className="workspace-top"><Logo /><div className="top-actions"><span className="secure-label">◈ University workspace</span><button className="outline-btn" onClick={() => { setSurface("student"); updatePreviewView("student"); }}>Student Portal ↗</button><div className="user-chip"><span>SA</span><div><b>System Administrator</b><small>Preview account</small></div></div></div></header>
+    <header className="workspace-top"><Logo /><div className="top-actions"><span className="secure-label">◈ University workspace</span><button className="outline-btn" onClick={() => { window.location.hash = "#/login"; }}>University sign in</button><button className="outline-btn" onClick={() => { setSurface("student"); updatePreviewView("student"); }}>Student Portal ↗</button><div className="user-chip"><span>SA</span><div><b>System Administrator</b><small>Preview account</small></div></div></div></header>
     <div className="workspace-layout">
       <aside className="side-nav"><div className="nav-caption">EXAMINATION OPERATIONS</div>{menu.map(item => <button key={item.section} className={adminSection === item.section ? "selected" : ""} onClick={() => { navigateAdminSection(item.section); setSearch(""); }}><span>{item.icon}</span>{item.section}</button>)}<div className="side-foot">ELRAZI E-EXAM PLATFORM<br/>Version 0.2 · Preview</div></aside>
       <section className="workspace-content">
