@@ -32,15 +32,16 @@ const statusFor = (code) => ({
   INVALID_EXAM_DRAFT: 422, QUESTION_SET_INVALID: 422,
   QUESTION_SET_INCOMPLETE: 409, EXAM_NOT_DRAFT: 409,
   EXAM_NOT_CLOSED: 409, RESULTS_NOT_READY: 409,
-  IDENTITY_CASE_NOT_FOUND: 404, IDENTITY_CASE_STATE_CONFLICT: 409
+  IDENTITY_CASE_NOT_FOUND: 404, IDENTITY_CASE_STATE_CONFLICT: 409,
+  RATE_LIMIT_EXCEEDED: 429, RATE_LIMIT_STORAGE_UNAVAILABLE: 503, RATE_LIMIT_PRINCIPAL_INVALID: 401
 }[code] ?? 400);
 
 /** One authenticated API router for student portal, question bank, exam setup and attempts. */
-export function createApiRouteHandler({ authenticationService, attemptService, studentPortalService, questionService, examinationService, resultService, identityReviewService, transactionContext = null }) {
+export function createApiRouteHandler({ authenticationService, attemptService, studentPortalService, questionService, examinationService, resultService, identityReviewService, transactionContext = null, rateLimiter = null }) {
   if (!authenticationService || !attemptService || !studentPortalService || !questionService || !examinationService || !resultService || !identityReviewService) {
     throw new TypeError("All API services and authenticationService must be configured.");
   }
-  const attemptRoutes = createAttemptRouteHandler({ authenticationService, attemptService, transactionContext });
+  const attemptRoutes = createAttemptRouteHandler({ authenticationService, attemptService, transactionContext, rateLimiter });
   return async function handle(req, res) {
     const attemptHandled = await attemptRoutes(req, res);
     if (attemptHandled) return true;
@@ -76,6 +77,14 @@ export function createApiRouteHandler({ authenticationService, attemptService, s
     }
     try {
       const principal = await authenticationService.authenticateAuthorizationHeader(req.headers?.authorization);
+      if (rateLimiter) {
+        const limit = await rateLimiter.consume({ principal, routeKey: route.key });
+        if (!limit.allowed) {
+          res.setHeader?.("retry-after", String(limit.retryAfterSeconds));
+          send(res, 429, { error: "RATE_LIMIT_EXCEEDED", retryAfterSeconds: limit.retryAfterSeconds });
+          return true;
+        }
+      }
       const data = route.method !== "GET" ? await body(req) : {};
       const execute = async () => {
       let result;
