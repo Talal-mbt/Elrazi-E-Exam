@@ -170,7 +170,7 @@ export function createAttemptRepository(pool) {
     },
 
     async saveAnswer({ attemptId, studentId, questionId, selectedOptionKey, flagged = false, clientEventId, now = new Date() }) {
-      if (!attemptId || !studentId || !questionId || typeof selectedOptionKey !== "string") {
+      if (!attemptId || !studentId || !questionId || (selectedOptionKey != null && typeof selectedOptionKey !== "string")) {
         throw new TypeError("attemptId, studentId, questionId and selectedOptionKey are required.");
       }
       if (typeof clientEventId !== "string" || clientEventId.length < 16 || clientEventId.length > 128) {
@@ -229,10 +229,10 @@ export function createAttemptRepository(pool) {
             WHERE EXISTS (
               SELECT 1 FROM jsonb_array_elements(o.question_snapshot) q
               WHERE q->>'id' = $3
-                AND EXISTS (
+                AND ($4::text IS NULL OR EXISTS (
                   SELECT 1 FROM jsonb_array_elements(q->'options') opt
                   WHERE COALESCE(opt->>'key', opt->>'id') = $4
-                )
+                ))
             )
           )
           INSERT INTO exam_answers (attempt_id, question_id, selected_option_key, is_flagged, saved_at)
