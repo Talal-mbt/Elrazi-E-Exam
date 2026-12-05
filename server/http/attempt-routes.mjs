@@ -1,5 +1,5 @@
 import { securityHeaders } from "./security-headers.mjs";
-import { isTrustedRequestOrigin } from "./origin-guard.mjs";
+import { isTrustedHost, isTrustedRequestOrigin } from "./origin-guard.mjs";
 
 const send = (res, status, payload) => {
   res.writeHead(status, {
@@ -25,6 +25,7 @@ async function readJson(req, limit = 65536) {
 const statusFor = (code) => ({
   AUTHENTICATION_REQUIRED: 401,
   ORIGIN_NOT_ALLOWED: 403,
+  HOST_NOT_ALLOWED: 403,
   MFA_REQUIRED: 403,
   INVALID_ACCESS_TOKEN: 401,
   ACCOUNT_INACTIVE_OR_UNLINKED: 403,
@@ -66,6 +67,10 @@ export function createAttemptRouteHandler({ authenticationService, attemptServic
       return true;
     }
 
+    if (!isTrustedHost(req)) {
+      send(res, 403, { error: "HOST_NOT_ALLOWED" });
+      return true;
+    }
     if (!isTrustedRequestOrigin(req)) {
       send(res, 403, { error: "ORIGIN_NOT_ALLOWED" });
       return true;
