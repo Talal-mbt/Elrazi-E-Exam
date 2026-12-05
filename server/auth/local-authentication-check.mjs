@@ -60,7 +60,7 @@ test("invalid password increments failure counter and returns generic error", as
 test("staff login requires an encrypted TOTP secret and rejects replayed steps", async () => {
   const secret = "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP";
   const account = {
-    ...baseAccount, accountType: "STAFF", studentId: null, studentNumber: null, staffId: "staff-1",
+    ...baseAccount, accountType: "STAFF", studentId: null, studentNumber: null, staffId: "staff-1", staffActive: true,
     mfaEnabled: true, mfaSecretCiphertext: Buffer.from("cipher"), mfaSecretNonce: Buffer.alloc(12),
     mfaSecretKeyVersion: "kms-v1", mfaLastAcceptedStep: null, mfaRecoveryHashes: []
   };
@@ -83,7 +83,7 @@ test("staff login requires an encrypted TOTP secret and rejects replayed steps",
 test("staff recovery codes are verified and consumed once", async () => {
   const { recoveryCodes, recoveryHashes } = generateRecoveryCodes();
   const account = {
-    ...baseAccount, accountType: "STAFF", studentId: null, studentNumber: null, staffId: "staff-1",
+    ...baseAccount, accountType: "STAFF", studentId: null, studentNumber: null, staffId: "staff-1", staffActive: true,
     mfaEnabled: true, mfaSecretCiphertext: Buffer.from("cipher"), mfaSecretNonce: Buffer.alloc(12),
     mfaSecretKeyVersion: "kms-v1", mfaLastAcceptedStep: null, mfaRecoveryHashes: recoveryHashes
   };
