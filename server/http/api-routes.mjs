@@ -1,5 +1,6 @@
 import { createAttemptRouteHandler } from "./attempt-routes.mjs";
 import { securityHeaders } from "./security-headers.mjs";
+import { isTrustedRequestOrigin } from "./origin-guard.mjs";
 
 const send = (res, status, payload) => {
   res.writeHead(status, { "content-type": "application/json; charset=utf-8", ...securityHeaders({ production: process.env.NODE_ENV === "production" }) });
@@ -18,6 +19,7 @@ async function body(req, limit = 65536) {
 }
 const statusFor = (code) => ({
   AUTHENTICATION_REQUIRED: 401,
+  ORIGIN_NOT_ALLOWED: 403,
   MFA_REQUIRED: 403, INVALID_ACCESS_TOKEN: 401,
   STUDENT_AUTHENTICATION_REQUIRED: 401, FORBIDDEN: 403,
   COURSE_NOT_FOUND: 404, QUESTION_NOT_FOUND: 404, EXAM_NOT_FOUND: 404,
@@ -61,6 +63,10 @@ export function createApiRouteHandler({ authenticationService, attemptService, s
     if (req.method !== route.method) {
       res.setHeader?.("allow", route.method);
       send(res, 405, { error: "METHOD_NOT_ALLOWED" });
+      return true;
+    }
+    if (route.method !== "GET" && !isTrustedRequestOrigin(req)) {
+      send(res, 403, { error: "ORIGIN_NOT_ALLOWED" });
       return true;
     }
     try {
