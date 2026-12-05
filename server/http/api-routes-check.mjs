@@ -59,7 +59,7 @@ test("identity review decision route uses authenticated reviewer principal", asy
     identityReviewService: { decide: async (input) => { received = input; return { status: "APPROVED" }; } }
   });
   const caseId = "00000000-0000-4000-8000-000000000003";
-  const req = Object.assign(Readable.from([JSON.stringify({ expectedStatus: "IN_REVIEW", nextStatus: "APPROVED", studentId: "student-1" })]), {
+  const req = Object.assign(Readable.from([Buffer.from(JSON.stringify({ expectedStatus: "IN_REVIEW", nextStatus: "APPROVED", studentId: "student-1" }))]), {
     method: "POST", url: `/v1/admin/identity-cases/${caseId}/decision`,
     headers: { authorization: "Bearer reviewer" }
   });
