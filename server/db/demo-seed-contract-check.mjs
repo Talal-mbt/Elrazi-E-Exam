@@ -8,7 +8,7 @@ test("demo seed is explicitly a 12000-student synthetic dataset", () => {
   assert.match(sql, /Exactly 12,000 fictional students/);
   assert.match(sql, /actual_count <> 12000/);
   assert.match(sql, /'ELRAZI-12000-STUDENTS'/);
-  assert.match(sql, /'DEMO-SEED-v1'/);
+  assert.match(sql, /'DEMO-SEED-v1'/);\n  assert.match(sql, /programme_curricula/);\n  assert.match(sql, /programme_specializations/);\n  assert.match(sql, /'DEMO-GRAD'/);
 });
 
 test("demo student and academic records are provenance-marked", () => {
