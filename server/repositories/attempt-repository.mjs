@@ -204,7 +204,7 @@ export function createAttemptRepository(pool) {
         `, [attemptId, score, grade]);
         await client.query(`
           INSERT INTO exam_attempt_events (attempt_id, event_type, metadata)
-          VALUES ($1, 'SUBMITTED', jsonb_build_object('grading', 'completed', 'graded_by', $2::text))
+          VALUES ($1, 'GRADED', jsonb_build_object('grading', 'completed', 'graded_by', $2::text))
         `, [attemptId, gradedBy]);
         await client.query("COMMIT");
         return { ...updated.rows[0], correctAnswers: correct, questionCount: attempt.question_snapshot.length };
