@@ -22,9 +22,10 @@ This is an examination platform. Academic data is limited to identity linkage an
 
 - [x] Document threat model and security baseline.
 - [x] Apply restrictive HTTP response headers to the main API and exam-attempt responses.
-- [ ] Verify latest CI after the security-header changes.
+- [x] Verify CI for the security-header changes: web checks and synthetic 12,000-student PostgreSQL migration/seed checks passed at run 371 (commit `65fd72a`).
 - [ ] Select the university identity provider and configure production OIDC issuer, audience and JWKS.
-- [ ] Implement and enforce administrator MFA (TOTP, recovery codes, replay prevention) in the Elrazi identity domain.
+- [x] Enforce administrator MFA at the authentication boundary when the trusted OIDC issuer asserts an approved `amr` method (`mfa`, `otp`, `totp`, or `hwk`).
+- [ ] Configure the university identity provider to issue a trustworthy MFA `amr` claim; add TOTP enrollment/recovery-code management only if the selected provider does not supply managed MFA.
 - [ ] Add secure revocable session lifecycle and CSRF/origin validation appropriate to the selected browser/mobile authentication design.
 - [ ] Design and implement least-privilege database roles and transaction-scoped user context.
 - [ ] Enable and verify PostgreSQL RLS on every protected table. Do not enable FORCE RLS until every repository query uses the required transaction-local context and tests prove service access works.
