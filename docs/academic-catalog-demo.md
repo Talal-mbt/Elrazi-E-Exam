@@ -13,7 +13,7 @@ Sources:
 - Ministry of Higher Education 2026–2027 private-institution admission directory: https://daleel.admission.gov.sd/ahli_org.htm
 - Sudanese admission guide (2023 edition, Elrazi section): https://sudanembassyeg.gov.sd/cultural/files/admission-rules.pdf
 
-## Demo programmes loaded
+The public website also lists a College of Graduate Studies and Scientific Research. The demo catalogue includes this as a ninth college with a generic department, but no postgraduate programme, duration, cohort or student is invented.\n\n## Demo programmes loaded
 
 | Demo faculty / college | Demo programme | Years | Duration status |
 |---|---|---:|---|
@@ -38,7 +38,7 @@ The system supports:
 
 1. College / faculty
 2. Department
-3. Programme / specialization
+3. Programme and degree level\n4. Programme specialization / track\n5. Versioned curriculum linked to each cohort\n6. Programme duration and provisional-duration flag
 4. Programme duration and provisional-duration flag
 5. Intake cohort / batch and admission year
 6. Academic year
