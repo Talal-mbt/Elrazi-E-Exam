@@ -203,6 +203,8 @@ export default function RealExam({ examinationId, onExit }: Props) {
     </section></main>;
   }
 
+  if (!currentQuestion) return <main className="real-exam-shell"><section className="real-exam-error"><h1>Examination unavailable</h1><p>The server returned an empty question set. Your attempt has not been submitted.</p><button onClick={onExit}>Return</button></section></main>;
+
   return <main className="real-exam-shell">
     <header className="real-exam-header">
       <div><span className="real-exam-kicker">ELRAZI UNIVERSITY · SECURE EXAMINATION</span><h1>{attempt.title}</h1><p>Attempt {attempt.attempt_number} · {questions.length} questions</p></div>
