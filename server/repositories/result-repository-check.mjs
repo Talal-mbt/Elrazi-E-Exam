@@ -12,7 +12,8 @@ function fakePool({ examExists = true, closed = true, inProgress = 0, awaiting =
       if (sql.includes("COUNT(*) FILTER")) return { rows: [{ in_progress: inProgress, awaiting_grading: awaiting, graded }] };
       if (sql.includes("FROM exam_attempts a")) return { rows: [{ attempt_id: "a-1", student_number: "DEMO-1", grade: "A" }] };
       return { rows: [] };
-    }
+    },
+    async connect() { return { query: async () => ({ rows: [] }), release() {} }; }
   };
 }
 
