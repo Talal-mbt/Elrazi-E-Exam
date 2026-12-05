@@ -50,6 +50,36 @@ export function createAttemptRepository(pool) {
         `, [studentId, examinationId]);
         if (!eligibility.rows?.length) throw fail("STUDENT_NOT_ELIGIBLE");
 
+        // Resume the candidate's active attempt after refresh, tab closure or network loss.
+        // The advisory lock above serializes this lookup with any competing start request.
+        const activeResult = await client.query(`
+          SELECT id, attempt_number, started_at, deadline_at, status, question_snapshot
+          FROM exam_attempts
+          WHERE student_id = $1 AND examination_id = $2 AND status = 'IN_PROGRESS'
+          ORDER BY attempt_number DESC
+          LIMIT 1
+          FOR UPDATE
+        `, [studentId, examinationId]);
+        const activeAttempt = activeResult.rows?.[0];
+        if (activeAttempt) {
+          if (instant >= new Date(activeAttempt.deadline_at)) throw fail("ATTEMPT_DEADLINE_PASSED");
+          const safeQuestions = (activeAttempt.question_snapshot ?? []).map(
+            ({ correctOptionKey, explanation, ...safe }) => safe
+          );
+          await client.query("COMMIT");
+          return {
+            id: activeAttempt.id,
+            attempt_number: activeAttempt.attempt_number,
+            started_at: activeAttempt.started_at,
+            deadline_at: activeAttempt.deadline_at,
+            status: activeAttempt.status,
+            examinationId,
+            title: exam.title,
+            resumed: true,
+            questions: safeQuestions
+          };
+        }
+
         const countResult = await client.query(`
           SELECT COUNT(*)::integer AS used
           FROM exam_attempts
