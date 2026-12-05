@@ -6,7 +6,7 @@ test("validates student rows without coercing student numbers or years", () => {
   const result = validateImportRows({
     entityType: "STUDENT",
     rows: [
-      { student_number: "00001234", cohort_code: "MED-2024", current_academic_year: 2, academic_status: "ACTIVE" },
+      { student_number: "00001234", full_name_ar: "طالب تجريبي", full_name_en: "Demo Student", cohort_code: "MED-2024", current_academic_year: 2, academic_status: "ACTIVE" },
       { student_number: 1234, cohort_code: "MED-2024", current_academic_year: "2" }
     ]
   });
@@ -20,7 +20,7 @@ test("rejects duplicate student numbers inside the same import batch", () => {
   const result = validateImportRows({
     entityType: "STUDENT",
     rows: [
-      { student_number: "S-1", cohort_code: "C-1", current_academic_year: 1 },
+      { student_number: "S-1", full_name_ar: "طالب", full_name_en: "Student", cohort_code: "C-1", current_academic_year: 1 },
       { student_number: "S-1", cohort_code: "C-1", current_academic_year: 1 }
     ]
   });
