@@ -51,7 +51,8 @@ This is an examination platform. Academic data is limited to identity linkage an
 - [x] Server-side question draft creation and permission checks.
 - [x] Server-side question listing and permission checks.
 - [ ] Connect the Control Center UI to authenticated APIs (current forms are preview-only).
-- [ ] Add edit/version/retire workflows and review/approval UI.
+- [x] Add server-side draft editing restricted to the original author, immutable question version snapshots, independent approval versioning, and authorized retirement with audit history. CI run 430 passed web, API, migration, and PostgreSQL demo-database checks.
+- [ ] Connect the Control Center UI to the authenticated question-bank APIs and add review/approval controls (current UI remains preview-only).
 - [ ] Add bulk import with safe staging, validation, duplicate handling and rollback.
 - [ ] Add search, filters, pagination and export permissions.
 - [ ] Ensure student payloads never contain correct keys, explanations or private source metadata.
