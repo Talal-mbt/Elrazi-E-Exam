@@ -7,7 +7,10 @@ if (!Number.isInteger(port) || port < 1 || port > 65535) {
   throw new Error("API_PORT must be a valid TCP port.");
 }
 
-const databasePool = createDatabasePool();
+if (process.env.NODE_ENV === "production" && !process.env.API_DATABASE_URL) {
+  throw new Error("API_DATABASE_URL is required in production; do not run the API with migration credentials.");
+}
+const databasePool = createDatabasePool({ env: { ...process.env, DATABASE_URL: process.env.API_DATABASE_URL ?? process.env.DATABASE_URL } });
 let server;
 try {
   const tokenVerifier = createOidcTokenVerifier({
