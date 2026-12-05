@@ -117,3 +117,5 @@ These migrations have not been applied to a live database. Back up and test them
 - Examination setup: scoped exam creation, 200-question rule, fixed/random pool validation, activation only after an approved question pool exists.
 - Attempt lifecycle: server-held immutable question snapshot, optional question/option randomization, owner/deadline checks, transactional answer autosave/idempotency, submit and server-side grading.
 - API routing: protected route adapters and an explicit composition root; the default local API remains a health-check scaffold until real services are configured.
+
+- Deadline worker: batches expired in-progress attempts with `FOR UPDATE SKIP LOCKED`, auto-submits them, then grades from the server-held snapshot. It must run as a single elected worker process in production; the repository does not start it automatically.
