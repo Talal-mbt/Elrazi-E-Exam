@@ -144,3 +144,12 @@ The repository currently contains demo/preview UI and service foundations. It is
 - [x] Added route-map unit tests for all administrative modules, student pages, exam view and legacy links.
 - [ ] This is page-level navigation within the existing React application shell, not separate HTML applications. Shared shell/layout is intentional; each route renders its own module. Authenticated production routing and role guards remain gated on university OIDC integration.
 - [ ] Continue extracting the large legacy preview component from `src/App.tsx` into route-level page components; this delivery establishes the route map and direct links but does not complete that structural extraction.
+
+
+## Desktop website redesign — 2026-12-05
+
+- [x] Shifted the primary information architecture to a full-width desktop university website: persistent 286–310px Control Center sidebar, expanded workspace canvas, larger tables, metrics and page spacing on desktop.
+- [x] Expanded the student portal and exam workspace for wide desktop displays while retaining smaller-screen fallbacks.
+- [x] Removed the web-app manifest link from the document shell; this project is presented as a website, not an install-first mobile app.
+- [ ] Visual browser review at common desktop widths (1366px, 1440px and 1920px) remains required before design acceptance.
+- [ ] The desktop-first CSS update does not by itself complete route-level component extraction or production authentication.
