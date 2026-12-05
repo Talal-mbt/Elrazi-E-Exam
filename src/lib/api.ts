@@ -124,7 +124,11 @@ export const studentApi = {
     )
 };
 
+export type AdminCourseOffering = { course_offering_id: string; course_id: string; course_code: string; course_name_ar: string; course_name_en: string; academic_year_level: number | null; semester_code: string; semester_name: string; academic_year: string; cohort_code: string; cohort_name: string; department_name_ar: string; department_name_en: string; college_name_ar: string; college_name_en: string };
+
 export const adminApi = {
+  listCourseOfferings: () => request<AdminCourseOffering[]>("/v1/admin/course-offerings"),
+  listExaminations: (courseOfferingId: string) => request<Array<{ id: string; title: string; status: string; opens_at: string | null; closes_at: string | null; duration_seconds: number; question_count: number; max_attempts: number; selection_mode: string; created_at: string; course_name: string }>>(`/v1/admin/course-offerings/${encodeURIComponent(courseOfferingId)}/examinations`),
   listQuestions: (courseId: string, page = 0) =>
     request<{ total: number; items: Array<{ id: string; course_id: string; question_text: string; options: Array<{ key: string; text: string }>; correct_option_key: string; explanation: string | null; source_reference: string; status: string; created_at: string; updated_at: string }> }>(`/v1/admin/courses/${encodeURIComponent(courseId)}/questions?limit=50&offset=${Math.max(0, page) * 50}`),
   createQuestion: (courseId: string, draft: unknown) =>
