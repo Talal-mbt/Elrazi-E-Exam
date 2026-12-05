@@ -316,6 +316,66 @@ paths:
         '201': { description: Draft created; possible duplicate matches may be returned }
         '403': { description: Missing scoped question.write permission }
         '422': { description: Invalid question draft }
+  /admin/questions/{questionId}:
+    put:
+      tags: [Administration]
+      summary: Revise an author's own DRAFT question and append an immutable version
+      parameters:
+        - name: questionId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [questionText, options, correctOptionKey, sourceReference]
+              properties:
+                questionText: { type: string, minLength: 10, maxLength: 12000 }
+                options:
+                  type: array
+                  minItems: 4
+                  maxItems: 5
+                  items:
+                    type: object
+                    required: [key, text]
+                    properties:
+                      key: { type: string, maxLength: 16 }
+                      text: { type: string, maxLength: 2000 }
+                correctOptionKey: { type: string }
+                explanation: { type: string, maxLength: 12000 }
+                sourceReference: { type: string, minLength: 3, maxLength: 1000 }
+                reason: { type: string, maxLength: 1000 }
+      responses:
+        '200': { description: Draft revised and immutable version history appended }
+        '403': { description: Missing scoped question.write permission }
+        '404': { description: Question not found }
+        '409': { description: Only the original author may revise a DRAFT; duplicate content is rejected }
+        '422': { description: Invalid question draft }
+  /admin/questions/{questionId}/retire:
+    post:
+      tags: [Administration]
+      summary: Retire a question from future examination use
+      parameters:
+        - name: questionId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason: { type: string, maxLength: 1000 }
+      responses:
+        '200': { description: Question retired, immutable version and audit event recorded }
+        '403': { description: Missing scoped question.retire permission }
+        '404': { description: Question not found }
+        '409': { description: Question is already retired }
   /admin/questions/{questionId}/submit:
     post:
       tags: [Administration]
