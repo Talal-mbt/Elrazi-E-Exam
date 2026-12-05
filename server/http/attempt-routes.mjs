@@ -1,8 +1,9 @@
+import { securityHeaders } from "./security-headers.mjs";
+
 const send = (res, status, payload) => {
   res.writeHead(status, {
     "content-type": "application/json; charset=utf-8",
-    "cache-control": "no-store",
-    "x-content-type-options": "nosniff"
+    ...securityHeaders({ production: process.env.NODE_ENV === "production" })
   });
   res.end(JSON.stringify(payload));
 };
