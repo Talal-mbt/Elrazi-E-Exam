@@ -183,12 +183,16 @@ CREATE TABLE IF NOT EXISTS role_permissions (
 );
 
 CREATE TABLE IF NOT EXISTS staff_role_assignments (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   staff_id uuid NOT NULL REFERENCES staff_accounts(id) ON DELETE CASCADE,
   role_id uuid NOT NULL REFERENCES roles(id) ON DELETE CASCADE,
   college_id uuid REFERENCES colleges(id),
   department_id uuid REFERENCES departments(id),
-  PRIMARY KEY (staff_id, role_id, college_id, department_id)
+  created_at timestamptz NOT NULL DEFAULT now()
 );
+
+CREATE INDEX IF NOT EXISTS idx_staff_role_assignments_scope
+  ON staff_role_assignments(staff_id, role_id, college_id, department_id);
 
 CREATE TABLE IF NOT EXISTS question_bank_questions (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
