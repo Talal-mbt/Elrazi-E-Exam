@@ -183,9 +183,8 @@ paths:
           application/json:
             schema:
               type: object
-              required: [selectedOptionKey]
               properties:
-                selectedOptionKey: { type: string, maxLength: 32 }
+                selectedOptionKey: { type: string, nullable: true, maxLength: 32, description: Omit or set null when saving a review flag without selecting an answer }
                 flagged: { type: boolean, default: false }
       responses:
         '200': { description: Answer saved }
