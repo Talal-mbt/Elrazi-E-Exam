@@ -31,7 +31,7 @@ test("sets only verified staff assignment scope in transaction-local settings", 
   const context = createDatabaseContext(pool);
   await context.run(staff, async () => context.pool.query("SELECT staff_data"));
   const setting = log.find((entry) => entry.sql.includes("set_config"));
-  assert.deepEqual(setting.values, ["STAFF", staff.staffId, JSON.stringify([staff.assignments[0].collegeId]), JSON.stringify([staff.assignments[0].departmentId])]);
+  assert.deepEqual(setting.values, ["STAFF", staff.staffId, JSON.stringify([staff.assignments[0].collegeId]), JSON.stringify([staff.assignments[0].departmentId]), "false"]);
 });
 
 test("nested repository transactions use savepoints and cannot commit the request transaction", async () => {
