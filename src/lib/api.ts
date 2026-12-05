@@ -107,7 +107,7 @@ export const studentApi = {
   saveAttemptAnswer: (
     attemptId: string,
     questionId: string,
-    answer: { selectedOptionKey: string; flagged?: boolean },
+    answer: { selectedOptionKey?: string | null; flagged?: boolean },
     idempotencyKey: string
   ) => request<SavedAttemptAnswer>(
     `/v1/attempts/${encodeURIComponent(attemptId)}/answers/${encodeURIComponent(questionId)}`,
