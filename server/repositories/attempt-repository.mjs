@@ -1,3 +1,5 @@
+import { randomInt } from "node:crypto";
+
 /**
  * Server-authoritative examination attempt lifecycle.
  * The private question_snapshot contains answer keys and must never be returned to students.
@@ -54,19 +56,39 @@ export function createAttemptRepository(pool) {
           FROM examination_question_sets eq
           JOIN question_bank_questions q ON q.id = eq.question_id
           WHERE eq.examination_id = $1 AND q.status = 'APPROVED'
-          ORDER BY COALESCE(eq.position, 2147483647), q.id
+          ORDER BY CASE WHEN $3::boolean THEN random() ELSE COALESCE(eq.position, 2147483647) END, q.id
           LIMIT $2
-        `, [examinationId, exam.question_count]);
+        `, [examinationId, exam.question_count, exam.selection_mode === 'RANDOM' || exam.question_order_randomized]);
         if (questionsResult.rows?.length !== exam.question_count) throw fail("QUESTION_SET_INCOMPLETE");
 
-        const snapshot = questionsResult.rows.map((q, index) => ({
-          id: q.id,
-          position: index + 1,
-          stem: q.question_text,
-          options: q.options,
-          correctOptionKey: q.correct_option_key,
-          explanation: q.explanation ?? null
-        }));
+        const snapshot = questionsResult.rows.map((q, index) => {
+          if (!Array.isArray(q.options) || q.options.length < 4 || q.options.length > 5) {
+            throw fail("QUESTION_SET_INVALID");
+          }
+          const options = q.options.map((option) => ({
+            key: String(option.key ?? option.id ?? ""),
+            text: String(option.text ?? option.label ?? "")
+          }));
+          const keys = options.map((option) => option.key);
+          if (options.some((option) => !option.key || !option.text) ||
+              new Set(keys).size !== keys.length || !keys.includes(q.correct_option_key)) {
+            throw fail("QUESTION_SET_INVALID");
+          }
+          if (exam.option_order_randomized) {
+            for (let i = options.length - 1; i > 0; i--) {
+              const j = randomInt(i + 1);
+              [options[i], options[j]] = [options[j], options[i]];
+            }
+          }
+          return {
+            id: q.id,
+            position: index + 1,
+            stem: q.question_text,
+            options,
+            correctOptionKey: q.correct_option_key,
+            explanation: q.explanation ?? null
+          };
+        });
         const inserted = await client.query(`
           INSERT INTO exam_attempts
             (examination_id, student_id, attempt_number, status, started_at,
