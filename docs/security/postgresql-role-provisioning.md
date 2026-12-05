@@ -1,0 +1,55 @@
+# PostgreSQL production role provisioning
+
+This is an operator runbook, not an application migration. Run it only through the university DBA control plane against the dedicated Elrazi E-Exam database. Do not paste passwords into GitHub, chat, shell history, CI logs, or repository files.
+
+## Required roles
+
+- `elrazi_schema_owner`: NOLOGIN, owns application schema objects; never used by API.
+- `elrazi_migrator`: deployment-only LOGIN, NOINHERIT, may `SET ROLE elrazi_schema_owner`; credentials available only to the migration pipeline.
+- `elrazi_api`: LOGIN, NOINHERIT, non-owner, no superuser/createdb/createrole/replication/BYPASSRLS; credentials available only to the API service.
+- Optional worker roles must be created separately after their job-specific queries and RLS context have been audited.
+
+## Provisioning template
+
+A DBA with CREATEROLE privileges should create the roles with the hosting provider's secret-management interface or a secure interactive session. Example role attributes (set passwords out of band):
+
+```sql
+CREATE ROLE elrazi_schema_owner
+  NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
+
+CREATE ROLE elrazi_migrator
+  LOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
+
+CREATE ROLE elrazi_api
+  LOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
+
+GRANT elrazi_schema_owner TO elrazi_migrator;
+```
+
+Do not grant `elrazi_schema_owner` or `elrazi_migrator` to `elrazi_api`. Do not grant API membership in any role with elevated privileges. Confirm the roles have no unintended memberships.
+
+The deployment pipeline sets:
+- `MIGRATION_DATABASE_URL` to the migrator login.
+- `MIGRATION_SCHEMA_OWNER_ROLE=elrazi_schema_owner`.
+
+The migration runner validates the role identifier and issues `SET ROLE` before schema DDL. Production migration startup fails closed if either variable is missing.
+
+The API service sets:
+- `API_DATABASE_URL` to the API login.
+- It must not receive `MIGRATION_DATABASE_URL`, `MIGRATION_SCHEMA_OWNER_ROLE`, or migration credentials.
+
+## Explicit grants
+
+Do not use `GRANT ALL ON ALL TABLES` or default privileges as a shortcut. The API role needs a reviewed, explicit grant matrix for each repository operation. Grant only the columns required by each API path; question-answer keys and explanations must not be exposed through student-facing projections. For `api_idempotency_records`, grant only the operations used by the attempt answer service, and keep the actor-isolation RLS policy enabled.
+
+Before release, verify:
+1. `elrazi_api` is not a superuser, schema owner, member of the migrator/owner roles, or `BYPASSRLS`.
+2. API role cannot create/alter/drop schema objects.
+3. API role cannot read/write another actor's idempotency rows, including with missing context.
+4. API role cannot directly read question answer keys or private result/identity tables unless a separately reviewed server-side path explicitly requires it.
+5. Migrator can `SET ROLE elrazi_schema_owner`; API cannot.
+6. Restore and backup operations use a separately controlled maintenance identity, not the API login.
+
+## Current boundary
+
+Only the idempotency table has an active RLS policy and an automated PostgreSQL role-isolation test. This runbook does not claim the full runtime grant matrix or full-table RLS rollout is complete. Add grants and policies incrementally with corresponding integration tests before using real university records.
