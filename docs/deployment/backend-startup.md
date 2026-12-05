@@ -7,7 +7,9 @@ This repository contains a configured API composition path. It is not a deployed
 Set these values in the hosting provider's secret/environment manager. Do not commit real values and do not place them in any `VITE_*` browser variable.
 
 - `API_PORT`: API listener port (default `8787`).
-- `DATABASE_URL`: PostgreSQL connection string for a dedicated Elrazi E-Exam database.
+- `API_DATABASE_URL`: PostgreSQL connection string for the non-owner, non-superuser API runtime role. Required when `NODE_ENV=production`.
+- `MIGRATION_DATABASE_URL`: separate deployment-only connection string for schema migrations. Required in production only by `npm run db:migrate`; never configure it in the API service.
+- `DATABASE_URL`: development/CI fallback only. Production API and migration processes must not share this credential.
 - `PG_POOL_MAX`: bounded connection pool size (default `20`, maximum `100`).
 - `PGSSLMODE`: `require` for TLS (default); disable only for isolated local development.
 - `OIDC_ISSUER`: exact HTTPS issuer value from the university-approved identity provider.
@@ -18,7 +20,8 @@ The current token verifier deliberately accepts only RS256 signing keys. Confirm
 
 ## First database setup
 
-1. Provision an isolated PostgreSQL database and a least-privilege application role.
+1. Provision an isolated PostgreSQL database, a NOLOGIN schema owner, a deployment-only migrator role, and a non-owner API runtime role with no `BYPASSRLS` or schema ownership.
+2. Store the API credential only in the API service secret manager and the migration credential only in the deployment pipeline secret manager.
 2. Store credentials in the host's secret manager.
 3. Back up the empty database and confirm the target database name/environment.
 4. Run `npm ci` (or `npm install` where no lockfile is maintained), then `npm run db:migrate`.
@@ -33,7 +36,7 @@ Migrations are intentionally not run automatically by API startup. Apply them as
 - `GET /health/live`: process liveness.
 - `GET /health/ready`: database connectivity check. A successful readiness response does not replace deployment, authentication, or end-to-end checks.
 
-## Current limitations
+## Request database context\n\nAuthenticated API and exam-attempt requests now execute repository work through one checked-out connection and one outer transaction. The server sets actor type, actor UUID, staff college/department scopes, and explicit global-staff scope using transaction-local settings. Repository-local transactions are nested as savepoints. Migration 015 provides safe accessor functions for later RLS policies. RLS itself is not yet enabled: it remains blocked on role/grant provisioning, complete query/worker inventory, and PostgreSQL positive/negative isolation tests.\n\n## Current limitations
 
 - No production database, identity-provider tenant, JWKS endpoint, or secrets are configured in this repository.
 - The university must confirm issuer, audience, signing algorithm, token type, and account-subject mapping before OIDC integration can be accepted.
