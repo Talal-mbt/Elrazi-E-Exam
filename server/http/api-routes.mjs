@@ -1,6 +1,7 @@
 import { createAttemptRouteHandler } from "./attempt-routes.mjs";
 import { securityHeaders } from "./security-headers.mjs";
 import { isTrustedHost, isTrustedRequestOrigin } from "./origin-guard.mjs";
+import { buildCsrfCookie, buildExpiredSessionCookies, buildSessionCookie, readCookie } from "../auth/local-session.mjs";
 
 const send = (res, status, payload) => {
   res.writeHead(status, { "content-type": "application/json; charset=utf-8", ...securityHeaders({ production: process.env.NODE_ENV === "production" }) });
@@ -18,7 +19,7 @@ async function body(req, limit = 65536) {
   catch { throw Object.assign(new Error("INVALID_JSON"), { code: "INVALID_JSON" }); }
 }
 const statusFor = (code) => ({
-  AUTHENTICATION_REQUIRED: 401,
+  AUTHENTICATION_REQUIRED: 401, CSRF_VALIDATION_FAILED: 403, STAFF_MFA_ENROLLMENT_REQUIRED: 403, STAFF_MFA_UNAVAILABLE: 503, MFA_REQUIRED: 401, MFA_INVALID_OR_REPLAYED: 401,
   ORIGIN_NOT_ALLOWED: 403,
   HOST_NOT_ALLOWED: 403,
   MFA_REQUIRED: 403, INVALID_ACCESS_TOKEN: 401,
@@ -49,6 +50,9 @@ export function createApiRouteHandler({ authenticationService, attemptService, s
     const url = new URL(req.url ?? "/", "http://localhost");
     const path = url.pathname;
     const route = [
+      { method: "POST", regex: /^\\/v1\\/auth\\/login$/, key: "auth-login" },
+      { method: "GET", regex: /^\\/v1\\/auth\\/session$/, key: "auth-session" },
+      { method: "POST", regex: /^\\/v1\\/auth\\/logout$/, key: "auth-logout" },
       { method: "GET", regex: /^\/v1\/me\/academic-profile$/, key: "profile" },
       { method: "GET", regex: /^\/v1\/me\/examinations$/, key: "examinations" },
       { method: "GET", regex: /^\/v1\/admin\/course-offerings$/, key: "admin-offerings" },
@@ -79,7 +83,41 @@ export function createApiRouteHandler({ authenticationService, attemptService, s
       return true;
     }
     try {
-      const principal = await authenticationService.authenticateAuthorizationHeader(req.headers?.authorization);
+      if (route.key === "auth-login") {
+        if (typeof authenticationService.login !== "function") {
+          send(res, 503, { error: "LOCAL_AUTHENTICATION_UNAVAILABLE" });
+          return true;
+        }
+        const credentials = await authenticationService.login(await body(req));
+        const production = process.env.NODE_ENV === "production";
+        res.setHeader?.("set-cookie", [
+          buildSessionCookie(credentials.sessionToken, { production, maxAgeSeconds: 30 * 60 }),
+          buildCsrfCookie(credentials.csrfToken, { production, maxAgeSeconds: 30 * 60 })
+        ]);
+        send(res, 200, { data: { principal: credentials.principal, authLevel: credentials.authLevel, mustChangePassword: credentials.mustChangePassword, idleExpiresAt: credentials.idleExpiresAt, absoluteExpiresAt: credentials.absoluteExpiresAt } });
+        return true;
+      }
+      if (route.key === "auth-session") {
+        if (typeof authenticationService.authenticateRequest !== "function") throw Object.assign(new Error("AUTHENTICATION_REQUIRED"), { code: "AUTHENTICATION_REQUIRED" });
+        const session = await authenticationService.authenticateRequest(req);
+        send(res, 200, { data: { principal: session.principal, authLevel: session.authLevel } });
+        return true;
+      }
+      if (route.key === "auth-logout") {
+        if (typeof authenticationService.authenticateRequest !== "function" || typeof authenticationService.logout !== "function") throw Object.assign(new Error("AUTHENTICATION_REQUIRED"), { code: "AUTHENTICATION_REQUIRED" });
+        await authenticationService.authenticateRequest(req);
+        const production = process.env.NODE_ENV === "production";
+        const sessionCookieName = production ? "__Host-elrazi_session" : "elrazi_session";
+        const sessionToken = readCookie(req.headers?.cookie, sessionCookieName);
+        await authenticationService.logout(sessionToken);
+        res.setHeader?.("set-cookie", buildExpiredSessionCookies({ production }));
+        send(res, 200, { data: { signedOut: true } });
+        return true;
+      }
+      const authenticated = typeof authenticationService.authenticateRequest === "function"
+        ? await authenticationService.authenticateRequest(req)
+        : { principal: await authenticationService.authenticateAuthorizationHeader(req.headers?.authorization) };
+      const principal = authenticated.principal;
       if (rateLimiter) {
         const consume = () => rateLimiter.consume({ principal, routeKey: route.key });
         const limit = transactionContext ? await transactionContext.run(principal, consume) : await consume();
