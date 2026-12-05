@@ -6,7 +6,7 @@ export type PendingAnswer = {
 
 export type EncryptedOutbox = {
   version: 1;
-  iv: Uint8Array;
+  iv: Uint8Array<ArrayBuffer>;
   ciphertext: ArrayBuffer;
 };
 
@@ -51,7 +51,8 @@ export async function encryptOutboxPayload(
 ): Promise<EncryptedOutbox> {
   assertScope(scope);
   validateAnswers(answers);
-  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const iv = new Uint8Array(new ArrayBuffer(12));
+  crypto.getRandomValues(iv);
   const ciphertext = await crypto.subtle.encrypt(
     { name: "AES-GCM", iv, additionalData: encoder.encode(scope), tagLength: 128 },
     key,
