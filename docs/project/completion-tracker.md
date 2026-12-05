@@ -36,9 +36,11 @@ This is an examination platform. Academic data is limited to identity linkage an
 - [x] Verify CI for transaction context and migration 015: run 394 passed both web and PostgreSQL synthetic-database jobs.
 - [x] Verify authenticated route transaction-context wiring and route tests: run 397 passed both web and PostgreSQL synthetic-database jobs.
 - [x] Require separate `API_DATABASE_URL` and `MIGRATION_DATABASE_URL` credentials in production API and migration processes; development/CI may use `DATABASE_URL`.
-- [ ] Provision separate schema-owner, migrator, and non-owner runtime roles in disposable PostgreSQL; verify grants and no `BYPASSRLS`. Production API and migration processes now require separate `API_DATABASE_URL` and `MIGRATION_DATABASE_URL` variables.
+- [x] Add a production DBA role-provisioning runbook and require separate `API_DATABASE_URL`, `MIGRATION_DATABASE_URL`, and `MIGRATION_SCHEMA_OWNER_ROLE` in production API/migration processes.
+- [ ] Provision the actual university schema-owner, migrator, and non-owner runtime roles; verify the production grant matrix and no `BYPASSRLS`.
 - [ ] Provision separate schema-owner, migrator, and non-owner runtime roles in disposable PostgreSQL; verify grants and no `BYPASSRLS`.
-- [ ] Complete PostgreSQL RLS across every protected table. The first narrow policy is now enabled for `api_idempotency_records` in migration 016; CI integration checks use a dedicated non-bypass role. Do not enable FORCE RLS until every repository and worker query uses the required context and the full isolation matrix passes.
+- [x] Enable actor-isolation RLS on `api_idempotency_records` in migration 016 and verify own-row visibility, foreign-row write denial, missing-context denial, and actor-type isolation using a dedicated non-bypass PostgreSQL role in CI run 409.
+- [ ] Complete PostgreSQL RLS across every other protected table. Do not enable FORCE RLS until every repository and worker query uses the required context and the full isolation matrix passes.
 - [ ] Protect encryption keys through a managed KMS/envelope-encryption integration; do not reuse Ultimate Medical keys.
 - [ ] Add login/MFA/attempt/import rate limits, abuse alerts, dependency scanning and secret scanning.
 - [ ] Add production TLS/HSTS, trusted-host/origin policy and deployment configuration.
