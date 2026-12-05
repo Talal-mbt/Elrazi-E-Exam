@@ -19,6 +19,11 @@ test("roles are scoped and students see only their own portal data without answe
  const w=make(),own=w.snapshot(student);
  assert.equal(own.student.id,student.studentId);
  assert.equal("questions" in own,false);
+ assert.throws(()=>w.questionCatalog(student),{code:"DEMO_FORBIDDEN"});
+ assert.equal(w.questionCatalog(author).every(q=>!("answerKey" in q)&&!("explanation" in q)),true);
+ assert.throws(()=>w.monitorExam(student,"demo-exam-001"),{code:"DEMO_FORBIDDEN"});
+ assert.equal(w.examinationList(author).length,1);
+ assert.equal(w.monitorExam({id:"demo-invigilator",role:"DEMO_INVIGILATOR"},"demo-exam-001").counts.started,0);
  assert.equal(w.snapshot({...student,studentId:"demo-student-002"}).student.id,"demo-student-002");
  assert.throws(()=>w.reset(student),{code:"DEMO_FORBIDDEN"});
 });
@@ -51,7 +56,10 @@ test("exam lifecycle, student attempt, answer secrecy, close and grading work en
  w.closeExam(admin,"demo-exam-001");
  const graded=w.gradeExam(admin,"demo-exam-001");
  assert.equal(graded.length,1);
+ assert.throws(()=>w.results(admin,"demo-exam-001"),{code:"DEMO_RESULTS_NOT_APPROVED"});
+ assert.equal(w.approveResults(admin,"demo-exam-001").examId,"demo-exam-001");
  assert.equal(w.results(admin,"demo-exam-001").length,1);
+ assert.throws(()=>w.approveResults(admin,"demo-exam-001"),{code:"DEMO_RESULTS_ALREADY_APPROVED"});
  assert.match(w.exportResults(admin,"demo-exam-001"),/student_number,score,grade/);
  assert.ok(w.auditLog(admin).length>=5);
 });
@@ -66,4 +74,24 @@ test("reset recreates only synthetic fixtures",()=>{
  assert.equal(result.mode,"DEMO_ONLY");
  assert.equal(result.students,12);
  assert.equal(w.snapshot(admin).students.some(s=>s.studentNumber.startsWith("DEMO-")),true);
+});
+
+test("expired attempts are auto-submitted and cannot accept further answers",()=>{
+ const w=make();
+ const started=w.startAttempt(student,"demo-exam-001");
+ tick.value+=121*60*1000;
+ const receipt=w.submitAttempt(student,started.id);
+ assert.equal(receipt.autoSubmitted,true);
+ assert.equal(receipt.status,"SUBMITTED");
+ assert.throws(()=>w.saveAnswer(student,started.id,started.questions[0].id,"A"),{code:"DEMO_ATTEMPT_NOT_WRITABLE"});
+});
+test("result approval is forbidden until every attempt is graded and is a one-time action",()=>{
+ const w=make();
+ const started=w.startAttempt(student,"demo-exam-001");
+ w.submitAttempt(student,started.id);
+ w.closeExam(admin,"demo-exam-001");
+ assert.throws(()=>w.approveResults(admin,"demo-exam-001"),{code:"DEMO_RESULTS_NOT_READY"});
+ assert.throws(()=>w.gradeExam(reviewer,"demo-exam-001"),{code:"DEMO_FORBIDDEN"});
+ w.gradeExam(admin,"demo-exam-001");
+ assert.equal(w.approveResults(admin,"demo-exam-001").approvedBy,admin.id);
 });
