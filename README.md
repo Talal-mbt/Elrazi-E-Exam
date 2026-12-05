@@ -110,6 +110,7 @@ For a fresh PostgreSQL database, review and apply the SQL files in this order:
 6. `docs/architecture/006-encrypted-import-staging.sql`
 7. `docs/architecture/007-identity-field-encryption.sql`
 8. `docs/architecture/008-data-import-permissions.sql`
+9. `docs/architecture/009-keyed-import-fingerprints.sql`
 
 These migrations have not been applied to a live database. Back up and test them in a disposable staging database first. The OIDC provider, database credentials, encryption keys, and private object storage remain deployment decisions.
 
@@ -159,7 +160,7 @@ Identity review decisions are exposed at `POST /v1/admin/identity-cases/{caseId}
 ### Future university data transfer
 
 - The encrypted import-staging schema is in migration 006. Source rows are designed to be stored as application-encrypted ciphertext only; plaintext personal data must not be written to staging or logs.
-- The first normalized-row validator and permission-gated import service cover academic structure, students, course registrations and sourced MCQs. It preserves student identifiers as strings, encrypts every row through an injected encryption provider before repository persistence, and reports field codes without echoing source values. The KMS adapter and upload/approval/commit routes are not yet configured.
+- The first normalized-row validator and permission-gated import service cover academic structure, students, course registrations and sourced MCQs. It preserves student identifiers as strings, encrypts every row through an injected encryption provider before repository persistence, stores keyed row fingerprints, and reports field codes without echoing source values. The KMS adapter and upload/approval/commit routes are not yet configured.
 - The import and cutover procedure is documented in [docs/data-import-runbook.md](docs/data-import-runbook.md). The university's official spreadsheet headers and academic hierarchy must be mapped before any real import.
 - A fictitious academic reference dataset is available only for a dedicated database whose name includes a `demo` segment. After migrations, run `npm run db:seed:demo` only with `ELRAZI_ENV=development` and `ELRAZI_DEMO_SEED_CONFIRM=CONFIRM_DEMO_ONLY`. The seed runner checks the actual database name and creates no real student, identity or staff records. For reset, recreate the disposable demo database.
 - No real student data has been loaded and no live database has been configured.
