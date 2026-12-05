@@ -11,7 +11,7 @@ const json = (response, status, payload) => {
   response.end(JSON.stringify(payload));
 };
 
-export function createAppServer({ env = process.env, attemptRouteHandler = null, databasePool = null } = {}) {
+export function createAppServer({ env = process.env, attemptRouteHandler = null, databasePool = null, serviceMode = "scaffold" } = {}) {
   return createHttpServer(async (request, response) => {
     const path = new URL(request.url ?? "/", "http://localhost").pathname;
     if (path.startsWith("/v1/") && attemptRouteHandler) {
@@ -28,7 +28,7 @@ export function createAppServer({ env = process.env, attemptRouteHandler = null,
       return json(response, 200, {
         status: "ok",
         service: "elrazi-e-exam-api",
-        mode: "scaffold"
+        mode: serviceMode
       });
     }
 
