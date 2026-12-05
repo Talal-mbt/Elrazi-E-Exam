@@ -29,9 +29,11 @@ Callers must pass a trusted server-created demo actor object. Never accept a rol
 - Question authoring, four/five-option validation, source requirement, independent review and immutable demo answer secrecy at student delivery.
 - Exam creation, approved-question checks, duration/attempt settings, question/option randomization, publish and close.
 - Student attempt lifecycle, deadline metadata, answer persistence, receipt-only submission and server-side demo grading.
-- Result release only after exam closure and grading, audited CSV export, and demo reset.
+- Result release only after exam closure, complete grading, and explicit one-time administrator approval; audited CSV export.
 
 The demo fixtures use a small question set to make end-to-end testing practical; they do not override the official 200-question production exam rule. Production API validation remains authoritative.
+
+The demo simulator is intentionally an isolated in-memory service. Role objects must be created by trusted server-side code; accepting a role or student ID directly from an untrusted browser would defeat its authorization model. It is not a substitute for the production identity service.
 
 ## Run checks
 
