@@ -36,6 +36,7 @@ Do not grant runtime role membership in schema owner or migrator. Revoke PUBLIC 
 | Results and adjustments | `result_publications`, `result_adjustment_requests` and score/grade columns in `exam_attempts` | Admin-only after exam closure and complete grading; student has no direct result/grade access. Adjustment requester and approver must be different people. |
 | Staff/security | `staff_accounts`, `staff_role_assignments`, `roles`, `permissions`, `role_permissions`, `audit_events` | Runtime reads only what authentication/authorization requires; no student access. Audit append/read permissions are separated. |
 | Import staging | `data_import_batches`, `data_import_records`, `data_import_events` | Import manager and independent approver only; encrypted payloads are not exposed to ordinary staff or students. |
+| Rate-limit controls | `api_rate_limit_buckets` | Actor UUID/type only; RLS restricts each actor to their own buckets. API role has select/insert/update only; expiry cleanup is a separate restricted maintenance function. |
 | Demo metadata | `demo_dataset_registry` | Deployment/seed operator only; never treated as production identity source. |
 
 ## Required implementation sequence
