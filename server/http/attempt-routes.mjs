@@ -23,6 +23,7 @@ async function readJson(req, limit = 65536) {
 
 const statusFor = (code) => ({
   AUTHENTICATION_REQUIRED: 401,
+  MFA_REQUIRED: 403,
   INVALID_ACCESS_TOKEN: 401,
   ACCOUNT_INACTIVE_OR_UNLINKED: 403,
   FORBIDDEN: 403,
