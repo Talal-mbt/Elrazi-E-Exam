@@ -76,6 +76,7 @@ try {
   await client.query("DELETE FROM api_idempotency_records WHERE id = ANY($1::uuid[])", [records]);
   process.stdout.write("RLS integration checks passed: non-bypass role, actor isolation, write denial, missing-context denial, and actor-type isolation.\\n");
 } finally {
+  try { await client.query("ROLLBACK"); } catch { /* no open transaction */ }
   try { await client.query("RESET ROLE"); } catch { /* connection may be in aborted transaction */ }
   client.release();
   await pool.end();
