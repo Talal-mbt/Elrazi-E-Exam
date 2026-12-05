@@ -43,13 +43,12 @@ export function createApiRouteHandler({ authenticationService, attemptService, s
     const route = [
       { method: "GET", regex: /^\/v1\/me\/academic-profile$/, key: "profile" },
       { method: "GET", regex: /^\/v1\/me\/examinations$/, key: "examinations" },
-      { method: "GET", regex: /^\/v1\/me\/results$/, key: "results" },
       { method: "POST", regex: /^\/v1\/admin\/courses\/([0-9a-f-]{36})\/questions$/i, key: "question-create" },
       { method: "POST", regex: /^\/v1\/admin\/questions\/([0-9a-f-]{36})\/submit$/i, key: "question-submit" },
       { method: "POST", regex: /^\/v1\/admin\/questions\/([0-9a-f-]{36})\/approve$/i, key: "question-approve" },
       { method: "POST", regex: /^\/v1\/admin\/examinations$/, key: "exam-create" },
       { method: "POST", regex: /^\/v1\/admin\/examinations\/([0-9a-f-]{36})\/activate$/i, key: "exam-activate" },
-      { method: "POST", regex: /^\/v1\/admin\/examinations\/([0-9a-f-]{36})\/publish-results$/i, key: "result-publish" },
+      { method: "GET", regex: /^\/v1\/admin\/examinations\/([0-9a-f-]{36})\/results$/i, key: "admin-results" },
       { method: "POST", regex: /^\/v1\/admin\/identity-cases\/([0-9a-f-]{36})\/decision$/i, key: "identity-decision" }
     ].map(x => ({ ...x, match: path.match(x.regex) })).find(x => x.match);
     if (!route) return false;
