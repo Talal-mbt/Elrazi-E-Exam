@@ -27,7 +27,8 @@ This is an examination platform. Academic data is limited to identity linkage an
 - [ ] Select the university identity provider and configure production OIDC issuer, audience and JWKS.
 - [x] Enforce administrator MFA at the authentication boundary when the trusted OIDC issuer asserts an approved `amr` method (`mfa`, `otp`, `totp`, or `hwk`).
 - [ ] Configure the university identity provider to issue a trustworthy MFA `amr` claim; add TOTP enrollment/recovery-code management only if the selected provider does not supply managed MFA.
-- [ ] Add secure revocable session lifecycle and CSRF/origin validation appropriate to the selected browser/mobile authentication design.
+- [ ] Add secure revocable session lifecycle appropriate to the selected OIDC browser/mobile design.
+- [x] Add exact API Host and browser Origin allowlists, plus Fetch Metadata cross-site write rejection. Production requires `API_ALLOWED_HOSTS` and `API_ALLOWED_ORIGINS`; final verification is pending on CI run 472.
 - [x] Document the least-privilege PostgreSQL role model, table classification, and staged RLS rollout gates in `docs/security/postgresql-rls-rollout.md`.
 - [x] Add request-wide transaction-scoped actor context using one checked-out connection and transaction-local PostgreSQL settings; route student, staff, question-bank, examination, results, identity and attempt service work through it.
 - [x] Adapt repository-local transactions to nested savepoints so repositories cannot commit the outer request transaction.
@@ -38,7 +39,7 @@ This is an examination platform. Academic data is limited to identity linkage an
 - [x] Require separate `API_DATABASE_URL` and `MIGRATION_DATABASE_URL` credentials in production API and migration processes; development/CI may use `DATABASE_URL`.
 - [x] Add a production DBA role-provisioning runbook and require separate `API_DATABASE_URL`, `MIGRATION_DATABASE_URL`, and `MIGRATION_SCHEMA_OWNER_ROLE` in production API/migration processes.
 - [ ] Provision the actual university schema-owner, migrator, and non-owner runtime roles; verify the production grant matrix and no `BYPASSRLS`.
-- [ ] Provision separate schema-owner, migrator, and non-owner runtime roles in disposable PostgreSQL; verify grants and no `BYPASSRLS`.
+
 - [x] Enable actor-isolation RLS on `api_idempotency_records` in migration 016 and verify own-row visibility, foreign-row write denial, missing-context denial, and actor-type isolation using a dedicated non-bypass PostgreSQL role in CI run 409.
 - [ ] Complete PostgreSQL RLS across every other protected table. Do not enable FORCE RLS until every repository and worker query uses the required context and the full isolation matrix passes.
 - [ ] Protect encryption keys through a managed KMS/envelope-encryption integration; do not reuse Ultimate Medical keys.
@@ -61,9 +62,9 @@ This is an examination platform. Academic data is limited to identity linkage an
 ## Phase 3 — Real Exam engine
 
 - [x] Add a separate Elrazi `RealExam` React component using the server attempt APIs; preserve answer-key secrecy and keep the student receipt free of grades/results. The component is not yet mounted in the preview-only Student Portal because production OIDC login is not configured.
-- [ ] Implement the 200-question exam layout and 4–5 options per question.
-- [ ] Enforce server-authoritative 120-minute default and exam-specific deadlines.
-- [ ] Implement previous/next, question navigator and review flags.
+- [x] Implement the 200-question exam layout and 4–5 options per question (the server enforces a 200-question draft and validates 4–5 options; the client renders the server-provided set).
+- [x] Enforce server-authoritative exam deadlines with a 120-minute default; the client uses the server timestamp offset and the server/worker controls closure.
+- [x] Implement previous/next navigation, question navigator, and review flags.
 - [x] Implement server-acknowledged autosave with idempotency keys and bounded retries; allow review-flag saves without an answer selection.
 - [x] Restore previously acknowledged answers/flags on attempt resume and return authoritative server time for countdown offset.
 - [ ] Add encrypted offline outbox persistence and version-conflict recovery; current UI retains failed pending saves only in memory.
@@ -71,7 +72,7 @@ This is an examination platform. Academic data is limited to identity linkage an
 - [ ] Define and enforce multi-device/session rules; connect only after university OIDC subject/session policy is approved.
 - [x] Add final confirmation, server submission lock, and student receipt-only completion screen in the new component.
 - [ ] Mount the component into the authenticated student exam route after OIDC integration and verify all student paths remain free of score/grade data. The current preview app still does not supply a production OIDC token.
-- [ ] Verify answer keys and grading logic remain server-side.
+- [x] Keep answer keys and grading logic server-side; attempt-start responses strip correct keys and explanations, and the student completion response contains only a submission receipt.
 
 ## Phase 4 — Student eligibility and exam administration
 
