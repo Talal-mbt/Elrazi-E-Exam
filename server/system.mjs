@@ -62,7 +62,8 @@ export function createElraziSystem({ pool, tokenVerifier, env = process.env }) {
     questionService: services.questions,
     examinationService: services.examinations,
     resultService: services.results,
-    identityReviewService: services.identityReview
+    identityReviewService: services.identityReview,
+    serviceMode: "configured"
   });
   return { server, repositories, services };
 }
