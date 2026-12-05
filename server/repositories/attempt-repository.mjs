@@ -1,0 +1,221 @@
+/**
+ * Server-authoritative examination attempt lifecycle.
+ * The private question_snapshot contains answer keys and must never be returned to students.
+ */
+export function createAttemptRepository(pool) {
+  if (!pool || typeof pool.query !== "function" || typeof pool.connect !== "function") {
+    throw new TypeError("A PostgreSQL pool with query() and connect() is required.");
+  }
+
+  const fail = (code) => Object.assign(new Error(code), { code });
+
+  return {
+    async startAttempt({ studentId, examinationId, now = new Date() }) {
+      if (!studentId || !examinationId) throw new TypeError("studentId and examinationId are required.");
+      const client = await pool.connect();
+      try {
+        await client.query("BEGIN");
+        const examResult = await client.query(`
+          SELECT id, course_offering_id, title, question_count, duration_seconds,
+                 opens_at, closes_at, max_attempts, status
+          FROM examinations WHERE id = $1 FOR UPDATE
+        `, [examinationId]);
+        const exam = examResult.rows?.[0];
+        if (!exam) throw fail("EXAM_NOT_FOUND");
+        const instant = new Date(now);
+        if (exam.status !== "OPEN" && exam.status !== "SCHEDULED") throw fail("EXAM_NOT_OPEN");
+        if (exam.opens_at && instant < new Date(exam.opens_at)) throw fail("EXAM_NOT_OPEN");
+        if (exam.closes_at && instant >= new Date(exam.closes_at)) throw fail("EXAM_CLOSED");
+
+        const eligibility = await client.query(`
+          SELECT s.id
+          FROM students s
+          JOIN student_identity_profiles sip ON sip.student_id = s.id
+          JOIN course_registrations cr ON cr.student_id = s.id
+          JOIN examinations e ON e.course_offering_id = cr.course_offering_id
+          WHERE s.id = $1 AND e.id = $2
+            AND s.academic_status = 'ACTIVE'
+            AND sip.identity_verified_at IS NOT NULL
+            AND cr.status = 'REGISTERED'
+          LIMIT 1
+        `, [studentId, examinationId]);
+        if (!eligibility.rows?.length) throw fail("STUDENT_NOT_ELIGIBLE");
+
+        const countResult = await client.query(`
+          SELECT COUNT(*)::integer AS used
+          FROM exam_attempts
+          WHERE student_id = $1 AND examination_id = $2 AND status <> 'VOIDED'
+        `, [studentId, examinationId]);
+        const used = countResult.rows[0].used;
+        if (used >= exam.max_attempts) throw fail("ATTEMPTS_EXHAUSTED");
+
+        const questionsResult = await client.query(`
+          SELECT q.id, q.question_text, q.options, q.correct_option_key, q.explanation
+          FROM examination_question_sets eq
+          JOIN question_bank_questions q ON q.id = eq.question_id
+          WHERE eq.examination_id = $1 AND q.status = 'APPROVED'
+          ORDER BY COALESCE(eq.position, 2147483647), q.id
+          LIMIT $2
+        `, [examinationId, exam.question_count]);
+        if (questionsResult.rows?.length !== exam.question_count) throw fail("QUESTION_SET_INCOMPLETE");
+
+        const snapshot = questionsResult.rows.map((q, index) => ({
+          id: q.id,
+          position: index + 1,
+          stem: q.question_text,
+          options: q.options,
+          correctOptionKey: q.correct_option_key,
+          explanation: q.explanation ?? null
+        }));
+        const inserted = await client.query(`
+          INSERT INTO exam_attempts
+            (examination_id, student_id, attempt_number, status, started_at,
+             deadline_at, question_snapshot)
+          VALUES ($1, $2, $3, 'IN_PROGRESS', $4,
+                  LEAST($4::timestamptz + ($5 * interval '1 second'), COALESCE($6, $4::timestamptz + ($5 * interval '1 second'))),
+                  $7::jsonb)
+          RETURNING id, attempt_number, started_at, deadline_at, status
+        `, [examinationId, studentId, used + 1, instant.toISOString(),
+             exam.duration_seconds, exam.closes_at, JSON.stringify(snapshot)]);
+        const attempt = inserted.rows[0];
+        await client.query(`
+          INSERT INTO exam_attempt_events (attempt_id, event_type)
+          VALUES ($1, 'STARTED')
+        `, [attempt.id]);
+        await client.query("COMMIT");
+        return {
+          ...attempt,
+          examinationId,
+          title: exam.title,
+          questions: snapshot.map(({ correctOptionKey, explanation, ...safe }) => safe)
+        };
+      } catch (error) {
+        await client.query("ROLLBACK");
+        throw error;
+      } finally {
+        client.release();
+      }
+    },
+
+    async saveAnswer({ attemptId, studentId, questionId, selectedOptionKey, clientEventId = null, now = new Date() }) {
+      if (!attemptId || !studentId || !questionId || typeof selectedOptionKey !== "string") {
+        throw new TypeError("attemptId, studentId, questionId and selectedOptionKey are required.");
+      }
+      const result = await pool.query(`
+        WITH owned AS (
+          SELECT id, question_snapshot
+          FROM exam_attempts
+          WHERE id = $1 AND student_id = $2 AND status = 'IN_PROGRESS'
+            AND deadline_at > $6::timestamptz
+        ), valid_question AS (
+          SELECT o.id
+          FROM owned o
+          WHERE EXISTS (
+            SELECT 1 FROM jsonb_array_elements(o.question_snapshot) q
+            WHERE q->>'id' = $3
+              AND EXISTS (
+                SELECT 1 FROM jsonb_array_elements(q->'options') opt
+                WHERE COALESCE(opt->>'key', opt->>'id') = $4
+              )
+          )
+        )
+        INSERT INTO exam_answers (attempt_id, question_id, selected_option_key, saved_at)
+        SELECT $1, $3::uuid, $4, $6 FROM valid_question
+        ON CONFLICT (attempt_id, question_id)
+        DO UPDATE SET selected_option_key = EXCLUDED.selected_option_key, saved_at = EXCLUDED.saved_at
+        RETURNING attempt_id, question_id, selected_option_key, saved_at
+      `, [attemptId, studentId, questionId, selectedOptionKey, clientEventId, now]);
+      if (!result.rows?.length) throw failForAnswer("ANSWER_NOT_ACCEPTED");
+      if (clientEventId) {
+        await pool.query(`
+          INSERT INTO exam_attempt_events (attempt_id, event_type, client_event_id)
+          VALUES ($1, 'ANSWER_SAVED', $2)
+          ON CONFLICT (attempt_id, client_event_id) DO NOTHING
+        `, [attemptId, clientEventId]);
+      }
+      return result.rows[0];
+    },
+
+    async submitAttempt({ attemptId, studentId, now = new Date(), automatic = false }) {
+      const client = await pool.connect();
+      try {
+        await client.query("BEGIN");
+        const locked = await client.query(`
+          SELECT id, status, deadline_at, question_snapshot
+          FROM exam_attempts WHERE id = $1 AND student_id = $2 FOR UPDATE
+        `, [attemptId, studentId]);
+        const attempt = locked.rows?.[0];
+        if (!attempt) throw fail("ATTEMPT_NOT_FOUND");
+        if (attempt.status !== "IN_PROGRESS") throw fail("ATTEMPT_ALREADY_CLOSED");
+        const instant = new Date(now);
+        if (!automatic && instant >= new Date(attempt.deadline_at)) throw fail("ATTEMPT_DEADLINE_PASSED");
+        const answersResult = await client.query(
+          "SELECT question_id, selected_option_key FROM exam_answers WHERE attempt_id = $1",
+          [attemptId]
+        );
+        const submittedAnswers = Object.fromEntries(
+          answersResult.rows.map((answer) => [answer.question_id, answer.selected_option_key])
+        );
+        const status = automatic ? "AUTO_SUBMITTED" : "SUBMITTED";
+        await client.query(`
+          UPDATE exam_attempts SET status = $2, submitted_at = $3
+          WHERE id = $1
+        `, [attemptId, status, instant.toISOString()]);
+        await client.query(`
+          INSERT INTO exam_attempt_events (attempt_id, event_type)
+          VALUES ($1, $2)
+        `, [attemptId, automatic ? "AUTO_SUBMITTED" : "SUBMITTED"]);
+        await client.query("COMMIT");
+        return { attemptId, status, submittedAt: instant.toISOString(), submittedAnswers,
+          questionSnapshot: attempt.question_snapshot };
+      } catch (error) {
+        await client.query("ROLLBACK");
+        throw error;
+      } finally {
+        client.release();
+      }
+    },
+
+    async gradeSubmittedAttempt({ attemptId, gradedBy = null }) {
+      const client = await pool.connect();
+      try {
+        await client.query("BEGIN");
+        const locked = await client.query(`
+          SELECT id, status, question_snapshot FROM exam_attempts
+          WHERE id = $1 FOR UPDATE
+        `, [attemptId]);
+        const attempt = locked.rows?.[0];
+        if (!attempt) throw fail("ATTEMPT_NOT_FOUND");
+        if (!["SUBMITTED", "AUTO_SUBMITTED"].includes(attempt.status)) throw fail("ATTEMPT_NOT_READY_FOR_GRADING");
+        const answers = await client.query(
+          "SELECT question_id, selected_option_key FROM exam_answers WHERE attempt_id = $1",
+          [attemptId]
+        );
+        const answerMap = Object.fromEntries(answers.rows.map(x => [x.question_id, x.selected_option_key]));
+        let correct = 0;
+        for (const q of attempt.question_snapshot) if (answerMap[q.id] === q.correctOptionKey) correct++;
+        const score = correct * 0.5;
+        const grade = score >= 90 ? "A" : score >= 80 ? "B" : score >= 70 ? "C" : score >= 50 ? "D" : "F";
+        const updated = await client.query(`
+          UPDATE exam_attempts
+          SET status = 'GRADED', score = $2, grade = $3, graded_at = now()
+          WHERE id = $1
+          RETURNING id, score, grade, graded_at, status
+        `, [attemptId, score, grade]);
+        await client.query(`
+          INSERT INTO exam_attempt_events (attempt_id, event_type, metadata)
+          VALUES ($1, 'SUBMITTED', jsonb_build_object('grading', 'completed', 'graded_by', $2::text))
+        `, [attemptId, gradedBy]);
+        await client.query("COMMIT");
+        return { ...updated.rows[0], correctAnswers: correct, questionCount: attempt.question_snapshot.length };
+      } catch (error) {
+        await client.query("ROLLBACK");
+        throw error;
+      } finally {
+        client.release();
+      }
+    }
+  };
+}
+
+function failForAnswer(code) { return Object.assign(new Error(code), { code }); }
