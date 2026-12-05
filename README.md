@@ -90,8 +90,8 @@ This repository is not yet a production exam service. The following must be conf
 
 1. Select and configure the university-approved OIDC identity provider; implement its cryptographic verifier and provision student/staff identity links.
 2. Provision PostgreSQL, apply migrations in order, configure secrets, backups, monitoring, and private evidence storage.
-3. Wire the dependency-injected authentication, repositories, and services into protected HTTP routes; add rate limits, request validation, CSRF/origin policy where applicable, and operational audit logging.
-4. Complete question-bank authoring/review/import, exam configuration and randomization rules, student/admin screens, and academic data import.
+3. Connect the protected route composition root to a real PostgreSQL pool and verified OIDC token verifier; add rate limits, CSRF/origin policy where applicable, and operational monitoring.
+4. Complete bulk question-bank import, production student/admin screens, and verified academic data import.
 5. Complete secure document capture/OCR/liveness provider integration, human review UI, verified deletion worker, and retention policy.
 6. Run security review, accessibility/device tests, recovery tests, and load tests at the target concurrency before launch.
 
