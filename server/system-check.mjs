@@ -10,7 +10,7 @@ test("system composition wires repositories and protected services", () => {
   assert.equal(typeof system.services.authentication.authenticateAuthorizationHeader, "function");
   assert.equal(typeof system.services.attempts.start, "function");
   assert.equal(typeof system.services.identityReview.decide, "function");
-  assert.equal(typeof system.services.results.publish, "function");
+  assert.equal(typeof system.services.results.adminResults, "function");
 });
 
 test("system composition refuses missing database or OIDC verifier", () => {
