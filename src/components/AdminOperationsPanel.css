@@ -9,3 +9,15 @@
 .admin-operations-scope{padding:10px 13px;border-left:3px solid #b34b5b;border-radius:6px;background:#f8fafc;line-height:1.6}
 .admin-operations-empty,.admin-operations-error{padding:20px;border-radius:12px;line-height:1.7;box-shadow:0 4px 16px #183b5c08}
 @media(max-width:640px){.admin-operations-heading{padding:15px}.admin-operations-heading h2{font-size:20px}.admin-operations-selector{padding:12px}}
+
+
+.admin-operations{gap:18px}
+.admin-operations-heading{padding:24px;border:1px solid #e2eaf1;border-radius:15px;background:radial-gradient(circle at 100% 0,#eaf3fa,transparent 48%),#fff;box-shadow:0 8px 26px #163d5f08}
+.admin-operations-heading>div>span{font-size:10px;font-weight:800;letter-spacing:.16em}
+.admin-operations-heading h2{font-size:25px;letter-spacing:-.04em}
+.admin-operations-heading p{font-size:13px;line-height:1.7}
+.admin-operations-selector{padding:17px;border:1px solid #e3eaf1;border-radius:13px;background:#fff;box-shadow:0 5px 18px #173b5c06}
+.admin-operations-selector select{min-height:46px;border-radius:9px}
+.admin-operations-scope{border-left:3px solid #a9364b;border-radius:8px;background:#f5f8fb;padding:12px 15px}
+.admin-operations-empty,.admin-operations-error{border-radius:13px;line-height:1.8}
+@media(max-width:640px){.admin-operations-heading{padding:18px}.admin-operations-heading h2{font-size:21px}}
