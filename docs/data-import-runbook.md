@@ -21,6 +21,15 @@ A small fictitious academic hierarchy can be seeded only into a dedicated databa
 9. **Cut over.** Keep the demo environment separate. Enable the official dataset only after backup/restore has been tested, reconciliation is signed off, authentication is configured and the production environment is approved.
 10. **Retain and dispose.** Follow the university retention schedule for encrypted staging and source exports. Keep the minimal import audit trail; remove temporary files and keys according to the approved policy.
 
+## Blank templates
+
+- [Academic structure](import-templates/academic-structure.csv)
+- [Students](import-templates/students.csv)
+- [Course registrations](import-templates/course-registrations.csv)
+- [Question bank](import-templates/question-bank.csv)
+
+These files contain headers only. They are examples for preparing a mapping, not a declaration that the university uses these exact column names. The actual source export takes precedence after review with the registry owner.
+
 ## Canonical entities supported by the first validation pass
 
 - `ACADEMIC_STRUCTURE`: `COLLEGE`, `DEPARTMENT`, `PROGRAMME`, `COHORT`, `ACADEMIC_YEAR`, `SEMESTER`, `COURSE`. Rows use `record_type`, `code`, `name_ar`, `name_en`, and `parent_code` where required.
