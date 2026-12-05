@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import AdminOperationsPanel from "./components/AdminOperationsPanel";
 import StudentOperationsPortal from "./components/StudentOperationsPortal";
 import { hasApiAccessToken } from "./lib/api";
+import { appRouteHash, resolveAppRoute } from "./lib/route-map";
 
 type Section = "Overview" | "Students" | "Academic Structure" | "Identity Review" | "Question Bank" | "Examinations" | "Results Review" | "Staff & Roles" | "Audit Log" | "Settings";
 type Student = { id: string; name: string; number: string; college: string; year: string; status: "Active" | "Pending" | "Suspended"; batch: string };
@@ -63,18 +64,13 @@ function PreviewNotice() { return <div className="demo-strip"><span>DEMO ENVIRON
 function Status({ children }: { children: string }) { return <span className={"status-pill " + children.toLowerCase().replaceAll(" ", "-")}>{children}</span>; }
 
 function getInitialView(): "student" | "admin" | "exam" {
-  const requested = new URLSearchParams(window.location.search).get("view");
-  return requested === "admin" || requested === "exam" ? requested : "student";
+  return resolveAppRoute(window.location.hash, window.location.search).surface;
 }
-function updatePreviewView(view: "student" | "admin" | "exam") {
-  const url = new URL(window.location.href);
-  url.searchParams.set("view", view);
-  if (view !== "admin") url.searchParams.delete("section");
-  window.history.replaceState({}, "", url);
+function updatePreviewView(view: "student" | "admin" | "exam", section?: Section) {
+  window.location.hash = appRouteHash(view, section);
 }
 function getInitialAdminSection(): Section {
-  const requested = new URLSearchParams(window.location.search).get("section");
-  return menu.find(item => item.section === requested)?.section ?? "Overview";
+  return resolveAppRoute(window.location.hash, window.location.search).adminSection;
 }
 
 export default function App() {
@@ -82,10 +78,7 @@ export default function App() {
   const [adminSection, setAdminSection] = useState<Section>(() => getInitialAdminSection());
   function navigateAdminSection(section: Section) {
     setAdminSection(section);
-    const url = new URL(window.location.href);
-    url.searchParams.set("view", "admin");
-    url.searchParams.set("section", section);
-    window.history.replaceState({}, "", url);
+    updatePreviewView("admin", section);
   }
   const [students, setStudents] = useState(initialStudents);
   const [questions, setQuestions] = useState(initialQuestions);
@@ -105,6 +98,20 @@ export default function App() {
   const [identityStatus, setIdentityStatus] = useState(["Pending review", "Pending review"]);
   const [published, setPublished] = useState(false);
   const [examMode, setExamMode] = useState(() => getInitialView() === "exam");
+  useEffect(() => {
+    const syncRoute = () => {
+      const route = resolveAppRoute(window.location.hash, window.location.search);
+      setSurface(route.surface === "admin" ? "admin" : "student");
+      setAdminSection(route.adminSection);
+      setExamMode(route.surface === "exam");
+    };
+    window.addEventListener("hashchange", syncRoute);
+    window.addEventListener("popstate", syncRoute);
+    return () => {
+      window.removeEventListener("hashchange", syncRoute);
+      window.removeEventListener("popstate", syncRoute);
+    };
+  }, []);
   const filteredStudents = useMemo(() => students.filter(s => [s.name, s.number, s.college, s.batch].join(" ").toLowerCase().includes(search.toLowerCase()) && (studentCollegeFilter === "All faculties" || s.college === studentCollegeFilter) && (studentYearFilter === "All years" || s.year === studentYearFilter) && (studentStatusFilter === "All statuses" || s.status === studentStatusFilter)), [students, search, studentCollegeFilter, studentYearFilter, studentStatusFilter]);
   const studentPageCount = Math.max(1, Math.ceil(filteredStudents.length / studentPageSize));
   const visibleStudents = useMemo(() => filteredStudents.slice((studentPage - 1) * studentPageSize, studentPage * studentPageSize), [filteredStudents, studentPage, studentPageSize]);
@@ -271,10 +278,21 @@ function ExamForm({onClose,onSave}:{onClose:()=>void;onSave:(e:Exam)=>void}) {
   </form></div>;
 }
 function StudentPortal({onAdmin,onStartExam}:{onAdmin:()=>void;onStartExam:()=>void}) {
-  const [active,setActive]=useState("Overview");
+  const routeToTab = (page: string) => page === "examinations" ? "Examinations" : page === "notifications" ? "Notifications" : "Overview";
+  const [active,setActive]=useState(() => routeToTab(resolveAppRoute(window.location.hash, window.location.search).studentPage));
   const [notice,setNotice]=useState("");
   const nav=["Overview","Examinations","Notifications"];
-  return <main className="student-app"><PreviewNotice/><header className="student-top"><Logo/><div className="student-top-right"><span className="student-state">DEMO STUDENT SESSION</span><button className="outline-btn" onClick={onAdmin}>Control Center ↗</button></div></header><section className="student-welcome"><div><span className="eyebrow">STUDENT PORTAL</span><h1>Welcome back, Demo Student MED 2022 0001</h1><p>Your assigned examination services.</p></div><div className="student-id"><span>STUDENT NUMBER</span><b>DEMO-MED-2022-0001</b><small>Identity: Approved (sample)</small></div></section><div className="student-layout"><aside className="student-nav"><div className="student-avatar">DS</div><b>Demo Student MED 2022 0001</b><small>Medicine · Fifth Year</small>{nav.map((n,i)=><button key={n} className={active===n?"active":""} onClick={()=>setActive(n)}><span>{["⌂","▤","♧"][i]}</span>{n}</button>)}</aside><section className="student-content">{notice&&<div className="toast">{notice}</div>}{active==="Overview"&&<><div className="student-metrics"><div><small>Academic year</small><b>Fifth Year</b></div><div><small>Current semester</small><b>Semester 1</b></div><div><small>Registered courses</small><b>6 courses</b></div></div><div className="student-panels"><section className="panel"><h2>Upcoming examinations</h2><div className="list-row"><div className="list-icon">▤</div><div className="list-grow"><b>Obs and Gyne · Final Examination</b><small>12 December 2026 · 09:00 · 2 hours</small></div><Status>Scheduled</Status></div><button className="primary-btn" onClick={()=>setActive("Examinations")}>View examination details</button></section><section className="panel"><h2>Academic profile</h2><div className="profile-lines"><div><span>College</span><b>Medicine</b></div><div><span>Programme</span><b>MBBS</b></div><div><span>Batch</span><b>2022</b></div><div><span>Academic status</span><b>Active</b></div></div></section></div></>}{active==="Examinations"&&<section className="panel"><h2>My examinations</h2><div className="list-row"><div className="list-icon">▤</div><div className="list-grow"><b>Obs and Gyne · Final Examination</b><small>12 December 2026 · 09:00 · 200 questions · 2 hours</small></div><Status>Scheduled</Status><button className="outline-btn" onClick={()=>setNotice("This examination is a demonstration. Production eligibility will be checked by the server.")}>Details</button></div><div className="panel-note">The real exam start button appears only when identity, academic enrollment, exam assignment, availability and attempt limits are verified by the server.</div><button className="primary-btn" onClick={onStartExam}>Open exam interface preview</button></section>}{active==="Notifications"&&<section className="panel"><h2>Notifications</h2><div className="list-row"><div className="list-icon">♧</div><div className="list-grow"><b>Welcome to Elrazi Student Portal</b><small>Preview notification · Today</small></div></div></section>}</section></div></main>;
+  useEffect(() => {
+    const syncStudentTab = () => setActive(routeToTab(resolveAppRoute(window.location.hash, window.location.search).studentPage));
+    window.addEventListener("hashchange", syncStudentTab);
+    return () => window.removeEventListener("hashchange", syncStudentTab);
+  }, []);
+  const navigateStudentTab = (tab: string) => {
+    setActive(tab);
+    const page = tab === "Examinations" ? "examinations" : tab === "Notifications" ? "notifications" : "dashboard";
+    window.location.hash = appRouteHash("student", undefined, page);
+  };
+  return <main className="student-app"><PreviewNotice/><header className="student-top"><Logo/><div className="student-top-right"><span className="student-state">DEMO STUDENT SESSION</span><button className="outline-btn" onClick={onAdmin}>Control Center ↗</button></div></header><section className="student-welcome"><div><span className="eyebrow">STUDENT PORTAL</span><h1>Welcome back, Demo Student MED 2022 0001</h1><p>Your assigned examination services.</p></div><div className="student-id"><span>STUDENT NUMBER</span><b>DEMO-MED-2022-0001</b><small>Identity: Approved (sample)</small></div></section><div className="student-layout"><aside className="student-nav"><div className="student-avatar">DS</div><b>Demo Student MED 2022 0001</b><small>Medicine · Fifth Year</small>{nav.map((n,i)=><button key={n} className={active===n?"active":""} onClick={()=>navigateStudentTab(n)}><span>{["⌂","▤","♧"][i]}</span>{n}</button>)}</aside><section className="student-content">{notice&&<div className="toast">{notice}</div>}{active==="Overview"&&<><div className="student-metrics"><div><small>Academic year</small><b>Fifth Year</b></div><div><small>Current semester</small><b>Semester 1</b></div><div><small>Registered courses</small><b>6 courses</b></div></div><div className="student-panels"><section className="panel"><h2>Upcoming examinations</h2><div className="list-row"><div className="list-icon">▤</div><div className="list-grow"><b>Obs and Gyne · Final Examination</b><small>12 December 2026 · 09:00 · 2 hours</small></div><Status>Scheduled</Status></div><button className="primary-btn" onClick={()=>navigateStudentTab("Examinations")}>View examination details</button></section><section className="panel"><h2>Academic profile</h2><div className="profile-lines"><div><span>College</span><b>Medicine</b></div><div><span>Programme</span><b>MBBS</b></div><div><span>Batch</span><b>2022</b></div><div><span>Academic status</span><b>Active</b></div></div></section></div></>}{active==="Examinations"&&<section className="panel"><h2>My examinations</h2><div className="list-row"><div className="list-icon">▤</div><div className="list-grow"><b>Obs and Gyne · Final Examination</b><small>12 December 2026 · 09:00 · 200 questions · 2 hours</small></div><Status>Scheduled</Status><button className="outline-btn" onClick={()=>setNotice("This examination is a demonstration. Production eligibility will be checked by the server.")}>Details</button></div><div className="panel-note">The real exam start button appears only when identity, academic enrollment, exam assignment, availability and attempt limits are verified by the server.</div><button className="primary-btn" onClick={onStartExam}>Open exam interface preview</button></section>}{active==="Notifications"&&<section className="panel"><h2>Notifications</h2><div className="list-row"><div className="list-icon">♧</div><div className="list-grow"><b>Welcome to Elrazi Student Portal</b><small>Preview notification · Today</small></div></div></section>}</section></div></main>;
 }
 function ExamPreview({onExit}:{onExit:()=>void}) {
   const [question,setQuestion]=useState(1); const [answers,setAnswers]=useState<Record<number,string>>({}); const [flagged,setFlagged]=useState<number[]>([]); const [remaining,setRemaining]=useState(7200); const [submitted,setSubmitted]=useState(false);
