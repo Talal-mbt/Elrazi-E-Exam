@@ -15,6 +15,18 @@ export function createExaminationRepository(pool) {
       `, [courseOfferingId]);
       return result.rows?.[0] ?? null;
     },
+    async getOfferingScopeForExam({ examinationId }) {
+      const result = await pool.query(`
+        SELECT d.college_id, d.id AS department_id
+        FROM examinations e
+        JOIN course_offerings co ON co.id = e.course_offering_id
+        JOIN courses c ON c.id = co.course_id
+        JOIN programmes p ON p.id = c.programme_id
+        JOIN departments d ON d.id = p.department_id
+        WHERE e.id = $1
+      `, [examinationId]);
+      return result.rows?.[0] ?? null;
+    },
     async createDraft({ createdBy, draft }) {
       const checked = validateExamDraft(draft);
       if (!checked.valid) throw Object.assign(new Error("INVALID_EXAM_DRAFT"), { code: "INVALID_EXAM_DRAFT", details: checked.errors });
