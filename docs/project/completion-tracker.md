@@ -28,7 +28,7 @@ This is an examination platform. Academic data is limited to identity linkage an
 - [x] Enforce administrator MFA at the authentication boundary when the trusted OIDC issuer asserts an approved `amr` method (`mfa`, `otp`, `totp`, or `hwk`).
 - [ ] Configure the university identity provider to issue a trustworthy MFA `amr` claim; add TOTP enrollment/recovery-code management only if the selected provider does not supply managed MFA.
 - [ ] Add secure revocable session lifecycle appropriate to the selected OIDC browser/mobile design.
-- [x] Add exact API Host and browser Origin allowlists, plus Fetch Metadata cross-site write rejection. Production requires `API_ALLOWED_HOSTS` and `API_ALLOWED_ORIGINS`; final verification is pending on CI run 472.
+- [x] Add exact API Host and browser Origin allowlists, plus Fetch Metadata cross-site write rejection. Production requires `API_ALLOWED_HOSTS` and `API_ALLOWED_ORIGINS`; CI run 472 passed web and PostgreSQL checks.
 - [x] Document the least-privilege PostgreSQL role model, table classification, and staged RLS rollout gates in `docs/security/postgresql-rls-rollout.md`.
 - [x] Add request-wide transaction-scoped actor context using one checked-out connection and transaction-local PostgreSQL settings; route student, staff, question-bank, examination, results, identity and attempt service work through it.
 - [x] Adapt repository-local transactions to nested savepoints so repositories cannot commit the outer request transaction.
