@@ -49,6 +49,7 @@ export function createApiRouteHandler({ authenticationService, attemptService, s
       { method: "POST", regex: /^\/v1\/admin\/examinations$/, key: "exam-create" },
       { method: "POST", regex: /^\/v1\/admin\/examinations\/([0-9a-f-]{36})\/activate$/i, key: "exam-activate" },
       { method: "GET", regex: /^\/v1\/admin\/examinations\/([0-9a-f-]{36})\/results$/i, key: "admin-results" },
+      { method: "GET", regex: /^\/v1\/admin\/courses\/([0-9a-f-]{36})\/questions$/i, key: "question-list" },
       { method: "POST", regex: /^\/v1\/admin\/identity-cases\/([0-9a-f-]{36})\/decision$/i, key: "identity-decision" }
     ].map(x => ({ ...x, match: path.match(x.regex) })).find(x => x.match);
     if (!route) return false;
@@ -64,6 +65,7 @@ export function createApiRouteHandler({ authenticationService, attemptService, s
       switch (route.key) {
         case "profile": result = await studentPortalService.profile({ principal }); break;
         case "examinations": result = await studentPortalService.examinations({ principal }); break;
+        case "question-list": result = await questionService.list({ principal, courseId: route.match[1], limit: Number(url.searchParams.get("limit") ?? 50), offset: Number(url.searchParams.get("offset") ?? 0) }); break;
         case "question-create": result = await questionService.create({ principal, courseId: route.match[1], draft: data }); break;
         case "question-submit": result = await questionService.submit({ principal, questionId: route.match[1] }); break;
         case "question-approve": result = await questionService.approve({ principal, questionId: route.match[1] }); break;
