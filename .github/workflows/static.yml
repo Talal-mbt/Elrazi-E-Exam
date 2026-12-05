@@ -45,6 +45,16 @@ jobs:
               bundle.extract("elrazi-campus-12k.webp", assets)
           shutil.copy2(assets / "elrazi-campus-8k.webp", assets / "elrazi-campus.webp")
           print("Activated 8192x4603 campus background; retained 12288x6904 master.")
+          import base64
+          photo = base64.b64encode((assets / "elrazi-campus-8k.webp").read_bytes()).decode("ascii")
+          logo = base64.b64encode((assets / "elrazi-logo.webp").read_bytes()).decode("ascii")
+          svg = f'''<svg xmlns="http://www.w3.org/2000/svg" width="1536" height="863" viewBox="0 0 1536 863">
+          <image x="0" y="0" width="1536" height="863" href="data:image/webp;base64,{photo}" preserveAspectRatio="xMidYMid slice"/>
+          <rect x="1110" y="42" width="370" height="116" rx="18" fill="#fff" fill-opacity=".94" stroke="#fff" stroke-width="3"/>
+          <image x="1128" y="54" width="334" height="92" href="data:image/webp;base64,{logo}" preserveAspectRatio="xMidYMid meet"/>
+          </svg>'''
+          (assets / "elrazi-campus-brand.svg").write_text(svg, encoding="utf-8")
+          print("Built self-contained campus + logo SVG from 8K photo; retained 12K master.")
           PY
       - name: Install dependencies
         run: npm install --no-audit --no-fund
