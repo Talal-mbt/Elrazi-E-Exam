@@ -49,7 +49,8 @@ export function createApiRouteHandler({ authenticationService, attemptService, s
       { method: "POST", regex: /^\/v1\/admin\/questions\/([0-9a-f-]{36})\/approve$/i, key: "question-approve" },
       { method: "POST", regex: /^\/v1\/admin\/examinations$/, key: "exam-create" },
       { method: "POST", regex: /^\/v1\/admin\/examinations\/([0-9a-f-]{36})\/activate$/i, key: "exam-activate" },
-      { method: "POST", regex: /^\/v1\/admin\/examinations\/([0-9a-f-]{36})\/publish-results$/i, key: "result-publish" }
+      { method: "POST", regex: /^\/v1\/admin\/examinations\/([0-9a-f-]{36})\/publish-results$/i, key: "result-publish" },
+      { method: "POST", regex: /^\\/v1\\/admin\\/identity-cases\\/([0-9a-f-]{36})\\/decision$/i, key: "identity-decision" }
     ].map(x => ({ ...x, match: path.match(x.regex) })).find(x => x.match);
     if (!route) return false;
     if (req.method !== route.method) {
