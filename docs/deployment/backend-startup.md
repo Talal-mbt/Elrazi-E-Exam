@@ -39,3 +39,8 @@ Migrations are intentionally not run automatically by API startup. Apply them as
 - The university must confirm issuer, audience, signing algorithm, token type, and account-subject mapping before OIDC integration can be accepted.
 - A successful CI run proves automated checks only; it does not prove live provider connectivity or 20,000-user capacity.
 - Do not load real student or identity-document data until KMS-backed import encryption, private evidence storage, reviewer access controls, and retention/deletion policy are configured and tested.
+
+
+## Authentication verifier security gate
+
+The repository currently contains a narrowly scoped in-house RS256/JWKS verifier so the composition path can be exercised. It has automated negative-claim and key-validation tests, but it is not a certified OIDC implementation and has not undergone an independent security review. Before production, replace it with a maintained JOSE/OIDC library where practical, or obtain a documented independent review and provider interoperability test. Validate access-token versus ID-token semantics, issuer discovery, JWKS rotation, clock skew, and the exact university subject-to-account mapping. Never accept a token merely because its signature is valid.
