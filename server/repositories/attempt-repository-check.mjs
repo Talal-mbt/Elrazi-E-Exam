@@ -108,3 +108,33 @@ test("starting again resumes the existing active attempt without exposing answer
   assert.equal(calls.some(sql => sql.includes("INSERT INTO exam_attempts")), false);
   assert.ok(calls.includes("COMMIT"));
 });
+
+
+test("repeated submission returns the original submission instead of changing state", async () => {
+  const calls = [];
+  const client = {
+    async query(sql) {
+      calls.push(sql);
+      if (sql.includes("SELECT id, status, deadline_at, submitted_at, question_snapshot")) {
+        return { rows: [{
+          id: "attempt-1", status: "SUBMITTED",
+          deadline_at: "2026-12-05T12:00:00.000Z",
+          submitted_at: "2026-12-05T11:30:00.000Z",
+          question_snapshot: []
+        }] };
+      }
+      return { rows: [] };
+    },
+    release() {}
+  };
+  const repo = createAttemptRepository({ connect: async () => client });
+  const result = await repo.submitAttempt({
+    attemptId: "attempt-1", studentId: "student-1",
+    now: new Date("2026-12-05T11:45:00.000Z")
+  });
+  assert.equal(result.alreadySubmitted, true);
+  assert.equal(result.status, "SUBMITTED");
+  assert.equal(result.submittedAt, "2026-12-05T11:30:00.000Z");
+  assert.ok(calls.includes("COMMIT"));
+  assert.equal(calls.some(sql => sql.includes("UPDATE exam_attempts")), false);
+});
