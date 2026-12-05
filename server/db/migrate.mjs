@@ -22,11 +22,17 @@ export const MIGRATIONS = [
 
 const checksum = (content) => createHash("sha256").update(content).digest("hex");
 
-export async function applyMigrations({ pool, loadMigration = (path) => readFile(new URL(path, import.meta.url), "utf8") }) {
+export async function applyMigrations({ pool, loadMigration = (path) => readFile(new URL(path, import.meta.url), "utf8"), ownerRole = null }) {
   if (!pool || typeof pool.connect !== "function") throw new TypeError("A PostgreSQL pool is required.");
   const client = await pool.connect();
   const applied = [];
   try {
+    if (ownerRole != null) {
+      if (typeof ownerRole !== "string" || !/^[a-z_][a-z0-9_]{0,62}$/.test(ownerRole)) {
+        throw new TypeError("ownerRole must be a safe PostgreSQL role identifier.");
+      }
+      await client.query(`SET ROLE "${ownerRole}"`);
+    }
     await client.query("SELECT pg_advisory_lock(hashtext($1))", ["elrazi-e-exam-schema-migrations"]);
     await client.query(`
       CREATE TABLE IF NOT EXISTS public.schema_migrations (
