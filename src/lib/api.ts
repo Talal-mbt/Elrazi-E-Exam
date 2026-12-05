@@ -52,7 +52,7 @@ export type StartedAttempt = {
 export type SavedAttemptAnswer = {
   attempt_id: string;
   question_id: string;
-  selected_option_key: string;
+  selected_option_key: string | null;
   is_flagged: boolean;
   saved_at: string;
 };
