@@ -1,13 +1,19 @@
 export type Grade = "A" | "B" | "C" | "D" | "F";
 
-export function calculateScore(correctAnswers: number, questionCount = 200): number {
+const QUESTIONS_PER_EXAM = 200;
+const MARKS_PER_CORRECT_ANSWER = 0.5;
+
+export function calculateScore(correctAnswers: number, questionCount = QUESTIONS_PER_EXAM): number {
   if (!Number.isInteger(correctAnswers) || !Number.isInteger(questionCount)) {
     throw new TypeError("Question counts must be whole numbers.");
   }
-  if (questionCount < 1 || correctAnswers < 0 || correctAnswers > questionCount) {
+  if (questionCount !== QUESTIONS_PER_EXAM) {
+    throw new RangeError("Elrazi standard examinations contain exactly 200 questions.");
+  }
+  if (correctAnswers < 0 || correctAnswers > questionCount) {
     throw new RangeError("Correct answers must be between zero and the question count.");
   }
-  return Math.round((correctAnswers * (100 / questionCount / 2)) * 10) / 10;
+  return correctAnswers * MARKS_PER_CORRECT_ANSWER;
 }
 
 export function gradeForScore(score: number): Grade {
