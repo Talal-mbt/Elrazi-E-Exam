@@ -76,6 +76,9 @@ export function setApiAccessToken(token: string | null) {
 export function clearApiAccessToken() {
   accessToken = null;
 }
+export function hasApiAccessToken() {
+  return accessToken !== null;
+}
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
