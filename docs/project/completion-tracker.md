@@ -183,3 +183,11 @@ The repository currently contains demo/preview UI and service foundations. It is
 - [ ] Add staff MFA enrollment and recovery lifecycle, connect the university-approved KMS adapter, add pre-authentication IP/account throttling, and run PostgreSQL identity/session integration tests under the restricted runtime role.
 - [ ] Add authorized student/staff account provisioning and the one-time initial-super-administrator bootstrap procedure; no default credentials may be committed.
 - [x] Replaced the active API composition with first-party local identity accounts; cookie/CSRF and password-change route tests pass. OIDC verifier utilities remain isolated and are not the active login path.
+
+
+## Latest verification — 2026-12-05
+
+- [x] CI run 47571700753 passed TypeScript checks, unit tests, API/auth route tests, production build, all database migrations, synthetic 12,000-student database verification and actor-scoped PostgreSQL RLS.
+- [x] GitHub Pages Preview run 47571696259 completed successfully.
+- [ ] Browser-based visual review of the desktop sign-in, password-change and authenticated portal layouts remains pending.
+- [ ] GitHub Pages is a static preview only; the API, database, KMS and verified university identity records are not deployed there.
