@@ -56,3 +56,8 @@ The repository now contains a row validator, permission-gated import service, tr
 The import encryption service now has a KMS-neutral envelope provider contract in `server/security/envelope-encryption-provider.mjs`. It uses a fresh 256-bit data-encryption key per row, AES-256-GCM with a 96-bit nonce and authenticated context, and stores the wrapped data key inside a versioned binary envelope in the existing ciphertext column. Decryption requires the same context. Row fingerprints use a separate KMS-backed HMAC-SHA-256 key alias and are deterministic only within the same purpose/entity/mapping context.
 
 This is an adapter boundary, not a live KMS integration. A cloud-specific adapter must implement `generateDataKey`, `decryptDataKey`, and `hmacSha256`, enforce key policies and encryption context, support key rotation/versioning, and be tested against the chosen provider. Until that adapter and its managed keys are configured, the import service must remain disabled and fail closed. Never substitute a local development key in a deployed environment.
+
+
+## Independent batch review
+
+Migration `010-import-review-approval` adds explicit `APPROVED` and `REJECTED` states. Approval requires a separate `data.import.approve` permission, a different staff member from the batch creator, a fully validated batch with zero invalid rows, and a transactional row lock plus audit event. Rejection requires a reason and is audited. This is a backend workflow foundation; it is not yet exposed as a production route or connected to an official registry approval process.
