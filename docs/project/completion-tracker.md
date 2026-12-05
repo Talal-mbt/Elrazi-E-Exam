@@ -32,6 +32,17 @@ This is an examination platform. Academic data is limited to identity linkage an
 - [x] Run 371 at commit `65fd72a`: both `web-checks` and `demo-database-check` completed successfully, including migrations, synthetic seed, and 12,000-student database verification.
 - [x] Run 375 for the staff-MFA implementation completed successfully: web checks, typecheck, unit/API tests, build, migrations, synthetic seed, and 12,000-student database verification all passed.
 
+## Synthetic demo implementation — 2026-12-05
+
+- [x] Added a separate in-memory demo workflow simulator; it refuses production mode and requires explicit `ELRAZI_DEMO_MODE=true` plus `ELRAZI_DEMO_SEED_CONFIRM=CONFIRM_DEMO_ONLY`.
+- [x] Added role-scoped demo actors for administrator, reviewer, author, invigilator and student workflows. The simulator is separate from production PostgreSQL, identity accounts, sessions, KMS and import storage.
+- [x] Added synthetic student staging/validation/commit, identity review, question authoring and independent approval, exam creation/publish/close, student attempt/answer/submit, server-side demo grading, post-close results, audited CSV export and demo reset.
+- [x] Student exam payloads omit answer keys and explanations; result access remains role-gated and is blocked until all submitted attempts are graded.
+- [x] Added an end-to-end Node test suite and included `npm run test:demo-workspace` in CI.
+- [x] Documented safety gates and later cutover in `docs/demo-workspace.md` and README.
+- [ ] The simulator is not yet mounted as a browser-facing demo API or authenticated Control Center data source. GitHub Pages remains static-only; this server module must not be exposed publicly.
+- [ ] CI for this new increment is pending. Do not mark the demo simulator verified until its new workflow run passes.
+
 ## Phase 1 — Security and technical foundation
 
 - [x] Document threat model and security baseline.
