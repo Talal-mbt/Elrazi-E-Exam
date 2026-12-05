@@ -262,6 +262,39 @@ export function createAttemptRepository(pool) {
       }
     },
 
+    async autoSubmitExpiredAttempts({ now = new Date(), batchSize = 100 } = {}) {
+      if (!Number.isInteger(batchSize) || batchSize < 1 || batchSize > 1000) throw new RangeError("batchSize must be between 1 and 1000.");
+      const client = await pool.connect();
+      try {
+        await client.query("BEGIN");
+        const expired = await client.query(`
+          WITH due AS (
+            SELECT id FROM exam_attempts
+            WHERE status = 'IN_PROGRESS' AND deadline_at <= $1::timestamptz
+            ORDER BY deadline_at
+            FOR UPDATE SKIP LOCKED
+            LIMIT $2
+          )
+          UPDATE exam_attempts a
+          SET status = 'AUTO_SUBMITTED', submitted_at = $1::timestamptz
+          FROM due
+          WHERE a.id = due.id
+          RETURNING a.id
+        `, [new Date(now).toISOString(), batchSize]);
+        for (const row of expired.rows ?? []) {
+          await client.query(`
+            INSERT INTO exam_attempt_events (attempt_id, event_type)
+            VALUES ($1, 'AUTO_SUBMITTED')
+          `, [row.id]);
+        }
+        await client.query("COMMIT");
+        return (expired.rows ?? []).map(row => row.id);
+      } catch (error) {
+        await client.query("ROLLBACK");
+        throw error;
+      } finally { client.release(); }
+    },
+
     async gradeSubmittedAttempt({ attemptId, gradedBy = null }) {
       const client = await pool.connect();
       try {
