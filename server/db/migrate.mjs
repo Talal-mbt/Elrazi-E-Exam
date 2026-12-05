@@ -16,7 +16,8 @@ export const MIGRATIONS = [
   ["012-programme-specializations-and-curricula", "../../docs/architecture/012-programme-specializations-and-curricula.sql"],
   ["013-student-registration-and-lifecycle", "../../docs/architecture/013-student-registration-and-lifecycle.sql"],
   ["014-admin-only-results", "../../docs/architecture/014-admin-only-results.sql"],
-  ["015-transaction-context-functions", "../../docs/architecture/015-transaction-context-functions.sql"]
+  ["015-transaction-context-functions", "../../docs/architecture/015-transaction-context-functions.sql"],
+  ["016-idempotency-actor-rls", "../../docs/architecture/016-idempotency-actor-rls.sql"]
 ];
 
 const checksum = (content) => createHash("sha256").update(content).digest("hex");
