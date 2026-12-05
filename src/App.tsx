@@ -160,7 +160,7 @@ function StudentForm({onClose,onSave,initialStudent}:{onClose:()=>void;onSave:(s
     <div className="form-grid"><label>College<select value={college} onChange={e=>setCollege(e.target.value)}><option>Medicine</option><option>Dentistry</option><option>Pharmacy</option><option>Medical Laboratory Sciences</option><option>Information Technology</option><option>Business Administration</option><option>Medical Radiologic Sciences</option><option>Dental Technology</option></select></label><label>Academic year<select value={year} onChange={e=>setYear(e.target.value)}>{["First","Second","Third","Fourth","Fifth"].map(y=><option key={y}>{y}</option>)}</select></label></div>
     <label>Admission batch<input required value={batch} onChange={e=>setBatch(e.target.value)} placeholder="e.g. 2026"/></label>
     <label>Academic status<select value={status} onChange={e=>setStatus(e.target.value as Student["status"])}><option>Pending</option><option>Active</option><option>Suspended</option></select></label>
-    <div className="identity-warning">Preview only. Production provisioning must link the verified identity to the official registrar record before enabling exam eligibility. Production provisioning must link the verified identity to the official registrar record before enabling exam eligibility.</div>
+    <div className="identity-warning">Preview only. Production provisioning must link the verified identity to the official registrar record before enabling exam eligibility.</div>
     <div className="modal-actions"><button type="button" className="outline-btn" onClick={onClose}>Cancel</button><button type="submit" className="primary-btn">{initialStudent?"Save changes":"Save preview record"}</button></div>
   </form></div>;
 }
