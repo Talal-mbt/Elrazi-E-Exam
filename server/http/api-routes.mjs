@@ -24,6 +24,7 @@ const statusFor = (code) => ({
   COURSE_OFFERING_NOT_FOUND: 404, STUDENT_NOT_FOUND: 404,
   INVALID_JSON: 400, PAYLOAD_TOO_LARGE: 413,
   QUESTION_NOT_SUBMITTABLE: 409, QUESTION_NOT_REVIEWABLE: 409,
+  QUESTION_NOT_EDITABLE: 409, QUESTION_DUPLICATE: 409, QUESTION_ALREADY_RETIRED: 409,
   SELF_APPROVAL_NOT_ALLOWED: 409, INVALID_QUESTION_DRAFT: 422,
   INVALID_EXAM_DRAFT: 422, QUESTION_SET_INVALID: 422,
   QUESTION_SET_INCOMPLETE: 409, EXAM_NOT_DRAFT: 409,
@@ -62,7 +63,7 @@ export function createApiRouteHandler({ authenticationService, attemptService, s
     }
     try {
       const principal = await authenticationService.authenticateAuthorizationHeader(req.headers?.authorization);
-      const data = route.method === "POST" ? await body(req) : {};
+      const data = route.method !== "GET" ? await body(req) : {};
       const execute = async () => {
       let result;
       switch (route.key) {
@@ -70,6 +71,8 @@ export function createApiRouteHandler({ authenticationService, attemptService, s
         case "examinations": result = await studentPortalService.examinations({ principal }); break;
         case "question-list": result = await questionService.list({ principal, courseId: route.match[1], limit: Number(url.searchParams.get("limit") ?? 50), offset: Number(url.searchParams.get("offset") ?? 0) }); break;
         case "question-create": result = await questionService.create({ principal, courseId: route.match[1], draft: data }); break;
+        case "question-update": result = await questionService.updateDraft({ principal, questionId: route.match[1], draft: data, reason: data.reason }); break;
+        case "question-retire": result = await questionService.retire({ principal, questionId: route.match[1], reason: data.reason }); break;
         case "question-submit": result = await questionService.submit({ principal, questionId: route.match[1] }); break;
         case "question-approve": result = await questionService.approve({ principal, questionId: route.match[1] }); break;
         case "exam-create": result = await examinationService.create({ principal, draft: data }); break;
