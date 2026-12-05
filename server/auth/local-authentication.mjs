@@ -158,7 +158,7 @@ export function createLocalAuthenticationService({
     if (!tokenHash) throw fail("AUTHENTICATION_REQUIRED");
     const session = await identityRepository.findActiveSession(tokenHash);
     const now = clock();
-    if (!session || session.revokedAt || session.accountStatus !== "ACTIVE" ||
+    if (!session || session.revokedAt || session.accountStatus !== "ACTIVE" || session.linkedRecordActive === false ||
         new Date(session.idleExpiresAt).getTime() <= now ||
         new Date(session.absoluteExpiresAt).getTime() <= now) {
       throw fail("AUTHENTICATION_REQUIRED");
