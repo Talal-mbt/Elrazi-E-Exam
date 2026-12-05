@@ -59,13 +59,18 @@ export function createAttemptRepository(pool) {
         if (used >= exam.max_attempts) throw fail("ATTEMPTS_EXHAUSTED");
 
         const questionsResult = await client.query(`
-          SELECT q.id, q.question_text, q.options, q.correct_option_key, q.explanation
-          FROM examination_question_sets eq
-          JOIN question_bank_questions q ON q.id = eq.question_id
-          WHERE eq.examination_id = $1 AND q.status = 'APPROVED'
-          ORDER BY CASE WHEN $3::boolean THEN random() ELSE COALESCE(eq.position, 2147483647) END, q.id
-          LIMIT $2
-        `, [examinationId, exam.question_count, exam.selection_mode === 'RANDOM' || exam.question_order_randomized]);
+          WITH selected AS (
+            SELECT q.id, q.question_text, q.options, q.correct_option_key, q.explanation, eq.position
+            FROM examination_question_sets eq
+            JOIN question_bank_questions q ON q.id = eq.question_id
+            WHERE eq.examination_id = $1 AND q.status = 'APPROVED'
+            ORDER BY CASE WHEN $3::boolean THEN random() ELSE COALESCE(eq.position, 2147483647) END, q.id
+            LIMIT $2
+          )
+          SELECT id, question_text, options, correct_option_key, explanation
+          FROM selected
+          ORDER BY CASE WHEN $4::boolean THEN random() ELSE COALESCE(position, 2147483647) END, id
+`, [examinationId, exam.question_count, exam.selection_mode === 'RANDOM', exam.question_order_randomized]);
         if (questionsResult.rows?.length !== exam.question_count) throw fail("QUESTION_SET_INCOMPLETE");
 
         const snapshot = questionsResult.rows.map((q, index) => {
