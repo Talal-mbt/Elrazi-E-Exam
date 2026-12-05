@@ -3,7 +3,7 @@ import { studentApi, type AcademicProfile, type AvailableExamination } from "../
 import RealExam from "./RealExam";
 import "./StudentOperationsPortal.css";
 
-export default function StudentOperationsPortal({ onAdmin }: { onAdmin: () => void }) {
+export default function StudentOperationsPortal({ onSignOut }: { onSignOut: () => void }) {
   const [profile, setProfile] = useState<AcademicProfile | null>(null);
   const [exams, setExams] = useState<AvailableExamination[]>([]);
   const [activeExamId, setActiveExamId] = useState<string | null>(null);
@@ -32,10 +32,10 @@ export default function StudentOperationsPortal({ onAdmin }: { onAdmin: () => vo
         <img src="/assets/elrazi-logo.webp" alt="Elrazi University crest" />
         <div><span>ELRAZI UNIVERSITY</span><h1>Student examination portal</h1><p>Secure access to your academic examinations</p></div>
       </div>
-      <div className="student-live-header-actions"><span className="student-live-session"><i /> University session</span><button onClick={onAdmin}>Control Center <b>↗</b></button></div>
+      <div className="student-live-header-actions"><span className="student-live-session"><i /> University session</span><button onClick={onSignOut}>Sign out</button></div>
     </header>
     {loading && <section className="student-live-state">Loading your verified academic profile and examination eligibility…</section>}
-    {error && <section className="student-live-error" role="alert">{error === "AUTHENTICATION_REQUIRED" ? "Your university sign-in session is missing. Sign in through the approved university identity provider." : error}</section>}
+    {error && <section className="student-live-error" role="alert">{error === "AUTHENTICATION_REQUIRED" ? "Your university sign-in session is missing. Sign in with your approved Elrazi University local account." : error}</section>}
     {!loading && profile && <>
       <section className="student-live-profile"><div><span>STUDENT NUMBER</span><strong>{profile.student_number}</strong></div><div><span>ACADEMIC STATUS</span><strong>{profile.academic_status}</strong></div><div><span>PROGRAMME</span><strong>{profile.programme_name_en ?? profile.programme_name_ar ?? "—"}</strong></div><div><span>ACADEMIC YEAR</span><strong>{profile.current_academic_year ?? "—"}</strong></div><div><span>SEMESTER</span><strong>{profile.current_semester ?? "—"}</strong></div></section>
       <section className="student-live-exams"><div className="student-live-heading"><div><h2>My examinations</h2><p>Only exams for which the server confirms your eligibility are listed.</p></div><span>{exams.length} available</span></div>
