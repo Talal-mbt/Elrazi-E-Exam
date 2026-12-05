@@ -29,7 +29,12 @@ This is an examination platform. Academic data is limited to identity linkage an
 - [ ] Configure the university identity provider to issue a trustworthy MFA `amr` claim; add TOTP enrollment/recovery-code management only if the selected provider does not supply managed MFA.
 - [ ] Add secure revocable session lifecycle and CSRF/origin validation appropriate to the selected browser/mobile authentication design.
 - [x] Document the least-privilege PostgreSQL role model, table classification, and staged RLS rollout gates in `docs/security/postgresql-rls-rollout.md`.
-- [ ] Implement request-wide transaction-scoped user context and refactor repository-owned transactions to use it.
+- [x] Add request-wide transaction-scoped actor context using one checked-out connection and transaction-local PostgreSQL settings; route student, staff, question-bank, examination, results, identity and attempt service work through it.
+- [x] Adapt repository-local transactions to nested savepoints so repositories cannot commit the outer request transaction.
+- [x] Add unit checks for same-connection context, staff scope, nested savepoints, rollback, pool context isolation and malformed principal rejection.
+- [x] Add migration 015 with safe actor/scope accessor functions for future RLS policies.
+- [ ] Verify CI for transaction context and migration 015 (run 394 is in progress at last check).
+- [ ] Provision separate schema-owner, migrator, and non-owner runtime roles in disposable PostgreSQL; verify grants and no `BYPASSRLS`.
 - [ ] Provision separate schema-owner, migrator, and non-owner runtime roles in disposable PostgreSQL; verify grants and no `BYPASSRLS`.
 - [ ] Enable and verify PostgreSQL RLS on every protected table. Do not enable FORCE RLS until every repository query uses the required transaction-local context and tests prove service access works.
 - [ ] Protect encryption keys through a managed KMS/envelope-encryption integration; do not reuse Ultimate Medical keys.
