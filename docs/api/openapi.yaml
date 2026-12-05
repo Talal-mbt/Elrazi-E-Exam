@@ -375,6 +375,34 @@ paths:
         '200': { description: Examination scheduled or opened }
         '403': { description: Missing scoped exam.create permission }
         '409': { description: Exam is not a draft or approved question pool is incomplete }
+  /admin/identity-cases/{caseId}/decision:
+    post:
+      tags: [Administration]
+      summary: Record an identity review decision
+      description: The reviewer identity and academic scope are resolved server-side. Unlinked cases require a university-wide reviewer assignment.
+      parameters:
+        - name: caseId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [expectedStatus, nextStatus]
+              properties:
+                expectedStatus: { type: string, enum: [PENDING, IN_REVIEW, NEEDS_RESUBMISSION] }
+                nextStatus: { type: string, enum: [IN_REVIEW, APPROVED, REJECTED, NEEDS_RESUBMISSION, PENDING] }
+                studentId: { type: string, format: uuid }
+                reason: { type: string, maxLength: 2000 }
+      responses:
+        '200': { description: Identity case decision recorded and audited }
+        '401': { description: Authentication required }
+        '403': { description: Missing scoped identity.case.review permission }
+        '404': { description: Identity case not found }
+        '409': { description: Identity case state conflict }
 components:
   securitySchemes:
     bearerAuth:
