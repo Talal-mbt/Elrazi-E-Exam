@@ -11,8 +11,8 @@ test("deadline worker grades every auto-submitted attempt", async () => {
       gradeSubmittedAttempt: async ({ attemptId }) => { graded.push(attemptId); }
     }
   });
-  worker.stop();
   await worker.runOnce();
+  worker.stop();
   assert.deepEqual(graded, ["a1", "a2"]);
 });
 
@@ -28,8 +28,8 @@ test("deadline worker reports grading failures and continues batch", async () =>
       }
     }
   });
-  worker.stop();
   await worker.runOnce();
+  worker.stop();
   assert.deepEqual(graded, ["good"]);
   assert.equal(errors[0].attemptId, "bad");
 });
