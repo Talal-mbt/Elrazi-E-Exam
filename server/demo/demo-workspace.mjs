@@ -140,7 +140,7 @@ export function createDemoWorkspace({env=process.env,clock=Date.now}={}) {
     createExam(actor,input){
       authorize(actor,"exams:write");
       const ids=[...new Set(input?.questionIds??[])];
-      if(!input?.title?.trim()||ids.length!==200&&ids.length<1||ids.some(id=>question(id).status!=="APPROVED")) fail("DEMO_EXAM_INVALID_QUESTION_SET");
+      if(!input?.title?.trim()||ids.length<1||ids.length>200||ids.some(id=>question(id).status!=="APPROVED")) fail("DEMO_EXAM_INVALID_QUESTION_SET");
       const duration=Number(input.durationMinutes??120),limit=Number(input.attemptLimit??1);
       if(!Number.isInteger(duration)||duration<1||duration>300||!Number.isInteger(limit)||limit<1||limit>10) fail("DEMO_EXAM_SETTINGS_INVALID");
       const e={id:randomUUID(),title:input.title.trim(),courseId:input.courseId??"demo-course-anatomy",questionIds:ids,durationMinutes:duration,attemptLimit:limit,randomizeQuestions:input.randomizeQuestions!==false,randomizeOptions:input.randomizeOptions!==false,status:"DRAFT",opensAt:null,closesAt:null};
