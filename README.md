@@ -75,6 +75,19 @@ npm run test
 
 The target architecture is a stateless web application with PostgreSQL, server-side exam commands, private object storage and monitored background jobs. The final hosting provider and production secrets have not yet been configured.
 
+
+### AWS KMS configuration
+
+The API supports AWS KMS envelope encryption for staff TOTP secrets and keyed fingerprints. Configure two distinct customer-managed KMS keys:
+
+- `ELRAZI_KMS_DATA_KEY_ID`: symmetric encryption key that permits `kms:GenerateDataKey` and `kms:Decrypt`.
+- `ELRAZI_KMS_FINGERPRINT_KEY_ID`: HMAC_256 key that permits `kms:GenerateMac`.
+- `AWS_REGION`: the region containing both keys.
+
+The runtime uses the AWS SDK default credential provider chain. In production, prefer a workload IAM role with least-privilege access to only these two keys; do not create or commit long-lived access keys. The data-encryption key and fingerprint key must be different KMS keys. Bind key policies to the API workload role, restrict key administration separately, enable rotation where supported, and retain old key versions for decryption during rotation.
+
+Production startup now fails closed when the AWS KMS settings are absent or incomplete. The final AWS region and hosting provider remain deployment decisions; keep the API and KMS keys geographically close and confirm university data-residency requirements before creating non-movable KMS keys. KMS setup alone does not complete staff MFA enrollment, account provisioning, IP-based pre-authentication throttling, or production readiness.
+
 ## Separation from other projects
 
 This repository contains no Ultimate Medical accounts, subscription data, question bank, credentials, Firebase configuration or production secrets. Elrazi Digital Core remains a separate system; future integration must use an explicitly authorized API contract.
