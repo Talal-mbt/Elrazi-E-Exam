@@ -12,6 +12,9 @@ This is an examination platform. Academic data is limited to identity linkage an
 
 ## Latest delivery evidence — 2026-12-05
 
+- [x] Added exam-setup controls for administrator-configured attempt limits (1–10) and independent question/option order randomization; server validation tests cover the selected policy values.
+
+
 - [x] Added the 2026 reference architecture covering Inspera/TAO/Moodle-inspired workflows, role separation, question lifecycle, exam readiness, security boundaries, capacity verification and phased acceptance gates: `docs/architecture/ELRAZI-2026-REFERENCE-ARCHITECTURE.md`.
 - [x] Added shared UI design tokens and baseline keyboard-focus, reduced-motion and forced-colors support in `src/styles.css`. This is a foundation; component-by-component WCAG 2.2 AA verification remains open.
 - [x] Updated the preview navigation label to **EXAMINATION OPERATIONS** to reinforce the exam-only product boundary.
@@ -95,7 +98,7 @@ This is an examination platform. Academic data is limited to identity linkage an
 - [ ] Add Human Medicine academic metadata configuration (five years, two semesters; internship excluded).
 - [ ] Add official course list later when supplied; do not block the platform on it.
 - [ ] Complete student/course/cohort exam eligibility checks.
-- [ ] Complete exam create/edit/schedule/activate/close controls and attempt-limit rules.
+- [x] Exam creation now exposes configurable attempt limits and independent question/option randomization; server-side validation enforces 1–10 attempts. Full exam edit/close and operational controls remain open.
 - [ ] Add live exam monitoring and operational incident controls.
 
 ## Phase 5 — Marking and private results
