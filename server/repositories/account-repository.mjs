@@ -16,7 +16,7 @@ export function createAccountRepository(pool) {
         return { type: "STUDENT", studentId: student.rows[0].student_id, studentNumber: student.rows[0].student_number };
       }
       const staff = await pool.query(`
-        SELECT st.id AS staff_id, st.display_name,
+        SELECT st.id AS staff_id, st.display_name, st.mfa_required,
           COALESCE(jsonb_agg(DISTINCT jsonb_build_object(
             'roleCode', r.code, 'collegeId', sra.college_id, 'departmentId', sra.department_id, 'isActive', true,
             'permissions', COALESCE((
@@ -34,7 +34,7 @@ export function createAccountRepository(pool) {
       `, [subject, issuer]);
       const row = staff.rows?.[0];
       if (!row) return null;
-      return { type: "STAFF", staffId: row.staff_id, displayName: row.display_name, assignments: row.assignments ?? [] };
+      return { type: "STAFF", staffId: row.staff_id, displayName: row.display_name, mfaRequired: row.mfa_required !== false, assignments: row.assignments ?? [] };
     }
   };
 }
