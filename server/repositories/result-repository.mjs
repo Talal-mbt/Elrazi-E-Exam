@@ -13,11 +13,8 @@ export function createResultRepository(pool) {
       const result = await pool.query(`
         SELECT d.college_id, d.id AS department_id
         FROM examinations e
-        JOIN students s ON s.id = a.student_id
         JOIN course_offerings co ON co.id = e.course_offering_id
         JOIN courses c ON c.id = co.course_id
-        JOIN semesters sem ON sem.id = co.semester_id
-        JOIN academic_years ay ON ay.id = sem.academic_year_id
         JOIN programmes p ON p.id = c.programme_id
         JOIN departments d ON d.id = p.department_id
         WHERE e.id = $1
@@ -43,8 +40,11 @@ export function createResultRepository(pool) {
           p.published_at
         FROM exam_attempts a
         JOIN examinations e ON e.id = a.examination_id
+        JOIN students s ON s.id = a.student_id
         JOIN course_offerings co ON co.id = e.course_offering_id
         JOIN courses c ON c.id = co.course_id
+        JOIN semesters sem ON sem.id = co.semester_id
+        JOIN academic_years ay ON ay.id = sem.academic_year_id
         JOIN result_publications p
           ON p.examination_id = e.id AND p.is_active = true
         WHERE a.student_id = $1
