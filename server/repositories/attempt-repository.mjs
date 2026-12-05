@@ -97,7 +97,7 @@ export function createAttemptRepository(pool) {
       }
     },
 
-    async saveAnswer({ attemptId, studentId, questionId, selectedOptionKey, clientEventId = null, now = new Date() }) {
+    async saveAnswer({ attemptId, studentId, questionId, selectedOptionKey, flagged = false, clientEventId = null, now = new Date() }) {
       if (!attemptId || !studentId || !questionId || typeof selectedOptionKey !== "string") {
         throw new TypeError("attemptId, studentId, questionId and selectedOptionKey are required.");
       }
@@ -119,19 +119,20 @@ export function createAttemptRepository(pool) {
               )
           )
         )
-        INSERT INTO exam_answers (attempt_id, question_id, selected_option_key, saved_at)
-        SELECT $1, $3::uuid, $4, $6 FROM valid_question
+        INSERT INTO exam_answers (attempt_id, question_id, selected_option_key, is_flagged, saved_at)
+        SELECT $1, $3::uuid, $4, $5, $6 FROM valid_question
         ON CONFLICT (attempt_id, question_id)
-        DO UPDATE SET selected_option_key = EXCLUDED.selected_option_key, saved_at = EXCLUDED.saved_at
-        RETURNING attempt_id, question_id, selected_option_key, saved_at
-      `, [attemptId, studentId, questionId, selectedOptionKey, clientEventId, now]);
+        DO UPDATE SET selected_option_key = EXCLUDED.selected_option_key,
+                      is_flagged = EXCLUDED.is_flagged, saved_at = EXCLUDED.saved_at
+        RETURNING attempt_id, question_id, selected_option_key, is_flagged, saved_at
+      `, [attemptId, studentId, questionId, selectedOptionKey, Boolean(flagged), now]);
       if (!result.rows?.length) throw failForAnswer("ANSWER_NOT_ACCEPTED");
       if (clientEventId) {
         await pool.query(`
-          INSERT INTO exam_attempt_events (attempt_id, event_type, client_event_id)
-          VALUES ($1, 'ANSWER_SAVED', $2)
+          INSERT INTO exam_attempt_events (attempt_id, event_type, client_event_id, metadata)
+          VALUES ($1, $3, $2, jsonb_build_object('question_id', $4::text, 'flagged', $5::boolean))
           ON CONFLICT (attempt_id, client_event_id) DO NOTHING
-        `, [attemptId, clientEventId]);
+        `, [attemptId, clientEventId, flagged ? 'FLAG_CHANGED' : 'ANSWER_SAVED', questionId, Boolean(flagged)]);
       }
       return result.rows[0];
     },
