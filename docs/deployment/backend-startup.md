@@ -22,7 +22,7 @@ The current token verifier deliberately accepts only RS256 signing keys. Confirm
 2. Store credentials in the host's secret manager.
 3. Back up the empty database and confirm the target database name/environment.
 4. Run `npm ci` (or `npm install` where no lockfile is maintained), then `npm run db:migrate`.
-5. Verify all eleven migration IDs and checksums in `schema_migrations`.
+5. Verify all twelve migration IDs and checksums in `schema_migrations`.
 6. Run `npm run db:seed:demo` only against a dedicated database whose name contains a `demo` segment and only with the explicit demo guard variables. Never run demo seed on university data.
 7. Start the API with `npm run start:api`.
 
