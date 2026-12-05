@@ -35,7 +35,7 @@ The student examination screen follows the supplied Elrazi University reference:
 - Question order and option order are independently configurable.
 - Students never receive results. Authorized administrators can review them only after the examination closes and grading is complete.
 - Academic records are grouped by academic year (1st–5th).
-- Attempts and result-release policies are configured by authorized administrators.
+- Attempt limits and administrative result-review permissions are configured by authorized administrators.
 
 ## Security principles
 
@@ -82,7 +82,7 @@ This repository contains no Ultimate Medical accounts, subscription data, questi
 
 ## Foundation status (implementation scaffold)
 
-The repository now contains tested domain/service foundations for identity review, RBAC, eligibility, result publication, access-token authentication boundaries, and server-authoritative exam attempts (start, answer save, submit, and grading). The attempt snapshot retains correct-option keys on the server; the student-facing start response strips answer keys and explanations.
+The repository now contains tested domain/service foundations for identity review, RBAC, eligibility, admin-only result retrieval, access-token authentication boundaries, and server-authoritative exam attempts (start, answer save, submit, and grading). The attempt snapshot retains correct-option keys on the server; the student-facing start response strips answer keys and explanations.
 
 ### Before a real pilot
 
