@@ -103,6 +103,7 @@ test("starting again resumes the existing active attempt without exposing answer
   });
   assert.equal(result.id, "attempt-1");
   assert.equal(result.resumed, true);
+  assert.equal(result.server_now, "2026-12-05T11:00:00.000Z");
   assert.equal(result.questions.length, 1);
   assert.equal(result.savedAnswers.length, 1);
   assert.equal(result.savedAnswers[0].selected_option_key, "B");
