@@ -1,0 +1,98 @@
+# Elrazi E-Exam — Completion Tracker
+
+Last reviewed: 2026-12-05
+Branch: `main`
+
+This tracker records implementation evidence, not aspirations. A phase is not complete until code, automated checks and the required deployment verification exist.
+
+## Scope guard
+
+This is an examination platform. Academic data is limited to identity linkage and exam eligibility/grouping (Human Medicine, five years, two semesters/year; internship is outside the university). Do not build a general-purpose SIS/ERP. Remaining academic details and official course lists will be entered later through authorized system configuration.
+
+## Current verified baseline
+
+- [x] Latest prior CI run at commit `003c1de` completed successfully.
+- [x] Student-facing result endpoint removed; result retrieval is admin-only and gated by exam closure and completed grading in the service layer.
+- [x] Question-bank list/create service routes exist and require server-side permissions.
+- [x] Security baseline and source-reuse assessment are documented.
+- [x] Restrictive security response-header helper added for API, attempt and health responses: CSP default-deny, anti-framing, nosniff, no-referrer, restrictive Permissions-Policy, same-origin resource policy, no-store; HSTS is emitted only when `NODE_ENV=production`.
+- [ ] CI for the latest security-header changes is still pending verification (run 371 at commit `65fd72a` was in progress at last check).
+
+## Phase 1 — Security and technical foundation
+
+- [x] Document threat model and security baseline.
+- [x] Apply restrictive HTTP response headers to the main API and exam-attempt responses.
+- [ ] Verify latest CI after the security-header changes.
+- [ ] Select the university identity provider and configure production OIDC issuer, audience and JWKS.
+- [ ] Implement and enforce administrator MFA (TOTP, recovery codes, replay prevention) in the Elrazi identity domain.
+- [ ] Add secure revocable session lifecycle and CSRF/origin validation appropriate to the selected browser/mobile authentication design.
+- [ ] Design and implement least-privilege database roles and transaction-scoped user context.
+- [ ] Enable and verify PostgreSQL RLS on every protected table. Do not enable FORCE RLS until every repository query uses the required transaction-local context and tests prove service access works.
+- [ ] Protect encryption keys through a managed KMS/envelope-encryption integration; do not reuse Ultimate Medical keys.
+- [ ] Add login/MFA/attempt/import rate limits, abuse alerts, dependency scanning and secret scanning.
+- [ ] Add production TLS/HSTS, trusted-host/origin policy and deployment configuration.
+- [ ] Perform independent security review and penetration testing before real data.
+
+## Phase 2 — Question Bank
+
+- [x] Server-side question draft creation and permission checks.
+- [x] Server-side question listing and permission checks.
+- [ ] Connect the Control Center UI to authenticated APIs (current forms are preview-only).
+- [ ] Add edit/version/retire workflows and review/approval UI.
+- [ ] Add bulk import with safe staging, validation, duplicate handling and rollback.
+- [ ] Add search, filters, pagination and export permissions.
+- [ ] Ensure student payloads never contain correct keys, explanations or private source metadata.
+
+## Phase 3 — Real Exam engine
+
+- [ ] Port/adapt the supplied Ultimate Medical Real Exam component into this separate Elrazi codebase.
+- [ ] Implement the 200-question exam layout and 4–5 options per question.
+- [ ] Enforce server-authoritative 120-minute default and exam-specific deadlines.
+- [ ] Implement previous/next, question navigator and review flags.
+- [ ] Implement server-acknowledged autosave, idempotency, retry/outbox and version-conflict recovery.
+- [ ] Implement reload/resume and multi-device/session rules.
+- [ ] Implement final confirmation, submit lock and student receipt only.
+- [ ] Verify answer keys and grading logic remain server-side.
+
+## Phase 4 — Student eligibility and exam administration
+
+- [ ] Complete approved student sign-in and verified student-account linking.
+- [ ] Add Human Medicine academic metadata configuration (five years, two semesters; internship excluded).
+- [ ] Add official course list later when supplied; do not block the platform on it.
+- [ ] Complete student/course/cohort exam eligibility checks.
+- [ ] Complete exam create/edit/schedule/activate/close controls and attempt-limit rules.
+- [ ] Add live exam monitoring and operational incident controls.
+
+## Phase 5 — Marking and private results
+
+- [x] Remove student result route from the current API design.
+- [x] Add admin result read gate after exam closure and complete grading.
+- [ ] Complete admin-only results UI and scoped permissions.
+- [ ] Verify no student result leaks through notifications, caches, exports, client bundles, logs or alternate routes.
+- [ ] Add audited exports and adjustment workflow with separation of duties.
+- [ ] Confirm marking scale and grading bands with the university before official use.
+
+## Phase 6 — Release readiness
+
+- [ ] Connect the real PostgreSQL database in a protected staging environment.
+- [ ] Apply migrations only after disposable-database tests and verified backups.
+- [ ] Configure private object storage only if identity evidence capture is retained in scope; otherwise do not collect documents.
+- [ ] Complete automated authorization matrix, RLS, IDOR/BOLA, injection, XSS, CSRF, rate-limit and cache-leak tests.
+- [ ] Test browsers and real Android/iOS devices.
+- [ ] Run 20,000-concurrent-user load tests in isolated staging; tune DB pool, queues and autosave throughput.
+- [ ] Test backup restore, key rotation, incident response and disaster recovery.
+- [ ] Deploy with monitoring, alerting, operational ownership and rollback plan.
+
+## Deferred user inputs
+
+Ask the user only when the relevant stage is ready:
+- Official Human Medicine course/subject list and semester mapping.
+- University identity-provider choice and official student identifier source.
+- Exam-specific settings that differ from defaults.
+- Final grading/grade-band approval.
+- Official branding assets and production hosting/domain details.
+- Whether any identity-document collection is actually required for the exam platform.
+
+## Non-production warning
+
+The repository currently contains demo/preview UI and service foundations. It is not approved for real student identity data or live exams until the applicable security, authentication, database, deployment and load-test items above are completed and independently verified.
