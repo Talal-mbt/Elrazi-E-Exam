@@ -31,11 +31,11 @@ export function createDataImportRepository(pool) {
           await client.query(`
             INSERT INTO data_import_records
               (batch_id, row_number, payload_ciphertext, encryption_nonce,
-               encryption_key_version, payload_sha256, status, field_errors)
+               encryption_key_version, payload_fingerprint, status, field_errors)
             VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb)
           `, [
             batch.id, record.rowNumber, record.payloadCiphertext, record.encryptionNonce,
-            record.encryptionKeyVersion, record.payloadSha256, record.status,
+            record.encryptionKeyVersion, record.payloadFingerprint, record.status,
             JSON.stringify(record.fieldErrors)
           ]);
         }
