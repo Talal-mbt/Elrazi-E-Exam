@@ -159,3 +159,30 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
  .quick-grid { gap:7px; }.quick-grid button { padding:10px; grid-template-columns:28px 1fr; }.quick-grid button>span { width:27px;height:27px; }
  .student-metrics { grid-template-columns:1fr; }.student-top-right .outline-btn:last-child { display:none; }
 }
+
+/* Campus photography is a hero accent, never a low-contrast full-page wash. */
+.workspace-content .page-heading { min-height:156px; align-items:flex-end; margin:-8px -8px 22px; padding:25px 28px; border:1px solid rgba(255,255,255,.8); border-radius:13px; color:#fff; background:linear-gradient(90deg,rgba(5,36,68,.93),rgba(8,51,88,.78) 52%,rgba(8,43,75,.28)),url("/assets/elrazi-campus.webp") center 43%/cover; box-shadow:0 10px 26px rgba(10,42,72,.12); }
+.workspace-content .page-heading .eyebrow { color:#e5c889; }
+.workspace-content .page-heading h1 { color:#fff; }
+.workspace-content .page-heading p { color:#e0ebf5; }
+.workspace-content .heading-date { color:#fff; padding:8px 11px; border:1px solid rgba(255,255,255,.45); border-radius:7px; background:rgba(255,255,255,.12); }
+.student-live-portal>header { background:linear-gradient(90deg,rgba(255,255,255,.98),rgba(255,255,255,.90) 64%,rgba(255,255,255,.72)),url("/assets/elrazi-campus.webp") center 42%/cover; }
+.student-live-profile { overflow:hidden; }
+.student-live-profile div:first-child strong { color:#0b5b98; }
+.student-live-exams article { transition:background .16s ease; }
+.student-live-exams article:hover { background:#f7fbfe; }
+.student-live-portal>header .student-live-brand h1 { font-size:clamp(19px,2.2vw,26px); }
+.exam-preview { max-width:none; min-height:100vh; padding:clamp(8px,1.6vw,20px); background:linear-gradient(180deg,rgba(239,247,253,.70),rgba(245,248,252,.92)),url("/assets/elrazi-campus.webp") center top/cover fixed; }
+.exam-preview-head { border:1px solid #c7d9e9; border-radius:13px; background:linear-gradient(90deg,rgba(255,255,255,.97),rgba(255,255,255,.83)),url("/assets/elrazi-campus.webp") center/cover; box-shadow:0 8px 25px rgba(12,52,88,.08); }
+.exam-preview-meta { border:1px solid #d3e1ed; border-radius:10px; background:rgba(255,255,255,.9); }
+.exam-question-panel { position:relative; overflow:hidden; border:1px solid #b9d0e4; border-radius:13px; background:rgba(255,255,255,.96); box-shadow:0 8px 25px rgba(12,52,88,.08); }
+.exam-question-panel:after { content:""; position:absolute; right:16px; bottom:8px; width:230px; height:300px; opacity:.06; background:url("/assets/elrazi-logo.webp") center/contain no-repeat; pointer-events:none; }
+.exam-question-panel>* { position:relative; z-index:1; }
+.exam-preview-actions .primary-btn { background:linear-gradient(110deg,#1266a8,#0a3e75); }
+@media(max-width:760px) {
+ .workspace-content .page-heading { min-height:132px; margin:-3px 0 16px; padding:19px 16px; background-position:center; }
+ .workspace-content .page-heading p { max-width:260px; }
+ .student-live-portal>header { background-position:center; }
+ .exam-preview { background-attachment:scroll; }
+ .exam-preview-head { flex-wrap:wrap; }
+}
