@@ -7,7 +7,7 @@ export function createIdentityAccountRepository(pool) {
       ia.must_change_password, ia.failed_login_count, ia.locked_until, ia.mfa_enabled,
       ia.mfa_secret_ciphertext, ia.mfa_secret_nonce, ia.mfa_secret_key_version,
       ia.mfa_last_accepted_step, ia.mfa_recovery_hashes,
-      ia.student_id, s.student_number, ia.staff_id, st.display_name,
+      ia.student_id, s.student_number, s.academic_status, ia.staff_id, st.display_name, st.is_active AS staff_is_active,
       COALESCE((
         SELECT jsonb_agg(DISTINCT jsonb_build_object(
           'roleCode', r.code,
@@ -59,6 +59,8 @@ export function createIdentityAccountRepository(pool) {
       mfaRecoveryHashes: row.mfa_recovery_hashes ?? [],
       studentId: row.student_id,
       studentNumber: row.student_number,
+      academicStatus: row.academic_status,
+      staffActive: row.staff_is_active,
       staffId: row.staff_id,
       displayName: row.display_name,
       assignments: row.assignments ?? [],
@@ -137,7 +139,7 @@ export function createIdentityAccountRepository(pool) {
       const result = await pool.query(`
         SELECT sess.id AS session_id, sess.account_id, sess.auth_level, sess.csrf_token_hash, sess.idle_expires_at,
           sess.absolute_expires_at, sess.revoked_at, ia.status AS account_status, ia.must_change_password,
-          ia.account_type, ia.student_id, s.student_number, ia.staff_id, st.display_name,
+          ia.account_type, ia.student_id, s.student_number, s.academic_status, ia.staff_id, st.display_name, st.is_active AS staff_is_active,
           COALESCE((
             SELECT jsonb_agg(DISTINCT jsonb_build_object(
               'roleCode', r.code, 'collegeId', sra.college_id, 'departmentId', sra.department_id,
