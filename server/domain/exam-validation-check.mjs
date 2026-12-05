@@ -10,3 +10,11 @@ test("rejects non-200 exams and invalid time windows",()=>{
   assert.ok(result.errors.includes("INVALID_EXAM_WINDOW"));
 });
 test("rejects duplicate fixed question ids",()=>assert.ok(validateExamDraft({...base,questionIds:[...base.questionIds.slice(0,199),"q-0"]}).errors.includes("DUPLICATE_QUESTION_IDS")));
+
+test("random exam selection requires at least 200 and caps pool at 1000", () => {
+  const pool = Array.from({ length: 250 }, (_, i) => "random-q-" + i);
+  assert.equal(validateExamDraft({ ...base, selectionMode: "RANDOM", questionIds: pool }).valid, true);
+  assert.ok(validateExamDraft({ ...base, selectionMode: "RANDOM", questionIds: pool.slice(0, 199) }).errors.includes("RANDOM_POOL_REQUIRES_200_QUESTIONS"));
+  const tooLarge = Array.from({ length: 1001 }, (_, i) => "random-q-" + i);
+  assert.ok(validateExamDraft({ ...base, selectionMode: "RANDOM", questionIds: tooLarge }).errors.includes("QUESTION_POOL_TOO_LARGE"));
+});
