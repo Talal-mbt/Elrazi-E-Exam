@@ -26,6 +26,7 @@ try {
   await client.query("GRANT USAGE ON SCHEMA public TO elrazi_rls_test");
   await client.query("GRANT SELECT, INSERT, UPDATE, DELETE ON api_idempotency_records TO elrazi_rls_test");
   await client.query("GRANT EXECUTE ON FUNCTION public.app_actor_type(), public.app_actor_id() TO elrazi_rls_test");
+  await client.query("GRANT SELECT, INSERT, UPDATE ON api_rate_limit_buckets TO elrazi_rls_test");
 
   const roleCheck = await client.query("SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname = $1", [role]);
   if (roleCheck.rows[0]?.rolsuper || roleCheck.rows[0]?.rolbypassrls) {
@@ -76,17 +77,23 @@ try {
 
   await client.query("DELETE FROM api_idempotency_records WHERE id = ANY($1::uuid[])", [records]);
 
-  const limiter = createRateLimiter(pool);
   const rateActor = randomUUID();
-  const rateResults = await Promise.all(Array.from({ length: 7 }, () =>
-    limiter.consume({ principal: { type: "STUDENT", studentId: rateActor }, routeKey: "attempt-start" })
-  ));
+  await client.query("BEGIN");
+  await client.query("SET LOCAL ROLE elrazi_rls_test");
+  await client.query("SELECT set_config('app.actor_type', 'STUDENT', true), set_config('app.actor_id', $1, true)", [rateActor]);
+  const limiter = createRateLimiter({ query: client.query.bind(client) });
+  const rateResults = [];
+  for (let index = 0; index < 7; index++) {
+    rateResults.push(await limiter.consume({ principal: { type: "STUDENT", studentId: rateActor }, routeKey: "attempt-start" }));
+  }
   if (rateResults.filter((item) => item.allowed).length !== 5 ||
       rateResults.filter((item) => !item.allowed).length !== 2) {
     throw new Error("POSTGRES_RATE_LIMIT_ATOMICITY_FAILED");
   }
+  await client.query("SELECT set_config('app.actor_id', $1, true)", [actorB]);
   const isolated = await limiter.consume({ principal: { type: "STUDENT", studentId: actorB }, routeKey: "attempt-start" });
   if (!isolated.allowed) throw new Error("POSTGRES_RATE_LIMIT_ACTOR_ISOLATION_FAILED");
+  await client.query("COMMIT");
   await client.query("DELETE FROM api_rate_limit_buckets WHERE actor_id = ANY($1::uuid[])", [[rateActor, actorB]]);
   process.stdout.write("PostgreSQL security integration checks passed: actor RLS isolation, denied writes, missing context, actor type, and atomic per-actor rate limits.\\n");
 } finally {
