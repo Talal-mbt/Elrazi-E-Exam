@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { createDatabasePool } from "./pool.mjs";
+import { createRateLimiter } from "../http/rate-limiter.mjs";
 
 if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL is required for RLS integration checks.");
 const pool = createDatabasePool();
@@ -74,7 +75,20 @@ try {
   await client.query("ROLLBACK");
 
   await client.query("DELETE FROM api_idempotency_records WHERE id = ANY($1::uuid[])", [records]);
-  process.stdout.write("RLS integration checks passed: non-bypass role, actor isolation, write denial, missing-context denial, and actor-type isolation.\\n");
+
+  const limiter = createRateLimiter(pool);
+  const rateActor = randomUUID();
+  const rateResults = await Promise.all(Array.from({ length: 7 }, () =>
+    limiter.consume({ principal: { type: "STUDENT", studentId: rateActor }, routeKey: "attempt-start" })
+  ));
+  if (rateResults.filter((item) => item.allowed).length !== 5 ||
+      rateResults.filter((item) => !item.allowed).length !== 2) {
+    throw new Error("POSTGRES_RATE_LIMIT_ATOMICITY_FAILED");
+  }
+  const isolated = await limiter.consume({ principal: { type: "STUDENT", studentId: actorB }, routeKey: "attempt-start" });
+  if (!isolated.allowed) throw new Error("POSTGRES_RATE_LIMIT_ACTOR_ISOLATION_FAILED");
+  await client.query("DELETE FROM api_rate_limit_buckets WHERE actor_id = ANY($1::uuid[])", [[rateActor, actorB]]);
+  process.stdout.write("PostgreSQL security integration checks passed: actor RLS isolation, denied writes, missing context, actor type, and atomic per-actor rate limits.\\n");
 } finally {
   try { await client.query("ROLLBACK"); } catch { /* no open transaction */ }
   try { await client.query("RESET ROLE"); } catch { /* connection may be in aborted transaction */ }
