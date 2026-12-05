@@ -39,6 +39,10 @@ export default function AdminExamManager({ courseOfferingId, courseId, courseNam
 
   const create = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (Boolean(opensAt) !== Boolean(closesAt)) {
+      setError("Set both opening and closing times, or leave both empty.");
+      return;
+    }
     if (opensAt && closesAt) {
       const openingTime = Date.parse(opensAt);
       const closingTime = Date.parse(closesAt);
