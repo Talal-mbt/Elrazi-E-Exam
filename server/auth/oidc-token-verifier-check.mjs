@@ -16,7 +16,7 @@ function verifier({ keys = [jwk], now = () => 1900000000 } = {}) {
   return createOidcTokenVerifier({
     issuer: "https://issuer.example", audience: "elrazi-exam-api",
     jwksUrl: "https://issuer.example/jwks",
-    now, fetchImpl: async () => ({ ok: true, json: async () => ({ keys }) })
+    now, fetchImpl: async () => ({ ok: true, text: async () => JSON.stringify({ keys }) })
   });
 }
 
