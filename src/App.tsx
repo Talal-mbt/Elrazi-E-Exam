@@ -2,8 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 
 type Section = "Overview" | "Students" | "Academic Structure" | "Identity Review" | "Question Bank" | "Examinations" | "Result Approvals" | "Staff & Roles" | "Audit Log" | "Settings";
 type Student = { id: string; name: string; number: string; college: string; year: string; status: "Active" | "Pending" | "Suspended"; batch: string };
-type Question = { id: string; subject: string; topic: string; stem: string; status: "Draft" | "In review" | "Approved"; source: string };
-type Exam = { id: string; title: string; subject: string; date: string; duration: string; status: "Draft" | "Scheduled" | "Open" | "Closed" };
+type Question = { id: string; subject: string; topic: string; stem: string; status: "Draft" | "In review" | "Approved"; source: string; options?: string[]; correctOption?: string; explanation?: string };
+type Exam = { id: string; title: string; subject: string; date: string; duration: string; status: "Draft" | "Scheduled" | "Open" | "Closed"; selectionMode?: "Fixed" | "Random"; maxAttempts?: number; randomizeQuestions?: boolean; randomizeOptions?: boolean };
 const initialStudents: Student[] = [
   { id: "ST-0001", name: "Demo Student One", number: "2022-0001", college: "Medicine", year: "Fifth", status: "Active", batch: "2022" },
   { id: "ST-0002", name: "Demo Student Two", number: "2023-0148", college: "Medicine", year: "Fourth", status: "Active", batch: "2023" },
@@ -98,12 +98,48 @@ function Settings({onNotice}:{onNotice:(s:string)=>void}) {
   return <section className="panel"><h2>Platform settings</h2><p className="muted">University-wide configuration preview.</p><div className="settings-list">{[["Default question count","200 questions"],["Default examination duration","120 minutes"],["Correct answer mark","0.5"],["Negative marking","Disabled"],["Result visibility","After authorized publication"],["Question order","Configurable per examination"],["Option order","Configurable per examination"],["Student identity","Approval required"],["Audit trail","Enabled by design"]].map(([a,b])=><div key={a}><span>{a}</span><b>{b}</b></div>)}</div><button className="outline-btn" onClick={()=>onNotice("Settings are read-only in the demo build.")}>Save configuration</button></section>;
 }
 function QuestionForm({onClose,onSave}:{onClose:()=>void;onSave:(q:Question)=>void}) {
-  const [stem,setStem]=useState(""); const [subject,setSubject]=useState("Obs and Gyne"); const [topic,setTopic]=useState(""); const [source,setSource]=useState("");
-  return <div className="modal-backdrop"><form className="modal-card" onSubmit={e=>{e.preventDefault();onSave({id:"Q-"+Date.now().toString().slice(-5),stem,subject,topic,status:"Draft",source});}}><div className="modal-heading"><div><span className="eyebrow">QUESTION AUTHORING</span><h2>Create question draft</h2></div><button type="button" className="close-btn" onClick={onClose}>×</button></div><label>Question text<textarea required minLength={10} value={stem} onChange={e=>setStem(e.target.value)} placeholder="Enter the clinical question stem..." /></label><div className="form-grid"><label>Subject<select value={subject} onChange={e=>setSubject(e.target.value)}><option>Obs and Gyne</option><option>Internal Medicine</option><option>Surgery</option><option>Pediatrics</option><option>Pharmacology</option></select></label><label>Topic<input required value={topic} onChange={e=>setTopic(e.target.value)} placeholder="e.g. Obstetrics"/></label></div><label>Source reference<input required value={source} onChange={e=>setSource(e.target.value)} placeholder="Book, guideline, edition and page or URL"/></label><div className="identity-warning">This creates a draft record only. Option editor, answer key and independent review are handled in the next authoring increment.</div><div className="modal-actions"><button type="button" className="outline-btn" onClick={onClose}>Cancel</button><button className="primary-btn" type="submit">Save draft</button></div></form></div>;
+  const [stem,setStem]=useState("");
+  const [subject,setSubject]=useState("Obs and Gyne");
+  const [topic,setTopic]=useState("");
+  const [source,setSource]=useState("");
+  const [explanation,setExplanation]=useState("");
+  const [optionCount,setOptionCount]=useState(4);
+  const [options,setOptions]=useState(["","","","",""]);
+  const [correctOption,setCorrectOption]=useState("A");
+  const keys=["A","B","C","D","E"];
+  return <div className="modal-backdrop"><form className="modal-card wide-modal" onSubmit={e=>{e.preventDefault();onSave({id:"Q-"+Date.now().toString().slice(-5),stem,subject,topic,status:"Draft",source,options:options.slice(0,optionCount),correctOption,explanation});}}>
+    <div className="modal-heading"><div><span className="eyebrow">QUESTION AUTHORING</span><h2>Create question draft</h2></div><button type="button" className="close-btn" onClick={onClose}>×</button></div>
+    <label>Question text<textarea required minLength={10} value={stem} onChange={e=>setStem(e.target.value)} placeholder="Enter the clinical question stem..." /></label>
+    <div className="form-grid"><label>Subject<select value={subject} onChange={e=>setSubject(e.target.value)}><option>Obs and Gyne</option><option>Internal Medicine</option><option>Surgery</option><option>Pediatrics</option><option>Pharmacology</option></select></label><label>Topic<input required value={topic} onChange={e=>setTopic(e.target.value)} placeholder="e.g. Obstetrics"/></label></div>
+    <div className="options-editor-heading"><b>Answer options</b><label>Number of options<select value={optionCount} onChange={e=>setOptionCount(Number(e.target.value))}><option value={4}>4 options</option><option value={5}>5 options</option></select></label></div>
+    <div className="options-editor">{keys.slice(0,optionCount).map((key,i)=><label key={key}><span>{key}</span><input required value={options[i]} onChange={e=>setOptions(v=>v.map((x,j)=>j===i?e.target.value:x))} placeholder={"Option "+key}/><input aria-label={"Mark option "+key+" as correct"} type="radio" name="correct-answer" checked={correctOption===key} onChange={()=>setCorrectOption(key)}/></label>)}</div>
+    <small className="form-hint">Select the radio button beside the correct answer.</small>
+    <label>Answer explanation<textarea required minLength={5} value={explanation} onChange={e=>setExplanation(e.target.value)} placeholder="Explain why the selected answer is correct..." /></label>
+    <label>Source reference<input required value={source} onChange={e=>setSource(e.target.value)} placeholder="Book, guideline, edition and page or URL"/></label>
+    <div className="identity-warning">This saves a draft only. A different authorized reviewer must approve it before it can be used in an examination.</div>
+    <div className="modal-actions"><button type="button" className="outline-btn" onClick={onClose}>Cancel</button><button className="primary-btn" type="submit">Save draft</button></div>
+  </form></div>;
 }
 function ExamForm({onClose,onSave}:{onClose:()=>void;onSave:(e:Exam)=>void}) {
-  const [title,setTitle]=useState(""); const [subject,setSubject]=useState("Obs and Gyne"); const [date,setDate]=useState("2026-12-20"); const [time,setTime]=useState("09:00");
-  return <div className="modal-backdrop"><form className="modal-card" onSubmit={e=>{e.preventDefault();onSave({id:"EX-"+Date.now().toString().slice(-5),title,subject,date:date+" · "+time,duration:"2 hours",status:"Draft"});}}><div className="modal-heading"><div><span className="eyebrow">EXAMINATION SETUP</span><h2>Create examination draft</h2></div><button type="button" className="close-btn" onClick={onClose}>×</button></div><label>Examination title<input required value={title} onChange={e=>setTitle(e.target.value)} placeholder="e.g. Final Examination"/></label><label>Course / subject<select value={subject} onChange={e=>setSubject(e.target.value)}><option>Obs and Gyne</option><option>Internal Medicine</option><option>Surgery</option><option>Pediatrics</option></select></label><div className="form-grid"><label>Exam date<input required type="date" value={date} onChange={e=>setDate(e.target.value)}/></label><label>Start time<input required type="time" value={time} onChange={e=>setTime(e.target.value)}/></label></div><div className="exam-defaults"><b>Default rules</b><span>200 MCQs</span><span>120 minutes</span><span>0.5 mark / correct</span><span>No negative marking</span></div><div className="identity-warning">The exam is saved as a draft. Activation requires 200 approved questions, an academic offering and eligible student assignments.</div><div className="modal-actions"><button type="button" className="outline-btn" onClick={onClose}>Cancel</button><button className="primary-btn" type="submit">Save exam draft</button></div></form></div>;
+  const [title,setTitle]=useState("");
+  const [subject,setSubject]=useState("Obs and Gyne");
+  const [date,setDate]=useState("2026-12-20");
+  const [time,setTime]=useState("09:00");
+  const [selectionMode,setSelectionMode]=useState<"Fixed"|"Random">("Random");
+  const [maxAttempts,setMaxAttempts]=useState(1);
+  const [randomizeQuestions,setRandomizeQuestions]=useState(true);
+  const [randomizeOptions,setRandomizeOptions]=useState(true);
+  return <div className="modal-backdrop"><form className="modal-card wide-modal" onSubmit={e=>{e.preventDefault();onSave({id:"EX-"+Date.now().toString().slice(-5),title,subject,date:date+" · "+time,duration:"2 hours",status:"Draft",selectionMode,maxAttempts,randomizeQuestions,randomizeOptions});}}>
+    <div className="modal-heading"><div><span className="eyebrow">EXAMINATION SETUP</span><h2>Create examination draft</h2></div><button type="button" className="close-btn" onClick={onClose}>×</button></div>
+    <label>Examination title<input required value={title} onChange={e=>setTitle(e.target.value)} placeholder="e.g. Final Examination"/></label>
+    <label>Course / subject<select value={subject} onChange={e=>setSubject(e.target.value)}><option>Obs and Gyne</option><option>Internal Medicine</option><option>Surgery</option><option>Pediatrics</option></select></label>
+    <div className="form-grid"><label>Exam date<input required type="date" value={date} onChange={e=>setDate(e.target.value)}/></label><label>Start time<input required type="time" value={time} onChange={e=>setTime(e.target.value)}/></label></div>
+    <div className="form-grid"><label>Question selection<select value={selectionMode} onChange={e=>setSelectionMode(e.target.value as "Fixed"|"Random")}><option>Random</option><option>Fixed</option></select></label><label>Maximum attempts<input type="number" min={1} max={20} value={maxAttempts} onChange={e=>setMaxAttempts(Number(e.target.value))}/></label></div>
+    <div className="toggle-options"><label><input type="checkbox" checked={randomizeQuestions} onChange={e=>setRandomizeQuestions(e.target.checked)}/> Randomize question order</label><label><input type="checkbox" checked={randomizeOptions} onChange={e=>setRandomizeOptions(e.target.checked)}/> Randomize option order</label></div>
+    <div className="exam-defaults"><b>University exam rules</b><span>200 MCQs</span><span>120 minutes</span><span>0.5 mark / correct</span><span>No negative marking</span></div>
+    <div className="identity-warning">Draft only. Activation requires exactly 200 approved questions, a valid course offering, academic assignment and an available examination window.</div>
+    <div className="modal-actions"><button type="button" className="outline-btn" onClick={onClose}>Cancel</button><button className="primary-btn" type="submit">Save exam draft</button></div>
+  </form></div>;
 }
 function StudentPortal({onAdmin,onStartExam}:{onAdmin:()=>void;onStartExam:()=>void}) {
   const [active,setActive]=useState("Overview");
