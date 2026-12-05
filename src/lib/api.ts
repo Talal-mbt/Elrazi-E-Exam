@@ -39,6 +39,33 @@ export type PublishedResult = {
   published_at: string;
 };
 
+export type AttemptQuestion = {
+  id: string;
+  position: number;
+  stem: string;
+  options: Array<{ key: string; text: string }>;
+};
+
+export type StartedAttempt = {
+  id: string;
+  attempt_number: number;
+  started_at: string;
+  deadline_at: string;
+  status: "IN_PROGRESS";
+  examinationId: string;
+  title: string;
+  resumed?: boolean;
+  questions: AttemptQuestion[];
+};
+
+export type SavedAttemptAnswer = {
+  attempt_id: string;
+  question_id: string;
+  selected_option_key: string;
+  is_flagged: boolean;
+  saved_at: string;
+};
+
 export class ApiError extends Error {
   constructor(
     message: string,
@@ -81,7 +108,30 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 export const studentApi = {
   academicProfile: () => request<AcademicProfile>("/v1/me/academic-profile"),
   examinations: () => request<AvailableExamination[]>("/v1/me/examinations"),
-  publishedResults: () => request<PublishedResult[]>("/v1/me/results")
+  publishedResults: () => request<PublishedResult[]>("/v1/me/results"),
+  startOrResumeAttempt: (examinationId: string) =>
+    request<StartedAttempt>(`/v1/examinations/${encodeURIComponent(examinationId)}/attempts`, {
+      method: "POST",
+      body: "{}"
+    }),
+  saveAttemptAnswer: (
+    attemptId: string,
+    questionId: string,
+    answer: { selectedOptionKey: string; flagged?: boolean },
+    idempotencyKey: string
+  ) => request<SavedAttemptAnswer>(
+    `/v1/attempts/${encodeURIComponent(attemptId)}/answers/${encodeURIComponent(questionId)}`,
+    {
+      method: "PUT",
+      headers: { "Idempotency-Key": idempotencyKey },
+      body: JSON.stringify(answer)
+    }
+  ),
+  submitAttempt: (attemptId: string) =>
+    request<{ attemptId: string; status: string; submittedAt: string }>(
+      `/v1/attempts/${encodeURIComponent(attemptId)}/submit`,
+      { method: "POST", body: "{}" }
+    )
 };
 
 export const adminApi = {
