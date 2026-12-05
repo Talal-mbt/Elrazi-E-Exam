@@ -72,3 +72,25 @@ test("identity review decision route uses authenticated reviewer principal", asy
   assert.equal(received.caseId, caseId);
   assert.equal(received.studentId, "student-1");
 });
+
+test("question bank listing is routed through the authenticated admin service", async () => {
+  let received;
+  const handler = createApiRouteHandler({
+    authenticationService: { authenticateAuthorizationHeader: async () => ({ staffId: "staff-2", assignments: [] }) },
+    attemptService: {}, studentPortalService: {}, examinationService: {},
+    questionService: { list: async (input) => { received = input; return { total: 0, items: [] }; } },
+    resultService: {}, identityReviewService: {}
+  });
+  const courseId = "00000000-0000-4000-8000-000000000004";
+  const req = Object.assign(Readable.from([]), {
+    method: "GET", url: `/v1/admin/courses/${courseId}/questions?limit=25&offset=50`,
+    headers: { authorization: "Bearer staff" }
+  });
+  const response = res();
+  await handler(req, response);
+  assert.equal(response.status, 200);
+  assert.equal(received.principal.staffId, "staff-2");
+  assert.equal(received.courseId, courseId);
+  assert.equal(received.limit, 25);
+  assert.equal(received.offset, 50);
+});
