@@ -22,8 +22,8 @@ paths:
     post:
       tags: [Authentication]
       security: []
-      summary: Authenticate an already-approved student
-      description: Pending, rejected, suspended, or unlinked students must not receive an exam-capable session.
+      summary: Legacy login contract; authentication is delegated to the approved identity provider
+      description: This password endpoint is not implemented by the scaffold. Production login must occur through the university-approved OIDC provider; the API validates its signed access tokens and maps the verified subject to an active local account.
       requestBody:
         required: true
         content:
@@ -270,6 +270,111 @@ paths:
         '200': { description: Results published }
         '403': { description: Missing result-publication permission }
         '409': { description: Grading is incomplete or exam is not ready }
+  /admin/courses/{courseId}/questions:
+    post:
+      tags: [Administration]
+      summary: Create a sourced draft question
+      parameters:
+        - name: courseId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [questionText, options, correctOptionKey, sourceReference]
+              properties:
+                questionText: { type: string, minLength: 10, maxLength: 12000 }
+                options:
+                  type: array
+                  minItems: 4
+                  maxItems: 5
+                  items:
+                    type: object
+                    required: [key, text]
+                    properties:
+                      key: { type: string, maxLength: 16 }
+                      text: { type: string, maxLength: 2000 }
+                correctOptionKey: { type: string }
+                explanation: { type: string, maxLength: 12000 }
+                sourceReference: { type: string, minLength: 3, maxLength: 1000 }
+      responses:
+        '201': { description: Draft created; possible duplicate matches may be returned }
+        '403': { description: Missing scoped question.write permission }
+        '422': { description: Invalid question draft }
+  /admin/questions/{questionId}/submit:
+    post:
+      tags: [Administration]
+      summary: Submit a draft question for independent review
+      parameters:
+        - name: questionId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200': { description: Question moved to IN_REVIEW }
+        '403': { description: Missing scoped question.write permission }
+        '409': { description: Question is not in a submittable state }
+  /admin/questions/{questionId}/approve:
+    post:
+      tags: [Administration]
+      summary: Approve a question for examination use
+      description: The author cannot approve their own question.
+      parameters:
+        - name: questionId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200': { description: Question approved and audit event recorded }
+        '403': { description: Missing scoped question.approve permission }
+        '409': { description: Self-approval or invalid review state }
+  /admin/examinations:
+    post:
+      tags: [Administration]
+      summary: Create a 200-question examination draft
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [courseOfferingId, title, questionCount, selectionMode, questionIds]
+              properties:
+                courseOfferingId: { type: string, format: uuid }
+                title: { type: string, minLength: 3, maxLength: 200 }
+                questionCount: { type: integer, const: 200 }
+                durationSeconds: { type: integer, default: 7200 }
+                maxAttempts: { type: integer, default: 1 }
+                selectionMode: { type: string, enum: [RANDOM, FIXED] }
+                questionOrderRandomized: { type: boolean, default: true }
+                optionOrderRandomized: { type: boolean, default: true }
+                opensAt: { type: string, format: date-time }
+                closesAt: { type: string, format: date-time }
+                questionIds:
+                  type: array
+                  minItems: 200
+                  items: { type: string, format: uuid }
+      responses:
+        '201': { description: Examination draft created }
+        '403': { description: Missing scoped exam.create permission }
+        '422': { description: Invalid exam configuration or question pool }
+  /admin/examinations/{examId}/activate:
+    post:
+      tags: [Administration]
+      summary: Activate an examination after question-pool validation
+      parameters:
+        - name: examId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200': { description: Examination scheduled or opened }
+        '403': { description: Missing scoped exam.create permission }
+        '409': { description: Exam is not a draft or approved question pool is incomplete }
 components:
   securitySchemes:
     bearerAuth:
