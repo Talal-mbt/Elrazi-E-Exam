@@ -9,6 +9,7 @@ Set these values in the hosting provider's secret/environment manager. Do not co
 - `API_PORT`: API listener port (default `8787`).
 - `API_DATABASE_URL`: PostgreSQL connection string for the non-owner, non-superuser API runtime role. Required when `NODE_ENV=production`.
 - `MIGRATION_DATABASE_URL`: separate deployment-only connection string for schema migrations. Required in production only by `npm run db:migrate`; never configure it in the API service.
+- `MIGRATION_SCHEMA_OWNER_ROLE`: required in production migrations; normally `elrazi_schema_owner`, a validated non-login role that the migrator may assume with `SET ROLE`.
 - `DATABASE_URL`: development/CI fallback only. Production API and migration processes must not share this credential.
 - `PG_POOL_MAX`: bounded connection pool size (default `20`, maximum `100`).
 - `PGSSLMODE`: `require` for TLS (default); disable only for isolated local development.
@@ -20,7 +21,7 @@ The current token verifier deliberately accepts only RS256 signing keys. Confirm
 
 ## First database setup
 
-1. Provision an isolated PostgreSQL database, a NOLOGIN schema owner, a deployment-only migrator role, and a non-owner API runtime role with no `BYPASSRLS` or schema ownership.
+1. Provision an isolated PostgreSQL database, a NOLOGIN schema owner, a deployment-only migrator role, and a non-owner API runtime role with no `BYPASSRLS` or schema ownership. Follow `docs/security/postgresql-role-provisioning.md`.
 2. Store the API credential only in the API service secret manager and the migration credential only in the deployment pipeline secret manager.
 2. Store credentials in the host's secret manager.
 3. Back up the empty database and confirm the target database name/environment.
