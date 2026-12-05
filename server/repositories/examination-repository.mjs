@@ -90,7 +90,7 @@ export function createExaminationRepository(pool) {
         `, [examinationId]);
         if (count.rows[0].total < exam.rows[0].question_count) throw fail("QUESTION_SET_INCOMPLETE");
         const updated = await client.query(`
-          UPDATE examinations SET status = CASE WHEN opens_at IS NOT NULL AND opens_at > now() THEN 'SCHEDULED' ELSE 'OPEN' END
+          UPDATE examinations SET status = CASE WHEN closes_at IS NOT NULL AND closes_at <= now() THEN 'CLOSED' WHEN opens_at IS NOT NULL AND opens_at > now() THEN 'SCHEDULED' ELSE 'OPEN' END
           WHERE id = $1 RETURNING id, status
         `, [examinationId]);
         await client.query(`
