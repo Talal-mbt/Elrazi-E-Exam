@@ -153,3 +153,13 @@ The repository currently contains demo/preview UI and service foundations. It is
 - [x] Removed the web-app manifest link from the document shell; this project is presented as a website, not an install-first mobile app.
 - [ ] Visual browser review at common desktop widths (1366px, 1440px and 1920px) remains required before design acceptance.
 - [ ] The desktop-first CSS update does not by itself complete route-level component extraction or production authentication.
+
+
+## Preview page extraction — 2026-12-05
+
+- [x] Extracted the student demonstration portal into `src/preview/StudentPortalPreview.tsx`.
+- [x] Extracted the examination demonstration screen into `src/preview/ExamPreview.tsx`.
+- [x] Centralized shared preview-only brand, status and demo-warning primitives in `src/preview/PreviewPrimitives.tsx`.
+- [x] Kept the preview pages explicitly separate from the API-backed student portal and authenticated admin modules; this extraction does not turn demo actions into official operations.
+- [ ] Continue decomposing the large admin demonstration workspace and move each administrative route into focused page modules.
+- [ ] Complete the local university identity/session workflow before connecting authenticated routes; current API composition still depends on an externally verified OIDC token.
