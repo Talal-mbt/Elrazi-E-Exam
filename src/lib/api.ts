@@ -45,6 +45,7 @@ export type StartedAttempt = {
   title: string;
   resumed?: boolean;
   questions: AttemptQuestion[];
+  savedAnswers: Array<{ question_id: string; selected_option_key: string | null; is_flagged: boolean; saved_at: string }>;
 };
 
 export type SavedAttemptAnswer = {
