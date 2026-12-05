@@ -34,6 +34,20 @@ export function createQuestionService({ questionRepository }) {
       authorize(principal, "question.write", scope);
       return questionRepository.createDraft({ courseId, createdBy: principal.staffId, draft });
     },
+    async updateDraft({ principal, questionId, draft, reason }) {
+      if (typeof questionRepository.updateDraft !== "function") throw Object.assign(new Error("QUESTION_EDIT_NOT_CONFIGURED"), { code: "QUESTION_EDIT_NOT_CONFIGURED" });
+      const scope = await questionRepository.getQuestionScope({ questionId });
+      if (!scope) throw Object.assign(new Error("QUESTION_NOT_FOUND"), { code: "QUESTION_NOT_FOUND" });
+      authorize(principal, "question.write", scope);
+      return questionRepository.updateDraft({ questionId, staffId: principal.staffId, draft, reason });
+    },
+    async retire({ principal, questionId, reason }) {
+      if (typeof questionRepository.retire !== "function") throw Object.assign(new Error("QUESTION_RETIRE_NOT_CONFIGURED"), { code: "QUESTION_RETIRE_NOT_CONFIGURED" });
+      const scope = await questionRepository.getQuestionScope({ questionId });
+      if (!scope) throw Object.assign(new Error("QUESTION_NOT_FOUND"), { code: "QUESTION_NOT_FOUND" });
+      authorize(principal, "question.retire", scope);
+      return questionRepository.retire({ questionId, staffId: principal.staffId, reason });
+    },
     async submit({ principal, questionId }) {
       const scope = await questionRepository.getQuestionScope({ questionId });
       if (!scope) throw Object.assign(new Error("QUESTION_NOT_FOUND"), { code: "QUESTION_NOT_FOUND" });
