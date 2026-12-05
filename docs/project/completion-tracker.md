@@ -37,11 +37,12 @@ This is an examination platform. Academic data is limited to identity linkage an
 - [x] Added a separate in-memory demo workflow simulator; it refuses production mode and requires explicit `ELRAZI_DEMO_MODE=true` plus `ELRAZI_DEMO_SEED_CONFIRM=CONFIRM_DEMO_ONLY`.
 - [x] Added role-scoped demo actors for administrator, reviewer, author, invigilator and student workflows. The simulator is separate from production PostgreSQL, identity accounts, sessions, KMS and import storage.
 - [x] Added synthetic student staging/validation/commit, identity review, question authoring and independent approval, exam creation/publish/close, student attempt/answer/submit, server-side demo grading, post-close results, audited CSV export and demo reset.
-- [x] Student exam payloads omit answer keys and explanations; result access remains role-gated and is blocked until all submitted attempts are graded.
+- [x] Student exam payloads omit answer keys and explanations; results require exam closure, complete grading, and explicit one-time administrator approval.
+- [x] Added invigilator-only read-only exam monitoring, attempt deadline auto-submission, and expanded tests for authorization, result approval, and expiry.
 - [x] Added an end-to-end Node test suite and included `npm run test:demo-workspace` in CI.
 - [x] Documented safety gates and later cutover in `docs/demo-workspace.md` and README.
 - [ ] The simulator is not yet mounted as a browser-facing demo API or authenticated Control Center data source. GitHub Pages remains static-only; this server module must not be exposed publicly.
-- [ ] CI for this new increment is pending. Do not mark the demo simulator verified until its new workflow run passes.
+- [ ] A trusted demo-actor provisioning/authentication endpoint and browser UI integration remain to be implemented before this simulator can be used interactively from the website.
 
 ## Phase 1 — Security and technical foundation
 
