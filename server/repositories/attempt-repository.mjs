@@ -262,12 +262,23 @@ export function createAttemptRepository(pool) {
       try {
         await client.query("BEGIN");
         const locked = await client.query(`
-          SELECT id, status, deadline_at, question_snapshot
+          SELECT id, status, deadline_at, submitted_at, question_snapshot
           FROM exam_attempts WHERE id = $1 AND student_id = $2 FOR UPDATE
         `, [attemptId, studentId]);
         const attempt = locked.rows?.[0];
         if (!attempt) throw fail("ATTEMPT_NOT_FOUND");
-        if (attempt.status !== "IN_PROGRESS") throw fail("ATTEMPT_ALREADY_CLOSED");
+        if (attempt.status !== "IN_PROGRESS") {
+          if (["SUBMITTED", "AUTO_SUBMITTED", "GRADED"].includes(attempt.status)) {
+            await client.query("COMMIT");
+            return {
+              attemptId,
+              status: attempt.status,
+              submittedAt: attempt.submitted_at,
+              alreadySubmitted: true
+            };
+          }
+          throw fail("ATTEMPT_ALREADY_CLOSED");
+        }
         const instant = new Date(now);
         if (!automatic && instant >= new Date(attempt.deadline_at)) throw fail("ATTEMPT_DEADLINE_PASSED");
         const answersResult = await client.query(
