@@ -27,7 +27,7 @@ export function createAttemptRepository(pool) {
           SELECT id, course_offering_id, title, question_count, duration_seconds,
                  opens_at, closes_at, max_attempts, status, selection_mode,
                  question_order_randomized, option_order_randomized
-          FROM examinations WHERE id = $1
+          FROM examinations WHERE id = $1 FOR SHARE
         `, [examinationId]);
         const exam = examResult.rows?.[0];
         if (!exam) throw fail("EXAM_NOT_FOUND");
