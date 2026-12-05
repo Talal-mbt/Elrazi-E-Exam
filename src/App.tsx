@@ -35,10 +35,11 @@ function Status({ children }: { children: string }) { return <span className={"s
 export default function App() {
   const [surface, setSurface] = useState<"student" | "admin">("student");
   const [adminSection, setAdminSection] = useState<Section>("Overview");
-  const [students] = useState(initialStudents);
+  const [students, setStudents] = useState(initialStudents);
   const [questions, setQuestions] = useState(initialQuestions);
   const [exams, setExams] = useState(initialExams);
   const [search, setSearch] = useState("");
+  const [showStudentForm, setShowStudentForm] = useState(false);
   const [showQuestionForm, setShowQuestionForm] = useState(false);
   const [showExamForm, setShowExamForm] = useState(false);
   const [notice, setNotice] = useState("");
@@ -60,7 +61,7 @@ export default function App() {
         <div className="page-heading"><div><div className="eyebrow">ELRAZI CONTROL CENTER / {adminSection.toUpperCase()}</div><h1>{adminSection}</h1><p>{sectionDescription(adminSection)}</p></div><div className="heading-date">SATURDAY · 05 DECEMBER 2026</div></div>
         {notice && <div className="toast">{notice}</div>}
         {adminSection === "Overview" && <Overview students={students} questions={questions} exams={exams} identityStatus={identityStatus} onNavigate={setAdminSection} />}
-        {adminSection === "Students" && <section className="panel"><div className="panel-toolbar"><div><h2>Student directory</h2><p>Search and inspect registered student records.</p></div><button className="primary-btn" onClick={() => flash("Student provisioning will be connected to the approved registrar workflow.")}>＋ Add student</button></div><SearchBox value={search} onChange={setSearch} placeholder="Search by name, university number, college or batch..." /><DataTable headers={["Student", "University number", "College", "Academic year", "Batch", "Status"]}>{filteredStudents.map(s => <tr key={s.id}><td><b>{s.name}</b><small>{s.id}</small></td><td>{s.number}</td><td>{s.college}</td><td>{s.year}</td><td>{s.batch}</td><td><Status>{s.status}</Status></td></tr>)}</DataTable><p className="table-foot">{filteredStudents.length} demonstration records</p></section>}
+        {adminSection === "Students" && <section className="panel"><div className="panel-toolbar"><div><h2>Student directory</h2><p>Search and inspect registered student records.</p></div><button className="primary-btn" onClick={() => setShowStudentForm(true)}>＋ Add student</button></div><SearchBox value={search} onChange={setSearch} placeholder="Search by name, university number, college or batch..." /><DataTable headers={["Student", "University number", "College", "Academic year", "Batch", "Status"]}>{filteredStudents.map(s => <tr key={s.id}><td><b>{s.name}</b><small>{s.id}</small></td><td>{s.number}</td><td>{s.college}</td><td>{s.year}</td><td>{s.batch}</td><td><Status>{s.status}</Status></td></tr>)}</DataTable><p className="table-foot">{filteredStudents.length} demonstration records</p></section>}
         {adminSection === "Academic Structure" && <AcademicStructure onNotice={flash} />}
         {adminSection === "Identity Review" && <section className="panel"><div className="panel-toolbar"><div><h2>Identity verification queue</h2><p>Only authorized reviewers should access submitted identity evidence.</p></div><Status>2 pending</Status></div><div className="identity-warning">Privacy boundary: this preview contains no identity documents, photographs or biometric data. Production review requires private encrypted storage and audited access.</div>{["ST-0003 · Demo Student Three","ST-0005 · Demo Student Five"].map((name,i)=><div className="review-card" key={name}><div className="review-avatar">ID</div><div className="review-main"><b>{name}</b><small>Document submitted · {i===0?"National identity card":"Passport"} · Received {i===0?"Today":"Yesterday"}</small><Status>{identityStatus[i]}</Status></div><div className="review-actions"><button className="outline-btn" onClick={()=>flash("No real document is attached in demo mode.")}>View evidence</button><button className="primary-btn" onClick={()=>setIdentityStatus(v=>v.map((x,j)=>j===i?"Approved in demo":x))}>Approve demo</button><button className="soft-btn" onClick={()=>setIdentityStatus(v=>v.map((x,j)=>j===i?"Resubmission requested":x))}>Request resubmission</button></div></div>)}</section>}
         {adminSection === "Question Bank" && <section className="panel"><div className="panel-toolbar"><div><h2>Question repository</h2><p>Drafting, independent review and approval workflow.</p></div><button className="primary-btn" onClick={()=>setShowQuestionForm(true)}>＋ Create question</button></div><SearchBox value={search} onChange={setSearch} placeholder="Search question text, subject or topic..." /><DataTable headers={["Question ID","Question preview","Subject / topic","Source","Workflow"]}>{filteredQuestions.map(q=><tr key={q.id}><td><b>{q.id}</b></td><td className="question-preview">{q.stem}</td><td>{q.subject}<small>{q.topic}</small></td><td>{q.source}</td><td><Status>{q.status}</Status></td></tr>)}</DataTable><div className="panel-note">Approval is a separate permission from authoring. An author cannot approve their own question. Bulk Excel/PDF import will be added in the next build increment.</div></section>}
@@ -71,6 +72,7 @@ export default function App() {
         {adminSection === "Settings" && <Settings onNotice={flash} />}
       </section>
     </div>
+    {showStudentForm && <StudentForm onClose={()=>setShowStudentForm(false)} onSave={s=>{setStudents(v=>[s,...v]);setShowStudentForm(false);flash("Student record added to local preview only.");}} />}
     {showQuestionForm && <QuestionForm onClose={()=>setShowQuestionForm(false)} onSave={q=>{setQuestions(v=>[q,...v]);setShowQuestionForm(false);flash("Draft question added to the local preview.");}} />}
     {showExamForm && <ExamForm onClose={()=>setShowExamForm(false)} onSave={e=>{setExams(v=>[e,...v]);setShowExamForm(false);flash("Examination draft created in local preview.");}} />}
   </main>;
@@ -96,6 +98,22 @@ function StaffRoles({onNotice}:{onNotice:(s:string)=>void}) {
 }
 function Settings({onNotice}:{onNotice:(s:string)=>void}) {
   return <section className="panel"><h2>Platform settings</h2><p className="muted">University-wide configuration preview.</p><div className="settings-list">{[["Default question count","200 questions"],["Default examination duration","120 minutes"],["Correct answer mark","0.5"],["Negative marking","Disabled"],["Result visibility","After authorized publication"],["Question order","Configurable per examination"],["Option order","Configurable per examination"],["Student identity","Approval required"],["Audit trail","Enabled by design"]].map(([a,b])=><div key={a}><span>{a}</span><b>{b}</b></div>)}</div><button className="outline-btn" onClick={()=>onNotice("Settings are read-only in the demo build.")}>Save configuration</button></section>;
+}
+function StudentForm({onClose,onSave}:{onClose:()=>void;onSave:(s:Student)=>void}) {
+  const [name,setName]=useState("");
+  const [number,setNumber]=useState("");
+  const [college,setCollege]=useState("Medicine");
+  const [year,setYear]=useState("First");
+  const [batch,setBatch]=useState("2026");
+  return <div className="modal-backdrop"><form className="modal-card" onSubmit={e=>{e.preventDefault();onSave({id:"ST-"+Date.now().toString().slice(-5),name,number,college,year,batch,status:"Pending"});}}>
+    <div className="modal-heading"><div><span className="eyebrow">STUDENT RECORD</span><h2>Add student preview record</h2></div><button type="button" className="close-btn" onClick={onClose}>×</button></div>
+    <label>Student full name<input required value={name} onChange={e=>setName(e.target.value)} placeholder="Full name as registered"/></label>
+    <label>University number<input required value={number} onChange={e=>setNumber(e.target.value)} placeholder="Keep leading zeros, e.g. 002145"/></label>
+    <div className="form-grid"><label>College<select value={college} onChange={e=>setCollege(e.target.value)}><option>Medicine</option><option>Pharmacy</option><option>Dentistry</option><option>Nursing</option><option>Medical Laboratory</option></select></label><label>Academic year<select value={year} onChange={e=>setYear(e.target.value)}>{["First","Second","Third","Fourth","Fifth"].map(y=><option key={y}>{y}</option>)}</select></label></div>
+    <label>Admission batch<input required value={batch} onChange={e=>setBatch(e.target.value)} placeholder="e.g. 2026"/></label>
+    <div className="identity-warning">New preview records begin as Pending. Production provisioning must link the verified identity to the official registrar record before enabling exam eligibility.</div>
+    <div className="modal-actions"><button type="button" className="outline-btn" onClick={onClose}>Cancel</button><button type="submit" className="primary-btn">Save preview record</button></div>
+  </form></div>;
 }
 function QuestionForm({onClose,onSave}:{onClose:()=>void;onSave:(q:Question)=>void}) {
   const [stem,setStem]=useState("");
