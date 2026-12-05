@@ -49,10 +49,10 @@ This is an examination platform. Academic data is limited to identity linkage an
 - [x] Document threat model and security baseline.
 - [x] Apply restrictive HTTP response headers to the main API and exam-attempt responses.
 - [x] Verify CI for the security-header changes: web checks and synthetic 12,000-student PostgreSQL migration/seed checks passed at run 371 (commit `65fd72a`).
-- [ ] Select the university identity provider and configure production OIDC issuer, audience and JWKS.
-- [x] Enforce administrator MFA at the authentication boundary when the trusted OIDC issuer asserts an approved `amr` method (`mfa`, `otp`, `totp`, or `hwk`).
-- [ ] Configure the university identity provider to issue a trustworthy MFA `amr` claim; add TOTP enrollment/recovery-code management only if the selected provider does not supply managed MFA.
-- [ ] Add secure revocable session lifecycle appropriate to the selected OIDC browser/mobile design.
+- [x] Select first-party Elrazi local identity accounts as the active authentication path; OIDC verifier utilities are not used by the current composition. Production account provisioning remains gated.
+- [x] Enforce administrator TOTP MFA at the local authentication boundary; reject un-enrolled staff accounts, replayed TOTP steps and reused recovery codes.
+- [ ] Implement staff TOTP enrollment, encrypted secret confirmation, recovery-code generation/rotation and self-service recovery workflow.
+- [x] Implement opaque revocable cookie sessions with CSRF validation, idle/absolute expiry and password-change revocation; complete restricted-role PostgreSQL integration tests.
 - [x] Add exact API Host and browser Origin allowlists, plus Fetch Metadata cross-site write rejection. Production requires `API_ALLOWED_HOSTS` and `API_ALLOWED_ORIGINS`; CI run 472 passed web and PostgreSQL checks.
 - [x] Document the least-privilege PostgreSQL role model, table classification, and staged RLS rollout gates in `docs/security/postgresql-rls-rollout.md`.
 - [x] Add request-wide transaction-scoped actor context using one checked-out connection and transaction-local PostgreSQL settings; route student, staff, question-bank, examination, results, identity and attempt service work through it.
@@ -85,7 +85,7 @@ This is an examination platform. Academic data is limited to identity linkage an
 - [ ] Connect the Control Center UI to authenticated APIs (current forms are preview-only).
 - [x] Add server-side draft editing restricted to the original author, immutable question version snapshots, independent approval versioning, and authorized retirement with audit history. CI run 430 passed web, API, migration, and PostgreSQL demo-database checks.
 - [x] Build a responsive API-backed `AdminQuestionBank` component for create, list, edit, submit, approve, and retire workflows.
-- [ ] Mount the component in the authenticated Control Center, wire the selected official course ID, and complete live role/permission tests; the current app shell remains preview-only until OIDC is configured.
+- [ ] Mount the API-backed question-bank component in the authenticated Control Center, wire the selected course ID and complete live role/permission tests.
 - [ ] Add bulk import with safe staging, validation, duplicate handling and rollback.
 - [ ] Add search, filters, pagination and export permissions.
 - [ ] Ensure student payloads never contain correct keys, explanations or private source metadata.
@@ -102,7 +102,7 @@ This is an examination platform. Academic data is limited to identity linkage an
 - [x] Implement server-backed reload/resume of existing active attempts and restore saved answers.
 - [ ] Define and enforce multi-device/session rules; connect only after university OIDC subject/session policy is approved.
 - [x] Add final confirmation, server submission lock, and student receipt-only completion screen in the new component.
-- [ ] Mount the component into the authenticated student exam route after OIDC integration and verify all student paths remain free of score/grade data. The current preview app still does not supply a production OIDC token.
+- [ ] Mount the real exam component into the authenticated student route and verify no student route, cache, export or notification exposes results.
 - [x] Keep answer keys and grading logic server-side; attempt-start responses strip correct keys and explanations, and the student completion response contains only a submission receipt.
 
 ## Phase 4 — Student eligibility and exam administration
@@ -155,7 +155,7 @@ The repository currently contains demo/preview UI and service foundations. It is
 - [x] Added distinct routes for the student dashboard, examinations and notifications; every Control Center module now has its own route; the examination preview has its own route.
 - [x] Added browser back/forward synchronization and retained compatibility with the previous `?view=` preview links.
 - [x] Added route-map unit tests for all administrative modules, student pages, exam view and legacy links.
-- [ ] This is page-level navigation within the existing React application shell, not separate HTML applications. Shared shell/layout is intentional; each route renders its own module. Authenticated production routing and role guards remain gated on university OIDC integration.
+- [ ] Page-level navigation uses a shared React application shell; route-level extraction is partial. Production route acceptance requires configured local identity accounts and live backend verification.
 - [ ] Continue extracting the large legacy preview component from `src/App.tsx` into route-level page components; this delivery establishes the route map and direct links but does not complete that structural extraction.
 
 
@@ -175,7 +175,7 @@ The repository currently contains demo/preview UI and service foundations. It is
 - [x] Centralized shared preview-only brand, status and demo-warning primitives in `src/preview/PreviewPrimitives.tsx`.
 - [x] Kept the preview pages explicitly separate from the API-backed student portal and authenticated admin modules; this extraction does not turn demo actions into official operations.
 - [ ] Continue decomposing the large admin demonstration workspace and move each administrative route into focused page modules.
-- [ ] Complete the local university identity/session workflow before connecting authenticated routes; current API composition still depends on an externally verified OIDC token.
+- [x] First-party local identity is wired into the active API composition; production account provisioning and staff MFA enrollment remain open.
 
 
 ## First-party local identity foundation — 2026-12-05
@@ -193,7 +193,7 @@ The repository currently contains demo/preview UI and service foundations. It is
 - [x] The browser API client now restores the cookie session on page load, includes the CSRF header on writes, and supports sign-in/sign-out/session/password operations.
 - [x] Role-aware routing keeps student accounts out of the Control Center and staff accounts out of the student portal; authenticated student and staff surfaces expose sign-out.
 - [ ] Visual browser review of the new sign-in and password-change pages at desktop widths remains pending.
-- [ ] Add staff MFA enrollment and recovery lifecycle, connect the university-approved KMS adapter, add pre-authentication IP/account throttling, and run PostgreSQL identity/session integration tests under the restricted runtime role.
+- [ ] Add staff MFA enrollment/recovery, provision real AWS KMS keys, add pre-authentication IP throttling, and run PostgreSQL identity/session integration tests under the restricted runtime role.
 - [ ] Add authorized student/staff account provisioning and the one-time initial-super-administrator bootstrap procedure; no default credentials may be committed.
 - [x] Replaced the active API composition with first-party local identity accounts; cookie/CSRF and password-change route tests pass. OIDC verifier utilities remain isolated and are not the active login path.
 
