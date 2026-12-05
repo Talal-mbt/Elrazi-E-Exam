@@ -31,7 +31,7 @@ export function createElraziSystem({ pool, tokenVerifier, env = process.env }) {
   }
 
   const databaseContext = createDatabaseContext(pool);
-  const rateLimiter = createRateLimiter(pool);
+  const rateLimiter = createRateLimiter(databaseContext.pool);
   const repositories = {
     accounts: createAccountRepository(databaseContext.pool),
     academic: createAcademicRepository(databaseContext.pool),
