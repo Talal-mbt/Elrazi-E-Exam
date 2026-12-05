@@ -9,6 +9,19 @@ export function createResultRepository(pool) {
   }
 
   return {
+    async getExamScope({ examinationId }) {
+      const result = await pool.query(`
+        SELECT d.college_id, d.id AS department_id
+        FROM examinations e
+        JOIN course_offerings co ON co.id = e.course_offering_id
+        JOIN courses c ON c.id = co.course_id
+        JOIN programmes p ON p.id = c.programme_id
+        JOIN departments d ON d.id = p.department_id
+        WHERE e.id = $1
+      `, [examinationId]);
+      return result.rows?.[0] ?? null;
+    },
+
     async listPublishedResultsForStudent({ studentId }) {
       if (!studentId) throw new TypeError("studentId is required.");
       const result = await pool.query(`
