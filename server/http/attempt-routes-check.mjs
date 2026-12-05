@@ -77,3 +77,21 @@ test("attempt answer route rejects malformed answer and flag payload types", asy
   assert.equal(JSON.parse(res.body).error, "INVALID_ANSWER_PAYLOAD");
   assert.equal(called, false);
 });
+
+test("exam start returns 429 when the shared student quota is exhausted", async () => {
+  let startCalled = false;
+  const handler = createAttemptRouteHandler({
+    authenticationService: { authenticateAuthorizationHeader: async () => ({ type: "STUDENT", studentId: "00000000-0000-4000-8000-000000000001" }) },
+    attemptService: { start: async () => { startCalled = true; return {}; } },
+    rateLimiter: { consume: async ({ routeKey }) => { assert.equal(routeKey, "attempt-start"); return { allowed: false, retryAfterSeconds: 9 }; } }
+  });
+  const req = Object.assign(Readable.from([]), {
+    method: "POST", url: "/v1/examinations/00000000-0000-4000-8000-000000000001/attempts",
+    headers: { authorization: "Bearer student" }
+  });
+  const res = response();
+  await handler(req, res);
+  assert.equal(res.status, 429);
+  assert.equal(JSON.parse(res.body).error, "RATE_LIMIT_EXCEEDED");
+  assert.equal(startCalled, false);
+});
