@@ -78,3 +78,21 @@ The target architecture is a stateless web application with PostgreSQL, server-s
 ## Separation from other projects
 
 This repository contains no Ultimate Medical accounts, subscription data, question bank, credentials, Firebase configuration or production secrets. Elrazi Digital Core remains a separate system; future integration must use an explicitly authorized API contract.
+
+
+## Foundation status (implementation scaffold)
+
+The repository now contains tested domain/service foundations for identity review, RBAC, eligibility, result publication, access-token authentication boundaries, and server-authoritative exam attempts (start, answer save, submit, and grading). The attempt snapshot retains correct-option keys on the server; the student-facing start response strips answer keys and explanations.
+
+### Before a real pilot
+
+This repository is not yet a production exam service. The following must be configured and verified before real student data or live exams are enabled:
+
+1. Select and configure the university-approved OIDC identity provider; implement its cryptographic verifier and provision student/staff identity links.
+2. Provision PostgreSQL, apply migrations in order, configure secrets, backups, monitoring, and private evidence storage.
+3. Wire the dependency-injected authentication, repositories, and services into protected HTTP routes; add rate limits, request validation, CSRF/origin policy where applicable, and operational audit logging.
+4. Complete question-bank authoring/review/import, exam configuration and randomization rules, student/admin screens, and academic data import.
+5. Complete secure document capture/OCR/liveness provider integration, human review UI, verified deletion worker, and retention policy.
+6. Run security review, accessibility/device tests, recovery tests, and load tests at the target concurrency before launch.
+
+The included API health endpoint is a scaffold. Database connectivity, authentication-provider verification, document storage, and production deployment are not claimed to be active. Demo UI data is not an official record.
