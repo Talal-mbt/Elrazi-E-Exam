@@ -16,7 +16,8 @@ This is an examination platform. Academic data is limited to identity linkage an
 - [x] Question-bank list/create service routes exist and require server-side permissions.
 - [x] Security baseline and source-reuse assessment are documented.
 - [x] Restrictive security response-header helper added for API, attempt and health responses: CSP default-deny, anti-framing, nosniff, no-referrer, restrictive Permissions-Policy, same-origin resource policy, no-store; HSTS is emitted only when `NODE_ENV=production`.
-- [ ] CI for the latest security-header changes is still pending verification (run 371 at commit `65fd72a` was in progress at last check).
+- [x] Run 371 at commit `65fd72a`: both `web-checks` and `demo-database-check` completed successfully, including migrations, synthetic seed, and 12,000-student database verification.
+- [ ] Run CI for the later staff-MFA code changes; no workflow run was returned for those commits at last check.
 
 ## Phase 1 — Security and technical foundation
 
@@ -27,7 +28,9 @@ This is an examination platform. Academic data is limited to identity linkage an
 - [x] Enforce administrator MFA at the authentication boundary when the trusted OIDC issuer asserts an approved `amr` method (`mfa`, `otp`, `totp`, or `hwk`).
 - [ ] Configure the university identity provider to issue a trustworthy MFA `amr` claim; add TOTP enrollment/recovery-code management only if the selected provider does not supply managed MFA.
 - [ ] Add secure revocable session lifecycle and CSRF/origin validation appropriate to the selected browser/mobile authentication design.
-- [ ] Design and implement least-privilege database roles and transaction-scoped user context.
+- [x] Document the least-privilege PostgreSQL role model, table classification, and staged RLS rollout gates in `docs/security/postgresql-rls-rollout.md`.
+- [ ] Implement request-wide transaction-scoped user context and refactor repository-owned transactions to use it.
+- [ ] Provision separate schema-owner, migrator, and non-owner runtime roles in disposable PostgreSQL; verify grants and no `BYPASSRLS`.
 - [ ] Enable and verify PostgreSQL RLS on every protected table. Do not enable FORCE RLS until every repository query uses the required transaction-local context and tests prove service access works.
 - [ ] Protect encryption keys through a managed KMS/envelope-encryption integration; do not reuse Ultimate Medical keys.
 - [ ] Add login/MFA/attempt/import rate limits, abuse alerts, dependency scanning and secret scanning.
