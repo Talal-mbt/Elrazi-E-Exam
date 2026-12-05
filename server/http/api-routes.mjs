@@ -1,0 +1,75 @@
+import { createAttemptRouteHandler } from "./attempt-routes.mjs";
+
+const send = (res, status, payload) => {
+  res.writeHead(status, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" });
+  res.end(JSON.stringify(payload));
+};
+async function body(req, limit = 65536) {
+  const chunks = []; let size = 0;
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size > limit) throw Object.assign(new Error("PAYLOAD_TOO_LARGE"), { code: "PAYLOAD_TOO_LARGE" });
+    chunks.push(chunk);
+  }
+  if (!size) return {};
+  try { return JSON.parse(Buffer.concat(chunks).toString("utf8")); }
+  catch { throw Object.assign(new Error("INVALID_JSON"), { code: "INVALID_JSON" }); }
+}
+const statusFor = (code) => ({
+  AUTHENTICATION_REQUIRED: 401, INVALID_ACCESS_TOKEN: 401,
+  STUDENT_AUTHENTICATION_REQUIRED: 401, FORBIDDEN: 403,
+  COURSE_NOT_FOUND: 404, QUESTION_NOT_FOUND: 404, EXAM_NOT_FOUND: 404,
+  COURSE_OFFERING_NOT_FOUND: 404, STUDENT_NOT_FOUND: 404,
+  INVALID_JSON: 400, PAYLOAD_TOO_LARGE: 413,
+  QUESTION_NOT_SUBMITTABLE: 409, QUESTION_NOT_REVIEWABLE: 409,
+  SELF_APPROVAL_NOT_ALLOWED: 409, INVALID_QUESTION_DRAFT: 422,
+  INVALID_EXAM_DRAFT: 422, QUESTION_SET_INVALID: 422,
+  QUESTION_SET_INCOMPLETE: 409, EXAM_NOT_DRAFT: 409
+}[code] ?? 400);
+
+/** One authenticated API router for student portal, question bank, exam setup and attempts. */
+export function createApiRouteHandler({ authenticationService, attemptService, studentPortalService, questionService, examinationService }) {
+  if (!authenticationService || !attemptService || !studentPortalService || !questionService || !examinationService) {
+    throw new TypeError("All API services and authenticationService must be configured.");
+  }
+  const attemptRoutes = createAttemptRouteHandler({ authenticationService, attemptService });
+  return async function handle(req, res) {
+    const attemptHandled = await attemptRoutes(req, res);
+    if (attemptHandled) return true;
+    const url = new URL(req.url ?? "/", "http://localhost");
+    const path = url.pathname;
+    const route = [
+      { method: "GET", regex: /^\/v1\/me\/academic-profile$/, key: "profile" },
+      { method: "GET", regex: /^\/v1\/me\/examinations$/, key: "examinations" },
+      { method: "POST", regex: /^\/v1\/admin\/courses\/([0-9a-f-]{36})\/questions$/i, key: "question-create" },
+      { method: "POST", regex: /^\/v1\/admin\/questions\/([0-9a-f-]{36})\/submit$/i, key: "question-submit" },
+      { method: "POST", regex: /^\/v1\/admin\/questions\/([0-9a-f-]{36})\/approve$/i, key: "question-approve" },
+      { method: "POST", regex: /^\/v1\/admin\/examinations$/, key: "exam-create" },
+      { method: "POST", regex: /^\/v1\/admin\/examinations\/([0-9a-f-]{36})\/activate$/i, key: "exam-activate" }
+    ].map(x => ({ ...x, match: path.match(x.regex) })).find(x => x.match);
+    if (!route) return false;
+    if (req.method !== route.method) {
+      res.setHeader?.("allow", route.method);
+      send(res, 405, { error: "METHOD_NOT_ALLOWED" });
+      return true;
+    }
+    try {
+      const principal = await authenticationService.authenticateAuthorizationHeader(req.headers?.authorization);
+      const data = route.method === "POST" ? await body(req) : {};
+      let result;
+      switch (route.key) {
+        case "profile": result = await studentPortalService.profile({ principal }); break;
+        case "examinations": result = await studentPortalService.examinations({ principal }); break;
+        case "question-create": result = await questionService.create({ principal, courseId: route.match[1], draft: data }); break;
+        case "question-submit": result = await questionService.submit({ principal, questionId: route.match[1] }); break;
+        case "question-approve": result = await questionService.approve({ principal, questionId: route.match[1] }); break;
+        case "exam-create": result = await examinationService.create({ principal, draft: data }); break;
+        case "exam-activate": result = await examinationService.activate({ principal, examinationId: route.match[1] }); break;
+      }
+      send(res, route.key === "question-create" || route.key === "exam-create" ? 201 : 200, { data: result });
+    } catch (error) {
+      send(res, statusFor(error?.code), { error: error?.code ?? "REQUEST_FAILED", details: error?.details });
+    }
+    return true;
+  };
+}
