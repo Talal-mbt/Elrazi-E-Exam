@@ -1,4 +1,5 @@
-/* Campus photo is a persistent, pale page backdrop. Keep content cards readable. */
+/* Use the supplied original campus photograph as the real page background.
+   Keep the photograph untinted; soften page surfaces, not the image itself. */
 html, body, #root { min-height: 100%; }
 body { margin: 0; min-height: 100vh; background: #f7f9fc; }
 body::before {
@@ -7,34 +8,40 @@ body::before {
   inset: 0;
   z-index: 0;
   pointer-events: none;
-  background-image:
-    linear-gradient(rgba(255,255,255,.58), rgba(255,255,255,.58)),
-    url("/Elrazi-E-Exam/assets/elrazi-campus.webp");
+  background-image: url("/Elrazi-E-Exam/assets/elrazi-campus.webp");
   background-position: center;
   background-size: cover;
   background-repeat: no-repeat;
 }
 #root { position: relative; z-index: 1; min-height: 100vh; background: transparent !important; }
-/* The opaque page-level surfaces were hiding body::before. */
+/* Let the original campus photo show through the large page surfaces.
+   Use translucent backgrounds rather than opacity so text stays crisp. */
 .app-shell,
 .control-app,
 .workspace,
 .student-app,
 .exam-preview,
-.student-live-portal {
-  background: rgba(245,248,252,.58) !important;
+.student-live-portal,
+main {
+  background-color: rgba(248,250,253,.28) !important;
+  background-image: none !important;
 }
-.workspace { background-image: linear-gradient(rgba(245,248,252,.58),rgba(245,248,252,.58)) !important; }
+/* Preserve the contrast and readability of navigation and content cards. */
+aside, nav, header,
+.card, .panel, .stat-card, .dashboard-card,
+[class*="card"], [class*="Card"] {
+  backdrop-filter: blur(2px);
+}
 .exam-hero {
   background-image:
-    linear-gradient(90deg,rgba(255,255,255,.74),rgba(255,255,255,.58)),
+    linear-gradient(90deg,rgba(255,255,255,.30),rgba(255,255,255,.20)),
     url("/Elrazi-E-Exam/assets/elrazi-campus.webp") !important;
   background-size: cover !important;
   background-position: center 48% !important;
 }
 @media (max-width: 700px) {
   body::before { background-position: center; }
-  .app-shell,.control-app,.workspace,.student-app,.exam-preview,.student-live-portal {
-    background: rgba(245,248,252,.52) !important;
+  .app-shell,.control-app,.workspace,.student-app,.exam-preview,.student-live-portal,main {
+    background-color: rgba(248,250,253,.24) !important;
   }
 }
