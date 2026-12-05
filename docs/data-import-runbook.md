@@ -61,3 +61,8 @@ This is an adapter boundary, not a live KMS integration. A cloud-specific adapte
 ## Independent batch review
 
 Migration `010-import-review-approval` adds explicit `APPROVED` and `REJECTED` states. Approval requires a separate `data.import.approve` permission, a different staff member from the batch creator, a fully validated batch with zero invalid rows, and a transactional row lock plus audit event. Rejection requires a reason and is audited. This is a backend workflow foundation; it is not yet exposed as a production route or connected to an official registry approval process.
+
+
+## 12,000-student demo dataset
+
+See `docs/demo-environment.md` and `docs/academic-catalog-demo.md`. The guarded seed creates exactly 12,000 synthetic students across eight configurable demo programme models, historical progression, course offerings and current registrations. Every generated academic entity is marked `is_demo=true`; programme durations without adequate current confirmation are explicitly provisional. This dataset is for workflow rehearsal only and does not represent an approved university registry export.
