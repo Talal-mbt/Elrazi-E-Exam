@@ -127,6 +127,10 @@ export const adminApi = {
     request<{ total: number; items: Array<{ id: string; course_id: string; question_text: string; options: Array<{ key: string; text: string }>; correct_option_key: string; explanation: string | null; source_reference: string; status: string; created_at: string; updated_at: string }> }>(`/v1/admin/courses/${encodeURIComponent(courseId)}/questions?limit=50&offset=${Math.max(0, page) * 50}`),
   createQuestion: (courseId: string, draft: unknown) =>
     request<{ question: { id: string; course_id: string; question_text: string; options: Array<{ key: string; text: string }>; source_reference: string; status: string; created_at: string }; possibleDuplicates: Array<{ id: string; course_id: string }> }>(`/v1/admin/courses/${encodeURIComponent(courseId)}/questions`, { method: "POST", body: JSON.stringify(draft) }),
+  updateQuestion: (questionId: string, draft: unknown, reason?: string) =>
+    request(`/v1/admin/questions/${encodeURIComponent(questionId)}`, { method: "PUT", body: JSON.stringify({ ...(draft as object), reason }) }),
+  retireQuestion: (questionId: string, reason: string) =>
+    request(`/v1/admin/questions/${encodeURIComponent(questionId)}/retire`, { method: "POST", body: JSON.stringify({ reason }) }),
   submitQuestion: (questionId: string) =>
     request(`/v1/admin/questions/${encodeURIComponent(questionId)}/submit`, { method: "POST", body: "{}" }),
   approveQuestion: (questionId: string) =>
