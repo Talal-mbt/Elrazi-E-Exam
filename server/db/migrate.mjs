@@ -1,0 +1,60 @@
+import { createHash } from "node:crypto";
+import { readFile } from "node:fs/promises";
+
+export const MIGRATIONS = [
+  ["001-core-schema", "../../docs/architecture/001-core-schema.sql"],
+  ["002-integrity-and-history", "../../docs/architecture/002-integrity-and-history.sql"],
+  ["003-authentication", "../../docs/architecture/003-authentication.sql"],
+  ["004-attempt-hardening", "../../docs/architecture/004-attempt-hardening.sql"],
+  ["005-question-provenance", "../../docs/architecture/005-question-provenance.sql"]
+];
+
+const checksum = (content) => createHash("sha256").update(content).digest("hex");
+
+export async function applyMigrations({ pool, loadMigration = (path) => readFile(new URL(path, import.meta.url), "utf8") }) {
+  if (!pool || typeof pool.connect !== "function") throw new TypeError("A PostgreSQL pool is required.");
+  const client = await pool.connect();
+  const applied = [];
+  try {
+    await client.query("SELECT pg_advisory_lock(hashtext($1))", ["elrazi-e-exam-schema-migrations"]);
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS public.schema_migrations (
+        migration_id text PRIMARY KEY,
+        checksum text NOT NULL,
+        applied_at timestamptz NOT NULL DEFAULT now()
+      )
+    `);
+    for (const [id, path] of MIGRATIONS) {
+      const sql = await loadMigration(path);
+      const digest = checksum(sql);
+      const previous = await client.query(
+        "SELECT checksum FROM public.schema_migrations WHERE migration_id = $1",
+        [id]
+      );
+      if (previous.rows?.length) {
+        if (previous.rows[0].checksum !== digest) {
+          throw Object.assign(new Error("MIGRATION_CHECKSUM_MISMATCH: " + id), {
+            code: "MIGRATION_CHECKSUM_MISMATCH",
+            migrationId: id
+          });
+        }
+        continue;
+      }
+      try {
+        await client.query(sql);
+        await client.query(
+          "INSERT INTO public.schema_migrations (migration_id, checksum) VALUES ($1, $2)",
+          [id, digest]
+        );
+        applied.push(id);
+      } catch (error) {
+        try { await client.query("ROLLBACK"); } catch { /* preserve original migration error */ }
+        throw error;
+      }
+    }
+    return { applied, count: applied.length };
+  } finally {
+    try { await client.query("SELECT pg_advisory_unlock(hashtext($1))", ["elrazi-e-exam-schema-migrations"]); }
+    finally { client.release(); }
+  }
+}
