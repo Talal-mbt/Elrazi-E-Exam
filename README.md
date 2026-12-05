@@ -131,3 +131,16 @@ These migrations have not been applied to a live database. Back up and test them
 - Every preview is explicitly marked as demonstration data. Preview actions do not create official student records, verify identity, submit official answers or publish real results.
 
 Frontend workflow and production connection requirements: [docs/frontend-workflows.md](docs/frontend-workflows.md).
+
+
+### PostgreSQL connection and migrations
+
+The repository includes a bounded PostgreSQL pool, a readiness probe that verifies `SELECT 1`, and an ordered checksum-verified migration runner.
+
+Configure `DATABASE_URL` in a protected server environment, review the SQL files, then run:
+
+```sh
+npm run db:migrate
+```
+
+The migration runner uses a PostgreSQL advisory lock and records migration checksums in `schema_migrations`. It does not seed university student records. Never run migrations against a production database before testing on a disposable staging database and taking a verified backup. The regular `npm run start:api` command remains a health-only scaffold until the production service composition and verified identity provider are configured.
