@@ -127,7 +127,8 @@ test("repeated submission returns the original submission instead of changing st
     },
     release() {}
   };
-  const repo = createAttemptRepository({ connect: async () => client });
+  const pool = { query: client.query.bind(client), connect: async () => client };
+  const repo = createAttemptRepository(pool);
   const result = await repo.submitAttempt({
     attemptId: "attempt-1", studentId: "student-1",
     now: new Date("2026-12-05T11:45:00.000Z")
