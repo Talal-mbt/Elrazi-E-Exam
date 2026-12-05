@@ -27,6 +27,23 @@ export function createQuestionRepository(pool) {
       return result.rows?.[0] ?? null;
     },
 
+    async listForCourse({ courseId, limit = 50, offset = 0 }) {
+      const result = await pool.query(`
+        SELECT id, course_id, question_text, options, correct_option_key,
+          explanation, source_reference, status, created_at, updated_at,
+          approved_by, approved_at,
+          COUNT(*) OVER()::integer AS total_count
+        FROM question_bank_questions
+        WHERE course_id = $1
+        ORDER BY created_at DESC, id
+        LIMIT $2 OFFSET $3
+      `, [courseId, limit, offset]);
+      return {
+        total: Number(result.rows?.[0]?.total_count ?? 0),
+        items: (result.rows ?? []).map(({ total_count, ...item }) => item)
+      };
+    },
+
     async createDraft({ courseId, createdBy, draft }) {
       const checked = validateQuestionDraft(draft);
       if (!checked.valid) throw Object.assign(new Error("INVALID_QUESTION_DRAFT"), { code: "INVALID_QUESTION_DRAFT", details: checked.errors });
