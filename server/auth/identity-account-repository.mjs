@@ -135,7 +135,7 @@ export function createIdentityAccountRepository(pool) {
 
     async findActiveSession(tokenHash) {
       const result = await pool.query(`
-        SELECT sess.id AS session_id, sess.auth_level, sess.idle_expires_at,
+        SELECT sess.id AS session_id, sess.auth_level, sess.csrf_token_hash, sess.idle_expires_at,
           sess.absolute_expires_at, sess.revoked_at, ia.status AS account_status,
           ia.account_type, ia.student_id, s.student_number, ia.staff_id, st.display_name,
           COALESCE((
@@ -161,6 +161,7 @@ export function createIdentityAccountRepository(pool) {
       return {
         id: row.session_id,
         authLevel: row.auth_level,
+        csrfTokenHash: row.csrf_token_hash,
         idleExpiresAt: row.idle_expires_at,
         absoluteExpiresAt: row.absolute_expires_at,
         revokedAt: row.revoked_at,
