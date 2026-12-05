@@ -113,6 +113,7 @@ export default function App() {
   }, []);
   useEffect(() => {
     const syncRoute = () => {
+      if (window.location.hash === "#/login") { setSurface("student"); setExamMode(false); return; }
       const route = resolveAppRoute(window.location.hash, window.location.search);
       let nextSurface: "student" | "admin" = route.surface === "admin" ? "admin" : "student";
       if (authSession?.principal.type === "STUDENT" && nextSurface === "admin") nextSurface = "student";
@@ -167,7 +168,7 @@ export default function App() {
   // Authenticated sessions must never fall through to the local mock-data workspace.
   // Only modules backed by the authorized server API are exposed in this surface.
   if (hasApiAccessToken()) return <main className="workspace">
-    <header className="workspace-top"><Logo /><div className="top-actions"><span className="secure-label">◈ Authenticated university workspace</span><button className="outline-btn" onClick={() => { setSurface("student"); updatePreviewView("student"); }}>Student Portal ↗</button><button className="outline-btn" onClick={handleSignOut}>Sign out</button></div></header>
+    <header className="workspace-top"><Logo /><div className="top-actions"><span className="secure-label">◈ Authenticated university workspace</span><button className="outline-btn" onClick={handleSignOut}>Sign out</button></div></header>
     <div className="workspace-layout">
       <aside className="side-nav"><div className="nav-caption">ELRAZI CONTROL CENTER</div>{menu.map(item => <button key={item.section} className={adminSection === item.section ? "selected" : ""} onClick={() => navigateAdminSection(item.section)}><span>{item.icon}</span>{item.section}</button>)}<div className="side-foot">ELRAZI E-EXAM PLATFORM<br/>Authenticated workspace</div></aside>
       <section className="workspace-content">
