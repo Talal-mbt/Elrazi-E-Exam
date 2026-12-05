@@ -4,6 +4,10 @@
 
 Prepare the platform to receive the university's real academic and student data later, without placing source spreadsheets in GitHub or mixing them with demo records. This is a workflow contract, not a claim that a production import has already been run.
 
+## Demo database
+
+A small fictitious academic hierarchy can be seeded only into a dedicated database whose name contains a `demo` segment. The command requires both `ELRAZI_ENV=development` and `ELRAZI_DEMO_SEED_CONFIRM=CONFIRM_DEMO_ONLY`, and refuses other database names. Run migrations first, then `npm run db:seed:demo`. It creates no real student, identity or staff records. For a clean reset, drop and recreate the dedicated demo database; never use the demo seed command against the university database.
+
 ## Import sequence
 
 1. **Inventory and freeze the source.** Obtain an authorized export from the university's student registry. Record its owner, export date, row count, encoding and SHA-256 file checksum. Preserve the original export in the university's approved private storage, not in this repository.
