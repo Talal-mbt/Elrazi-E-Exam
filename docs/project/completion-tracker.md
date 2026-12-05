@@ -43,7 +43,8 @@ This is an examination platform. Academic data is limited to identity linkage an
 - [x] Enable actor-isolation RLS on `api_idempotency_records` in migration 016 and verify own-row visibility, foreign-row write denial, missing-context denial, and actor-type isolation using a dedicated non-bypass PostgreSQL role in CI run 409.
 - [ ] Complete PostgreSQL RLS across every other protected table. Do not enable FORCE RLS until every repository and worker query uses the required context and the full isolation matrix passes.
 - [ ] Protect encryption keys through a managed KMS/envelope-encryption integration; do not reuse Ultimate Medical keys.
-- [ ] Add login/MFA/attempt/import rate limits, abuse alerts, dependency scanning and secret scanning.
+- [x] Add shared PostgreSQL per-actor fixed-window quotas for exam start/answer/submit/grading and administrative routes, with `429` and `Retry-After`; PostgreSQL integration verified in CI run 488.
+- [ ] Add unauthenticated login/MFA throttling at the selected identity provider or gateway, import-specific quotas, abuse alerts, and secret scanning.
 - [ ] Add production TLS/HSTS, trusted-host/origin policy and deployment configuration.
 - [ ] Perform independent security review and penetration testing before real data.
 
