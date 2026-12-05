@@ -95,3 +95,17 @@ test("result approval is forbidden until every attempt is graded and is a one-ti
  w.gradeExam(admin,"demo-exam-001");
  assert.equal(w.approveResults(admin,"demo-exam-001").approvedBy,admin.id);
 });
+
+test("exam setup accepts only approved unique question IDs and enforces configured attempt limits",()=>{
+ const w=make();
+ assert.throws(()=>w.createExam(author,{title:"Forbidden exam",questionIds:["demo-question-1"]}),{code:"DEMO_FORBIDDEN"});
+ assert.throws(()=>w.createExam(admin,{title:"Invalid question set",questionIds:["not-a-real-question"]}),{code:"DEMO_QUESTION_NOT_FOUND"});
+ const created=w.createExam(admin,{title:"Single-attempt demo",questionIds:["demo-question-1"],durationMinutes:60,attemptLimit:1,randomizeQuestions:false,randomizeOptions:false});
+ assert.equal(created.status,"DRAFT");
+ w.publishExam(admin,created.id);
+ const first=w.startAttempt(student,created.id);
+ assert.equal(first.questions.length,1);
+ w.submitAttempt(student,first.id);
+ assert.throws(()=>w.startAttempt(student,created.id),{code:"DEMO_ATTEMPT_LIMIT_REACHED"});
+ assert.equal(w.monitorExam({id:"demo-invigilator",role:"DEMO_INVIGILATOR"},created.id).counts.submitted,1);
+});
