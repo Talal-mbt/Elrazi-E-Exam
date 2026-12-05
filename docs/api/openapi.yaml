@@ -521,11 +521,25 @@ components:
         attemptsRemaining: { type: integer, minimum: 0 }
     Attempt:
       type: object
-      required: [id, startedAt, deadlineAt, questions]
+      required: [id, attempt_number, started_at, deadline_at, server_now, questions, savedAnswers]
       properties:
         id: { type: string, format: uuid }
-        startedAt: { type: string, format: date-time }
-        deadlineAt: { type: string, format: date-time }
+        attempt_number: { type: integer }
+        started_at: { type: string, format: date-time }
+        deadline_at: { type: string, format: date-time }
+        server_now: { type: string, format: date-time, description: Server timestamp used to offset the client countdown clock }
+        resumed: { type: boolean }
+        savedAnswers:
+          type: array
+          description: Previously server-acknowledged answer and review-flag state restored on resume.
+          items:
+            type: object
+            required: [question_id, is_flagged]
+            properties:
+              question_id: { type: string, format: uuid }
+              selected_option_key: { type: string, nullable: true }
+              is_flagged: { type: boolean }
+              saved_at: { type: string, format: date-time }
         questions:
           type: array
           items:
@@ -533,6 +547,7 @@ components:
             required: [id, stem, options]
             properties:
               id: { type: string, format: uuid }
+              position: { type: integer }
               stem: { type: string }
               options:
                 type: array
