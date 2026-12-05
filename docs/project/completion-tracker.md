@@ -171,6 +171,11 @@ The repository currently contains demo/preview UI and service foundations. It is
 - [x] Added a local authentication service using the existing Argon2id password boundary and opaque SHA-256 session/CSRF digests.
 - [x] Staff authentication fails closed unless an encrypted TOTP secret is enabled and decrypted through an injected KMS-backed envelope provider; TOTP replay and recovery-code reuse are rejected.
 - [x] Added service-level tests for student login, unknown-identifier dummy Argon2 verification, failed-password handling, staff MFA/replay protection, one-time recovery codes and disabled accounts.
-- [ ] This is a tested service/repository foundation only. It is not yet wired into the HTTP login/logout/session routes, browser cookie + CSRF middleware, system composition or sign-in UI.
-- [ ] Add staff MFA enrollment and recovery lifecycle, connect the university-approved KMS adapter, add pre-authentication IP/account throttling, then run PostgreSQL integration tests under the restricted runtime role.
-- [ ] Replace the current OIDC-only API composition with the approved first-party identity boundary only after cookie/CSRF and session revocation tests pass.
+- [x] Wired local authentication into the API composition and HTTP routes: login, session inspection, logout and forced first-login password change.
+- [x] Added HttpOnly opaque session cookies, readable CSRF cookies, same-origin/Origin checks, CSRF validation for writes, sliding idle expiry, absolute expiry, session revocation and cookie refresh on authenticated API activity.
+- [x] Applied cookie-session authentication to the exam attempt routes as well as student/admin API routes; legacy bearer authentication remains available only for isolated compatibility tests.
+- [x] Enforced a server-side password-change gate before a newly invited account can use student/admin/attempt APIs.
+- [ ] The browser sign-in and forced-password-change UI is not yet connected to these endpoints.
+- [ ] Add staff MFA enrollment and recovery lifecycle, connect the university-approved KMS adapter, add pre-authentication IP/account throttling, and run PostgreSQL identity/session integration tests under the restricted runtime role.
+- [ ] Add authorized student/staff account provisioning and the one-time initial-super-administrator bootstrap procedure; no default credentials may be committed.
+- [x] Replaced the active API composition with first-party local identity accounts; cookie/CSRF and password-change route tests pass. OIDC verifier utilities remain isolated and are not the active login path.
