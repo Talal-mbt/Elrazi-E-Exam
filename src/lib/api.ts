@@ -123,6 +123,8 @@ export const studentApi = {
 };
 
 export const adminApi = {
+  listQuestions: (courseId: string, page = 0) =>
+    request<{ total: number; items: Array<{ id: string; course_id: string; question_text: string; options: Array<{ key: string; text: string }>; correct_option_key: string; explanation: string | null; source_reference: string; status: string; created_at: string; updated_at: string }> }>(`/v1/admin/courses/${encodeURIComponent(courseId)}/questions?limit=50&offset=${Math.max(0, page) * 50}`),
   createQuestion: (courseId: string, draft: unknown) =>
     request<{ id: string }>(`/v1/admin/courses/${encodeURIComponent(courseId)}/questions`, { method: "POST", body: JSON.stringify(draft) }),
   submitQuestion: (questionId: string) =>
