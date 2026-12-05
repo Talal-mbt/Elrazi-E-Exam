@@ -66,6 +66,10 @@ export function createAttemptRepository(pool) {
           const safeQuestions = (activeAttempt.question_snapshot ?? []).map(
             ({ correctOptionKey, explanation, ...safe }) => safe
           );
+          const savedAnswers = await client.query(
+            "SELECT question_id, selected_option_key, is_flagged, saved_at FROM exam_answers WHERE attempt_id = $1",
+            [activeAttempt.id]
+          );
           await client.query("COMMIT");
           return {
             id: activeAttempt.id,
@@ -76,7 +80,8 @@ export function createAttemptRepository(pool) {
             examinationId,
             title: exam.title,
             resumed: true,
-            questions: safeQuestions
+            questions: safeQuestions,
+            savedAnswers: (savedAnswers.rows ?? []).map((row) => ({ question_id: row.question_id, selected_option_key: row.selected_option_key, is_flagged: row.is_flagged, saved_at: row.saved_at }))
           };
         }
 
@@ -151,7 +156,8 @@ export function createAttemptRepository(pool) {
           ...attempt,
           examinationId,
           title: exam.title,
-          questions: snapshot.map(({ correctOptionKey, explanation, ...safe }) => safe)
+          questions: snapshot.map(({ correctOptionKey, explanation, ...safe }) => safe),
+          savedAnswers: []
         };
       } catch (error) {
         await client.query("ROLLBACK");
