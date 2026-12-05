@@ -21,4 +21,5 @@ jobs:
       - run: npm install
       - run: npm run typecheck
       - run: npm run test
+      - run: npm run test:api
       - run: npm run build
