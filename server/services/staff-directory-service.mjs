@@ -22,7 +22,8 @@ export function createStaffDirectoryService({ staffRepository, passwordHasher = 
       if (!record) throw fail("STAFF_RECORD_NOT_FOUND");
       return {
         staffId: record.staffId, displayName: record.displayName, email: record.email,
-        isActive: record.isActive, accountStatus: record.accountStatus, mfaEnabled: record.mfaEnabled,
+        isActive: record.isActive, hasIdentityAccount: record.hasIdentityAccount === true,
+        accountStatus: record.accountStatus, mfaEnabled: record.mfaEnabled,
         assignments: record.assignments.map((a) => ({
           assignmentId: a.assignmentId, roleCode: a.roleCode, collegeId: a.collegeId, departmentId: a.departmentId,
           permissions: Array.isArray(a.permissions) ? a.permissions : []
