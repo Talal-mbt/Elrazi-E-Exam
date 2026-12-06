@@ -14,7 +14,17 @@ export default function StaffDirectoryPanel() {
   const [hasMore, setHasMore] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [reload, setReload] = useState(0);\n  const [selected, setSelected] = useState<AdminStaffDetail | null>(null);\n  const [detailLoading, setDetailLoading] = useState(false);\n  const [detailError, setDetailError] = useState("");\n\n  const viewStaff = async (staffId: string) => {\n    setSelected(null); setDetailError(""); setDetailLoading(true);\n    try { setSelected(await adminApi.getStaff(staffId)); }\n    catch (cause) { setDetailError(cause instanceof Error ? cause.message : "STAFF_DETAIL_UNAVAILABLE"); }\n    finally { setDetailLoading(false); }\n  };
+  const [reload, setReload] = useState(0);
+  const [selected, setSelected] = useState<AdminStaffDetail | null>(null);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [detailError, setDetailError] = useState("");
+
+  const viewStaff = async (staffId: string) => {
+    setSelected(null); setDetailError(""); setDetailLoading(true);
+    try { setSelected(await adminApi.getStaff(staffId)); }
+    catch (cause) { setDetailError(cause instanceof Error ? cause.message : "STAFF_DETAIL_UNAVAILABLE"); }
+    finally { setDetailLoading(false); }
+  };
 
   const load = useCallback(async () => {
     setLoading(true);
