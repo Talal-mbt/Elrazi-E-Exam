@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { validateQuestionDraft } from "../domain/question-validation.mjs";
 
 export function createQuestionRepository(pool) {
@@ -76,6 +77,104 @@ export function createQuestionRepository(pool) {
         return { question, possibleDuplicates: duplicate.rows ?? [] };
       } catch (error) {
         await client.query("ROLLBACK");
+        throw error;
+      } finally { client.release(); }
+    },
+
+    async createBulkDrafts({ courseId, createdBy, sourceFilename, drafts }) {
+      if (typeof courseId !== "string" || !/^[0-9a-f-]{36}$/i.test(courseId) ||
+          typeof createdBy !== "string" || !/^[0-9a-f-]{36}$/i.test(createdBy) ||
+          typeof sourceFilename !== "string" || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$/.test(sourceFilename) ||
+          sourceFilename.includes("..") || !Array.isArray(drafts) || drafts.length < 1 || drafts.length > 500) {
+        throw fail("INVALID_QUESTION_IMPORT");
+      }
+
+      const checked = drafts.map((draft, index) => ({
+        rowNumber: index + 2,
+        result: validateQuestionDraft(draft)
+      }));
+      const invalidRows = checked.filter(item => !item.result.valid).map(item => ({
+        rowNumber: item.rowNumber, errors: item.result.errors
+      }));
+      if (invalidRows.length) throw Object.assign(new Error("INVALID_QUESTION_IMPORT"), {
+        code: "INVALID_QUESTION_IMPORT", details: { invalidRows }
+      });
+
+      const seen = new Map();
+      const duplicateRows = [];
+      for (const item of checked) {
+        const hash = item.result.value.contentHash;
+        if (seen.has(hash)) duplicateRows.push({ rowNumber: item.rowNumber, duplicateOfRow: seen.get(hash) });
+        else seen.set(hash, item.rowNumber);
+      }
+      if (duplicateRows.length) throw Object.assign(new Error("QUESTION_IMPORT_DUPLICATES"), {
+        code: "QUESTION_IMPORT_DUPLICATES", details: { duplicateRows }
+      });
+
+      const hashes = [...seen.keys()].map(value => Buffer.from(value, "hex"));
+      const sourceDigest = createHash("sha256")
+        .update(JSON.stringify(checked.map(item => item.result.value)))
+        .digest();
+
+      const client = await pool.connect();
+      try {
+        await client.query("BEGIN");
+        const course = await client.query(
+          "SELECT id FROM courses WHERE id = $1 AND is_active = true FOR SHARE",
+          [courseId]
+        );
+        if (!course.rows?.length) throw fail("COURSE_NOT_FOUND");
+        const existing = await client.query(
+          "SELECT id, content_hash FROM question_bank_questions WHERE content_hash = ANY($1::bytea[])",
+          [hashes]
+        );
+        if (existing.rows?.length) {
+          const existingHashes = new Set(existing.rows.map(row => Buffer.from(row.content_hash).toString("hex")));
+          const conflicts = checked.filter(item => existingHashes.has(item.result.value.contentHash))
+            .map(item => ({ rowNumber: item.rowNumber }));
+          throw Object.assign(new Error("QUESTION_IMPORT_DUPLICATES"), {
+            code: "QUESTION_IMPORT_DUPLICATES", details: { duplicateRows: conflicts }
+          });
+        }
+        const batchResult = await client.query(`
+          INSERT INTO question_import_batches
+            (course_id, source_filename, source_sha256, total_rows, imported_rows, created_by)
+          VALUES ($1,$2,$3,$4,$4,$5)
+          RETURNING id, course_id, source_filename, total_rows, imported_rows, created_at
+        `, [courseId, sourceFilename, sourceDigest, drafts.length, createdBy]);
+        const batch = batchResult.rows[0];
+        for (const item of checked) {
+          const data = item.result.value;
+          const inserted = await client.query(`
+            INSERT INTO question_bank_questions
+              (course_id, question_text, options, correct_option_key, explanation,
+               source_reference, content_hash, status, created_by, import_batch_id)
+            VALUES ($1,$2,$3::jsonb,$4,$5,$6,$7,'DRAFT',$8,$9)
+            RETURNING id, course_id, status
+          `, [courseId, data.questionText, JSON.stringify(data.options), data.correctOptionKey,
+              data.explanation, data.sourceReference, Buffer.from(data.contentHash, "hex"),
+              createdBy, batch.id]);
+          const question = inserted.rows[0];
+          await client.query(`
+            INSERT INTO question_bank_question_versions
+              (question_id, version_number, change_type, snapshot, changed_by, change_reason)
+            VALUES ($1,1,'CREATED',
+              jsonb_build_object('courseId',$2,'questionText',$3,'options',$4::jsonb,
+                'correctOptionKey',$5,'explanation',$6,'sourceReference',$7,'status','DRAFT',
+                'importBatchId',$8),$9,'Bulk CSV import')
+          `, [question.id, courseId, data.questionText, JSON.stringify(data.options),
+              data.correctOptionKey, data.explanation, data.sourceReference, batch.id, createdBy]);
+        }
+        await client.query(`
+          INSERT INTO audit_events (actor_staff_id, action, entity_type, entity_id, metadata)
+          VALUES ($1,'QUESTION_BANK_BULK_IMPORTED','QUESTION_IMPORT_BATCH',$2,
+            jsonb_build_object('course_id',$3::text,'total_rows',$4::integer,'source_filename',$5))
+        `, [createdBy, batch.id, courseId, drafts.length, sourceFilename]);
+        await client.query("COMMIT");
+        return { batchId: batch.id, sourceFilename: batch.source_filename,
+          totalRows: batch.total_rows, importedRows: batch.imported_rows, status: "DRAFTS_CREATED" };
+      } catch (error) {
+        try { await client.query("ROLLBACK"); } catch {}
         throw error;
       } finally { client.release(); }
     },
