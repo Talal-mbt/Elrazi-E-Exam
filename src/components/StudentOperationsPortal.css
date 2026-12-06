@@ -49,3 +49,9 @@
 .student-live-exam-action button{min-height:43px;border-radius:9px;background:linear-gradient(135deg,#1c6ba7,#124a7b);font-weight:700;box-shadow:0 5px 12px #174f7d20}
 .student-live-state{padding:28px;border:1px dashed #cbd8e4;border-radius:12px;background:#f8fafc;color:#66798e;text-align:center}
 @media(max-width:700px){.student-live-portal{padding:10px 10px 28px}.student-live-portal>header{border-radius:12px}.student-live-profile{border-radius:12px}.student-live-exams{border-radius:12px}}
+
+.student-live-header-actions button:disabled{opacity:.55;cursor:wait}
+.student-live-error{display:flex;justify-content:space-between;align-items:center;gap:16px}
+.student-live-error p{margin:6px 0 0;line-height:1.55}
+.student-live-error button{flex:0 0 auto;background:#8f2935}
+@media(max-width:600px){.student-live-error{align-items:stretch;flex-direction:column}.student-live-error button{width:100%}.student-live-header-actions{gap:8px;flex-wrap:wrap}.student-live-header-actions button{padding:10px 12px}}
