@@ -29,8 +29,8 @@ test("migration runner applies migrations in order and records checksums", async
     loadMigration: async (path) => { loaded.push(path); return "-- " + path + "\nBEGIN;\nCOMMIT;"; }
   });
   assert.deepEqual(result.applied, MIGRATIONS.map(([id]) => id));
-  assert.equal(result.count, 22);
-  assert.equal(fake.applied.size, 22);
+  assert.equal(result.count, 23);
+  assert.equal(fake.applied.size, 23);
   assert.deepEqual(loaded, MIGRATIONS.map(([, path]) => path));
   assert.ok(fake.calls.some(c => c.sql.includes("pg_advisory_lock")));
 });
@@ -64,9 +64,9 @@ test("migration runner rejects unsafe schema owner identifiers", async () => {
 });
 
 
-test("local university identity migration is registered after the existing schema", () => {
+test("exam close and result publication permissions migration is registered last", () => {
   assert.deepEqual(MIGRATIONS.at(-1), [
-    "022-identity-mfa-challenges",
-    "../../docs/architecture/022-identity-mfa-challenges.sql"
+    "023-exam-close-and-result-publication-permissions",
+    "../../docs/architecture/023-exam-close-and-result-publication-permissions.sql"
   ]);
 });
