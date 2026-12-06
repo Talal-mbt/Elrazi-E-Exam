@@ -203,6 +203,18 @@ export type AdminStaffRoleCatalogEntry = { roleCode: string; name: string; descr
 export type AdminStaffDetail = AdminStaffRecord & {
   assignments: Array<{ assignmentId: string; roleCode: string; collegeId: string | null; departmentId: string | null; permissions: string[] }>;
 };
+export type ProvisionedStaffAccount = {
+  staffId: string;
+  accountId: string;
+  assignmentId: string;
+  roleCode: string;
+  collegeId: string | null;
+  departmentId: string | null;
+  loginIdentifier: string;
+  temporaryPassword: string;
+  passwordChangeRequired: true;
+  mfaEnrollmentRequired: true;
+};
 export type AdminStaffRecord = {
   staffId: string;
   displayName: string | null;
@@ -219,6 +231,8 @@ export const adminApi = {
     if (input.outcome) params.set("outcome", input.outcome);
     return request<{ items: AuditEvent[]; limit: number; offset: number; hasMore: boolean }>(`/v1/admin/audit-events?${params.toString()}`);
   },
+  createStaffAccount: (input: { displayName: string; email: string | null; loginIdentifier: string; roleCode: string; collegeId: string | null; departmentId: string | null }) =>
+    request<ProvisionedStaffAccount>("/v1/admin/staff/accounts", { method: "POST", body: JSON.stringify(input) }),
   getStaff: (staffId: string) => request<AdminStaffDetail>(`/v1/admin/staff/${encodeURIComponent(staffId)}`),
   listAssignableStaffRoles: () => request<AdminStaffRoleCatalogEntry[]>("/v1/admin/staff/roles"),
   assignStaffRole: (staffId: string, input: { roleCode: string; collegeId: string | null; departmentId: string | null }) =>
