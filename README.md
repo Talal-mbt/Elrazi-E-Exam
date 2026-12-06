@@ -37,6 +37,12 @@ The student examination screen follows the supplied Elrazi University reference:
 - Academic records are grouped by academic year (1st–5th).
 - Attempt limits and administrative result-review permissions are configured by authorized administrators.
 
+## Staff roles and account provisioning
+
+The default exam role catalog contains Question Author, Question Reviewer, Examination Coordinator, Examination Invigilator, Results Reviewer, Results Approver, Identity Reviewer, Student Directory Reader and Audit Reader. These are permission bundles only; migrations never assign a role to a person.
+
+Staff account provisioning requires both `staff.manage` and `staff.roles.manage` at the same scope. The initial role must be non-protected and contain only permissions already held by the provisioning administrator at that scope. A random temporary credential is displayed once after the staff record, local identity, role assignment and audit event commit together. Only its Argon2id hash is stored. The new staff member must change the password and complete TOTP MFA before operational access. Credential delivery is a separate verified university process; the platform does not send email.
+
 ## Security principles
 
 - Student enrollment is self-service but grants no exam access until university approval.
@@ -151,7 +157,7 @@ For a fresh PostgreSQL database, review and apply the SQL files in this order:
 28. `docs/architecture/028-staff-account-management-permissions.sql`
 29. `docs/architecture/029-security-admin-bootstrap.sql`
 
-All 29 repository migrations are part of the ordered schema history. They have not been applied to a live university database. Back up and test the complete sequence in a disposable PostgreSQL staging database first; verify the migration checksums and runtime-role grants before any production application. The database host, credentials, AWS KMS keys and private object storage still require protected deployment provisioning.
+All 30 repository migrations are part of the ordered schema history. They have not been applied to a live university database. Back up and test the complete sequence in a disposable PostgreSQL staging database first; verify the migration checksums and runtime-role grants before any production application. The database host, credentials, AWS KMS keys and private object storage still require protected deployment provisioning.
 
 ### Implemented service boundaries
 
