@@ -95,3 +95,25 @@ test("exam start returns 429 when the shared student quota is exhausted", async 
   assert.equal(JSON.parse(res.body).error, "RATE_LIMIT_EXCEEDED");
   assert.equal(startCalled, false);
 });
+
+
+test("restricted staff enrollment sessions cannot start or mutate exam attempts", async () => {
+  let called = false;
+  const handler = createAttemptRouteHandler({
+    authenticationService: { authenticateRequest: async () => ({
+      principal: { type: "STAFF", staffId: "staff-1", assignments: [] },
+      authLevel: "ENROLLMENT", mustChangePassword: false
+    }) },
+    attemptService: { start: async () => { called = true; return {}; } }
+  });
+  const req = Object.assign(Readable.from([Buffer.from("{}")]), {
+    method: "POST",
+    url: "/v1/examinations/00000000-0000-4000-8000-000000000001/attempts",
+    headers: { cookie: "elrazi_session=valid", "x-csrf-token": "csrf" }
+  });
+  const res = response();
+  await handler(req, res);
+  assert.equal(res.status, 403);
+  assert.equal(JSON.parse(res.body).error, "MFA_ENROLLMENT_REQUIRED");
+  assert.equal(called, false);
+});
