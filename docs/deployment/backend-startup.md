@@ -23,10 +23,11 @@ The active authentication path is Elrazi's first-party local identity store with
 2. Store the API credential only in the API service secret manager and the migration credential only in the protected deployment/operator secret manager.
 3. Back up the empty database and confirm the target database name/environment.
 4. Run `npm ci` (or `npm install` where no lockfile is maintained), then `npm run db:migrate`.
-5. Verify all 29 migration IDs and checksums in `schema_migrations`.
+5. Verify all 30 migration IDs and checksums in `schema_migrations`.
 6. Run `npm run db:seed:demo` only against a dedicated database whose name contains a `demo` segment and only with the explicit demo guard variables. Never run demo seed on university data.
 7. On the protected production database only, run the one-time initial security administrator bootstrap from a secure interactive workstation using `docs/security/postgresql-role-provisioning.md`; do not expose this operation through HTTP.
-8. Verify the administrator has changed the temporary password and completed TOTP enrollment.
+8. Verify the administrator has changed the temporary password and completed TOTP enrollment. Migration 030 also installs the default exam staff role catalog; it does not assign roles automatically.
+9. Provision subsequent staff through the scoped Staff & Roles workflow. Use only eligible roles and deliver the generated temporary credential through a separate verified secure channel.
 9. Only after production API secrets, runtime grants and KMS are verified, start the API with `npm run start:api`.
 
 Migrations are intentionally not run automatically by API startup. Apply them as a controlled release step after backup and review.
