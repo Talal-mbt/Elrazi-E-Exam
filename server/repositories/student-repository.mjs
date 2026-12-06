@@ -78,7 +78,7 @@ export function createStudentRepository(pool) {
       }
       const result = await pool.query(`
         SELECT s.id AS student_id, s.student_number, s.academic_status,
-          s.current_academic_year, s.admitted_on, s.registration_method,
+          s.current_academic_year, s.cohort_id, s.admitted_on, s.registration_method, p.duration_years,
           co.code AS cohort_code, co.name AS cohort_name,
           p.name_en AS programme_name, d.name_en AS department_name,
           c.name_en AS college_name, c.id AS college_id, d.id AS department_id,
@@ -140,6 +140,8 @@ export function createStudentRepository(pool) {
       return {
         studentId: row.student_id,
         studentNumber: row.student_number,
+        cohortId: row.cohort_id,
+        programmeDurationYears: row.duration_years,
         academicStatus: row.academic_status,
         academicYearLevel: row.current_academic_year,
         admittedOn: row.admitted_on,
