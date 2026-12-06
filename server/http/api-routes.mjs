@@ -200,6 +200,9 @@ export function createApiRouteHandler({ authenticationService, attemptService, s
         case "admin-student-record":
           if (!studentAdminService) throw Object.assign(new Error("STUDENT_ADMIN_UNAVAILABLE"), { code: "STUDENT_ADMIN_UNAVAILABLE" });
           result = await studentAdminService.getRecord({ principal, studentId: route.match[1] }); break;
+        case "admin-staff-role-catalog":
+          if (!staffDirectoryService) throw Object.assign(new Error("STAFF_DIRECTORY_UNAVAILABLE"), { code: "STAFF_DIRECTORY_UNAVAILABLE" });
+          result = await staffDirectoryService.listAssignableRoles({ principal }); break;
         case "admin-staff-directory":
           if (!staffDirectoryService) throw Object.assign(new Error("STAFF_DIRECTORY_UNAVAILABLE"), { code: "STAFF_DIRECTORY_UNAVAILABLE" });
           result = await staffDirectoryService.list({ principal, search: url.searchParams.get("search") ?? "", status: url.searchParams.get("status") || null, limit: Math.min(100, Math.max(1, Number(url.searchParams.get("limit") ?? 25) || 25)), offset: Math.max(0, Number(url.searchParams.get("offset") ?? 0) || 0) }); break;
