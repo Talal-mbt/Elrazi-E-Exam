@@ -124,6 +124,17 @@ try {
   `);
   assert.equal(publicExecute.rows[0].public_can_consume, false);
 
+  const definerConfig = await pool.query(`
+    SELECT p.proname, p.proconfig
+    FROM pg_catalog.pg_proc p
+    WHERE p.oid IN (
+      'public.consume_identity_login_rate_limit(text, bytea, integer, integer)'::regprocedure,
+      'public.cleanup_expired_identity_login_rate_limit_buckets()'::regprocedure
+    )
+  `);
+  assert.equal(definerConfig.rowCount, 2);
+  assert.ok(definerConfig.rows.every(row => row.proconfig?.includes("search_path=pg_catalog")));
+
   await pool.query(
     "DELETE FROM public.identity_login_rate_limit_buckets WHERE bucket_hash = $1 OR bucket_hash = $2",
     [bucketDigest, liveDigest]
