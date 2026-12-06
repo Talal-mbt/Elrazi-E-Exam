@@ -718,7 +718,7 @@ components:
                       collegeId: { type: string, format: uuid, nullable: true }
                       departmentId: { type: string, format: uuid, nullable: true }
                       loginIdentifier: { type: string }
-                      temporaryPassword: { type: string, writeOnly: true }
+                      temporaryPassword: { type: string, description: Returned once and never persisted in plaintext, x-one-time-secret: true }
                       passwordChangeRequired: { type: boolean, enum: [true] }
                       mfaEnrollmentRequired: { type: boolean, enum: [true] }
         '401': { description: Staff authentication is required }
