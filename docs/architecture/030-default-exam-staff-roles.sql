@@ -52,6 +52,7 @@ DO $$
 DECLARE
   expected_count integer;
   actual_count integer;
+  total_count integer;
 BEGIN
   SELECT COUNT(*) INTO expected_count
   FROM (VALUES
@@ -108,9 +109,18 @@ BEGIN
   JOIN permissions permission ON permission.code = expected.permission_code
   JOIN role_permissions mapping ON mapping.role_id = role.id AND mapping.permission_id = permission.id;
 
-  IF actual_count <> expected_count THEN
-    RAISE EXCEPTION 'DEFAULT_EXAM_ROLE_PERMISSION_CATALOG_INCOMPLETE expected %, found %',
-      expected_count, actual_count;
+  SELECT COUNT(*) INTO total_count
+  FROM role_permissions mapping
+  JOIN roles role ON role.id = mapping.role_id
+  WHERE role.code IN (
+    'EXAM_QUESTION_AUTHOR', 'EXAM_QUESTION_REVIEWER', 'EXAM_COORDINATOR',
+    'EXAM_INVIGILATOR', 'EXAM_RESULTS_REVIEWER', 'EXAM_RESULTS_APPROVER',
+    'EXAM_IDENTITY_REVIEWER', 'EXAM_STUDENT_READER', 'EXAM_AUDIT_READER'
+  );
+
+  IF actual_count <> expected_count OR total_count <> expected_count THEN
+    RAISE EXCEPTION 'DEFAULT_EXAM_ROLE_PERMISSION_CATALOG_INCOMPLETE expected %, matched %, total %',
+      expected_count, actual_count, total_count;
   END IF;
 END;
 $$;
