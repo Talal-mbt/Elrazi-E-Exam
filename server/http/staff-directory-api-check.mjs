@@ -122,3 +122,49 @@ test("staff identity invitation is an authenticated POST returning a one-time cr
   assert.equal(received.requestId, "invite-request");
   assert.equal(JSON.parse(res.body).data.temporaryPassword, "one-time-secret");
 });
+
+
+test("staff account access changes require MFA and return the resulting state", async () => {
+  let received;
+  const principal = { type: "STAFF", staffId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", assignments: [] };
+  const handler = createApiRouteHandler({
+    authenticationService: { authenticateRequest: async () => ({ principal, authLevel: "MFA", mustChangePassword: false }) },
+    attemptService: {}, studentPortalService: {}, questionService: {}, examinationService: {}, resultService: {}, identityReviewService: {},
+    staffDirectoryService: { updateAccountAccess: async input => {
+      received = input;
+      return { staffId: input.targetStaffId, accountId: "account-2", status: "DISABLED", sessionsRevoked: 2 };
+    } }
+  });
+  const req = Object.assign(Readable.from([Buffer.from(JSON.stringify({ action: "DISABLE" }))]), {
+    method: "POST", url: "/v1/admin/staff/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb/access",
+    headers: { cookie: "elrazi_session=valid", "x-request-id": "access-request" }
+  });
+  const res = response();
+  await handler(req, res);
+  assert.equal(res.status, 200);
+  assert.equal(received.action, "DISABLE");
+  assert.equal(received.targetStaffId, "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb");
+  assert.equal(received.requestId, "access-request");
+  assert.equal(JSON.parse(res.body).data.sessionsRevoked, 2);
+});
+
+test("staff account access route refuses non-MFA sessions before invoking the service", async () => {
+  for (const authLevel of ["PASSWORD", "ENROLLMENT"]) {
+    let called = false;
+    const principal = { type: "STAFF", staffId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", assignments: [] };
+    const handler = createApiRouteHandler({
+      authenticationService: { authenticateRequest: async () => ({ principal, authLevel, mustChangePassword: false }) },
+      attemptService: {}, studentPortalService: {}, questionService: {}, examinationService: {}, resultService: {}, identityReviewService: {},
+      staffDirectoryService: { updateAccountAccess: async () => { called = true; } }
+    });
+    const req = Object.assign(Readable.from([Buffer.from(JSON.stringify({ action: "DISABLE" }))]), {
+      method: "POST", url: "/v1/admin/staff/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb/access",
+      headers: { cookie: "elrazi_session=valid" }
+    });
+    const res = response();
+    await handler(req, res);
+    assert.equal(res.status, 403);
+    assert.equal(JSON.parse(res.body).error, "MFA_REQUIRED");
+    assert.equal(called, false);
+  }
+});

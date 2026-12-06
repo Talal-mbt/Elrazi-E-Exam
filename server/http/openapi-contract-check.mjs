@@ -41,3 +41,13 @@ test("staff identity invitation route and one-time credential handling are docum
   assert.match(contract, /temporary password is returned once/i);
   assert.match(contract, /global staff\.manage permission/i);
 });
+
+
+test("staff account access endpoint requires MFA, revokes sessions and protects the last global security administrator", () => {
+  assert.ok(routes.includes('key: "admin-staff-access"'));
+  assert.ok(contract.includes("  /admin/staff/{staffId}/access:"));
+  assert.match(contract, /requires a full MFA-authenticated staff principal/i);
+  assert.match(contract, /every active session/i);
+  assert.match(contract, /last effective global security administrator/i);
+  assert.match(contract, /Re-enable is permitted only from DISABLED/i);
+});

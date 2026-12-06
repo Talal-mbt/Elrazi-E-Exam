@@ -227,6 +227,11 @@ export const adminApi = {
       `/v1/admin/staff/${encodeURIComponent(staffId)}/invite`,
       { method: "POST", body: JSON.stringify(input) }
     ),
+  updateStaffAccountAccess: (staffId: string, action: "ENABLE" | "DISABLE") =>
+    request<{ staffId: string; accountId: string; status: "ACTIVE" | "DISABLED"; sessionsRevoked: number }>(
+      `/v1/admin/staff/${encodeURIComponent(staffId)}/access`,
+      { method: "POST", body: JSON.stringify({ action }) }
+    ),
   assignStaffRole: (staffId: string, input: { roleCode: string; collegeId: string | null; departmentId: string | null }) =>
     request<{ assignmentId: string; roleCode: string; collegeId: string | null; departmentId: string | null }>(
       `/v1/admin/staff/${encodeURIComponent(staffId)}/roles`,

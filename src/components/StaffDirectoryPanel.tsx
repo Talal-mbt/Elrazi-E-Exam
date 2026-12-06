@@ -31,6 +31,9 @@ export default function StaffDirectoryPanel() {
   const [inviteBusy, setInviteBusy] = useState(false);
   const [inviteError, setInviteError] = useState("");
   const [temporaryPassword, setTemporaryPassword] = useState("");
+  const [accessBusy, setAccessBusy] = useState(false);
+  const [accessError, setAccessError] = useState("");
+  const [accessSuccess, setAccessSuccess] = useState("");
   const managementScopes = (getApiSession()?.principal.assignments ?? [])
     .filter(assignment => assignment.isActive === true && assignment.permissions?.includes("staff.roles.manage"))
     .map(assignment => ({
@@ -105,8 +108,28 @@ export default function StaffDirectoryPanel() {
     finally { setInviteBusy(false); }
   };
 
+  const changeSelectedStaffAccess = async (action: "ENABLE" | "DISABLE") => {
+    if (!selected) return;
+    const prompt = action === "DISABLE"
+      ? "Disable this staff account and revoke every active session?"
+      : "Re-enable this account? Previously revoked sessions will remain closed.";
+    if (!window.confirm(prompt)) return;
+    setAccessBusy(true); setAccessError(""); setAccessSuccess("");
+    try {
+      const result = await adminApi.updateStaffAccountAccess(selected.staffId, action);
+      await refreshSelectedStaff(selected.staffId);
+      setAccessSuccess(action === "DISABLE"
+        ? `Account disabled. ${result.sessionsRevoked} active session(s) revoked.`
+        : "Account re-enabled. Previously revoked sessions were not restored.");
+    } catch (cause) {
+      setAccessError(cause instanceof Error ? cause.message : "STAFF_ACCOUNT_ACCESS_FAILED");
+    } finally {
+      setAccessBusy(false);
+    }
+  };
+
   const viewStaff = async (staffId: string) => {
-    setSelected(null); setDetailError(""); setDetailLoading(true); setTemporaryPassword(""); setInviteError("");
+    setSelected(null); setDetailError(""); setDetailLoading(true); setTemporaryPassword(""); setInviteError(""); setAccessError(""); setAccessSuccess("");
     try { const detail = await adminApi.getStaff(staffId); setSelected(detail); setLoginIdentifier(detail.email ?? ""); }
     catch (cause) { setDetailError(cause instanceof Error ? cause.message : "STAFF_DETAIL_UNAVAILABLE"); }
     finally { setDetailLoading(false); }
@@ -157,8 +180,17 @@ export default function StaffDirectoryPanel() {
     {detailLoading && <div className="staff-directory-empty" role="status">Loading staff account details…</div>}
     {detailError && <div className="staff-directory-error" role="alert">Unable to load account details: {detailError}</div>}
     {selected && <section className="staff-detail-card">
-      <header><div><strong>{selected.displayName || "Unnamed staff member"}</strong><small>{selected.email || "No email recorded"} · {selected.staffId}</small></div><button type="button" onClick={() => { setSelected(null); setTemporaryPassword(""); setInviteError(""); }}>Close details</button></header>
+      <header><div><strong>{selected.displayName || "Unnamed staff member"}</strong><small>{selected.email || "No email recorded"} · {selected.staffId}</small></div><button type="button" onClick={() => { setSelected(null); setTemporaryPassword(""); setInviteError(""); setAccessError(""); setAccessSuccess(""); }}>Close details</button></header>
       <div className="staff-detail-meta"><span>Account: <b>{statusLabel[selected.accountStatus]}</b></span><span>MFA: <b>{selected.mfaEnabled ? "Enabled" : "Not enrolled"}</b></span><span>Staff record: <b>{selected.isActive ? "Active" : "Inactive"}</b></span></div>
+      {canManageStaffAccounts && selected.isActive && selected.hasIdentityAccount && <section className="staff-access-actions" aria-label="Staff account access">
+        <h3>Account access controls</h3>
+        {accessError && <div className="staff-directory-error" role="alert">{accessError}</div>}
+        {accessSuccess && <div className="staff-role-success" role="status">{accessSuccess}</div>}
+        {selected.accountStatus === "DISABLED"
+          ? <button type="button" onClick={() => void changeSelectedStaffAccess("ENABLE")} disabled={accessBusy}>{accessBusy ? "Updating…" : "Re-enable account"}</button>
+          : <button type="button" className="staff-access-disable" onClick={() => void changeSelectedStaffAccess("DISABLE")} disabled={accessBusy}>{accessBusy ? "Updating…" : "Disable account and revoke sessions"}</button>}
+        <p>Disabling revokes all active sessions. The last effective university-wide security administrator cannot be disabled. Re-enabling never restores old sessions.</p>
+      </section>}
       {canManageStaffAccounts && selected.isActive && !selected.hasIdentityAccount && <form className="staff-role-form" onSubmit={inviteSelectedStaff}>
         <h3>Create staff login account</h3>
         <label>Approved login identifier<input value={loginIdentifier} onChange={event => setLoginIdentifier(event.target.value)} maxLength={128} required placeholder="Official university email or ID"/></label>
