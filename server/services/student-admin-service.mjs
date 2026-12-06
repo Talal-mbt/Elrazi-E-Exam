@@ -1,7 +1,7 @@
 import { requirePermissions } from "../domain/rbac.mjs";
 
 export function createStudentAdminService({ studentRepository }) {
-  if (!studentRepository || typeof studentRepository.listScopedStudents !== "function" || typeof studentRepository.getScopedStudentRecord !== "function") {
+  if (!studentRepository || typeof studentRepository.listScopedStudents !== "function") {
     throw new TypeError("studentRepository.listScopedStudents is required.");
   }
   return {
