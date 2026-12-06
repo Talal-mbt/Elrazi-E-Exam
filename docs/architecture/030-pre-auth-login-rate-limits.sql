@@ -66,13 +66,14 @@ $$;
 
 REVOKE ALL ON FUNCTION public.consume_identity_login_rate_limit(text, bytea, integer, integer) FROM PUBLIC;
 
-DO $$
+DO $
 BEGIN
   IF EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'elrazi_api') THEN
+    REVOKE ALL ON public.identity_login_rate_limit_buckets FROM elrazi_api;
     GRANT EXECUTE ON FUNCTION public.consume_identity_login_rate_limit(text, bytea, integer, integer) TO elrazi_api;
   END IF;
 END;
-$$;
+$;
 
 CREATE OR REPLACE FUNCTION public.cleanup_expired_identity_login_rate_limit_buckets()
 RETURNS integer
