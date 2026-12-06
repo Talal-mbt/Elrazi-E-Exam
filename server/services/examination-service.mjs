@@ -29,6 +29,12 @@ export function createExaminationService({ examinationRepository }) {
       authorize(principal, "exam.create", scope);
       return examinationRepository.createDraft({ createdBy: principal.staffId, draft });
     },
+    async close({ principal, examinationId }) {
+      const scope = await examinationRepository.getOfferingScopeForExam?.({ examinationId });
+      if (!scope) throw Object.assign(new Error("EXAM_NOT_FOUND"), { code: "EXAM_NOT_FOUND" });
+      authorize(principal, "exam.close", scope);
+      return examinationRepository.close({ examinationId, staffId: principal.staffId });
+    },
     async activate({ principal, examinationId }) {
       const scope = await examinationRepository.getOfferingScopeForExam?.({ examinationId });
       if (!scope) throw Object.assign(new Error("EXAM_NOT_FOUND"), { code: "EXAM_NOT_FOUND" });
