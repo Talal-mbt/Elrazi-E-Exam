@@ -25,9 +25,9 @@ The active authentication path is Elrazi's first-party local identity store with
 4. Run `npm ci` (or `npm install` where no lockfile is maintained), then `npm run db:migrate`.
 5. Verify all 29 migration IDs and checksums in `schema_migrations`.
 6. Run `npm run db:seed:demo` only against a dedicated database whose name contains a `demo` segment and only with the explicit demo guard variables. Never run demo seed on university data.
-7. Run the one-time initial security administrator bootstrap using the secure procedure in `docs/security/postgresql-role-provisioning.md`; do not expose this operation through HTTP.
+7. On the protected production database only, run the one-time initial security administrator bootstrap from a secure interactive workstation using `docs/security/postgresql-role-provisioning.md`; do not expose this operation through HTTP.
 8. Verify the administrator has changed the temporary password and completed TOTP enrollment.
-9. Start the API with `npm run start:api`.
+9. Only after production API secrets, runtime grants and KMS are verified, start the API with `npm run start:api`.
 
 Migrations are intentionally not run automatically by API startup. Apply them as a controlled release step after backup and review.
 
