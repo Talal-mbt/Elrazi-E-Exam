@@ -1,7 +1,7 @@
 # Elrazi E-Exam — Completion Tracker
 
-Last reviewed: 2026-12-05
-Branch: `ui/real-pages-v1` (preview work; `main` remains unchanged)
+Last reviewed: 2026-12-06
+Baseline: `main` after merged delivery phases 1–7
 
 This tracker records implementation evidence, not aspirations. A phase is not complete until code, automated checks and the required deployment verification exist.
 
@@ -229,3 +229,14 @@ The repository currently contains demo/preview UI and service foundations. It is
 - [ ] Verify the full end-to-end flows against a protected staging API and database on desktop and real mobile browsers. GitHub Actions builds and synthetic database checks are not a substitute for this acceptance test.
 
 **Release decision:** The current public Pages site is a static demonstration/preview. Do not use it for official student identity, live examinations or result processing. Production readiness remains blocked until the deployment and security gates above are completed.
+
+
+## Delivery reconciliation — 2026-12-06
+
+- [x] Phase 5 merged: audited exam closure, bounded batch grading, gated result publication and student-owned published-result reads (PR #20).
+- [x] Phase 6 merged: atomic CSV question-bank import with validation, duplicate detection, provenance, immutable versions and draft-only imports (PR #21). Current batch limit is 500 rows; native XLSX/PDF import remains open.
+- [x] Phase 7 merged: permission-gated, audited student academic lifecycle commands (PR #22). Transfer remains limited to the same programme/curriculum; graduation checks remain intentionally limited as described in PR #22.
+- [x] Migration history now contains `001` through `025`; this tracker and README must use the repository tree as the source of truth for migration order.
+- [ ] Staff account provisioning, initial-super-administrator bootstrap, MFA enrollment/recovery and authenticated Staff & Roles UI remain release blockers.
+- [ ] Full protected-table PostgreSQL RLS, real KMS verification, unauthenticated login/MFA throttling, API deployment, private storage/retention, backups/monitoring, independent security review and 20,000-concurrent-user load tests remain release blockers.
+- [ ] GitHub Pages is a static preview only. A successful Pages build is not a live API/database deployment and must not be described as production readiness.

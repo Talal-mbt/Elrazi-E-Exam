@@ -130,8 +130,24 @@ For a fresh PostgreSQL database, review and apply the SQL files in this order:
 7. `docs/architecture/007-identity-field-encryption.sql`
 8. `docs/architecture/008-data-import-permissions.sql`
 9. `docs/architecture/009-keyed-import-fingerprints.sql`
+10. `docs/architecture/010-import-review-approval.sql`
+11. `docs/architecture/011-demo-data-provenance.sql`
+12. `docs/architecture/012-programme-specializations-and-curricula.sql`
+13. `docs/architecture/013-student-registration-and-lifecycle.sql`
+14. `docs/architecture/014-admin-only-results.sql`
+15. `docs/architecture/015-transaction-context-functions.sql`
+16. `docs/architecture/016-idempotency-actor-rls.sql`
+17. `docs/architecture/017-question-bank-version-history.sql`
+18. `docs/architecture/018-api-rate-limit-buckets.sql`
+19. `docs/architecture/019-rate-limit-actor-rls.sql`
+20. `docs/architecture/020-rate-limit-maintenance-function.sql`
+21. `docs/architecture/021-local-university-identity.sql`
+22. `docs/architecture/022-identity-mfa-challenges.sql`
+23. `docs/architecture/023-exam-close-and-result-publication-permissions.sql`
+24. `docs/architecture/024-question-bank-bulk-import.sql`
+25. `docs/architecture/025-student-lifecycle-management-permission.sql`
 
-These migrations have not been applied to a live database. Back up and test them in a disposable staging database first. The OIDC provider, database credentials, encryption keys, and private object storage remain deployment decisions.
+All 25 repository migrations are part of the ordered schema history. They have not been applied to a live university database. Back up and test the complete sequence in a disposable PostgreSQL staging database first; verify the migration checksums and runtime-role grants before any production application. The database host, credentials, AWS KMS keys and private object storage still require protected deployment provisioning.
 
 ### Implemented service boundaries
 
