@@ -230,7 +230,7 @@ export function createLocalAuthenticationService({
   async function startMfaEnrollment({ sessionId, accountId, principal, authLevel, requestId = null }) {
     if (authLevel !== "ENROLLMENT" || typeof sessionId !== "string" || typeof accountId !== "string" ||
         principal?.type !== "STAFF" || typeof principal.staffId !== "string") throw fail("MFA_ENROLLMENT_REQUIRED");
-    if (!encryptionProvider || typeof encryptionProvider.encrypt !== "function") throw fail("STAFF_MFA_UNAVAILABLE");
+    if (!encryptionProvider || typeof encryptionProvider.encrypt !== "function" || typeof encryptionProvider.decrypt !== "function") throw fail("STAFF_MFA_UNAVAILABLE");
 
     const secret = generateTotpSecret({ random });
     const context = {
