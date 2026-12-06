@@ -199,6 +199,9 @@ export type AuditEvent = {
   id: string; eventCode: string; outcome: "SUCCESS" | "DENIED" | "FAILURE";
   requestId: string | null; createdAt: string; actorDisplayName: string | null; targetDisplayName: string | null;
 };
+export type AdminStaffDetail = AdminStaffRecord & {
+  assignments: Array<{ roleCode: string; collegeId: string | null; departmentId: string | null; permissions: string[] }>;
+};
 export type AdminStaffRecord = {
   staffId: string;
   displayName: string | null;
@@ -215,6 +218,7 @@ export const adminApi = {
     if (input.outcome) params.set("outcome", input.outcome);
     return request<{ items: AuditEvent[]; limit: number; offset: number; hasMore: boolean }>(`/v1/admin/audit-events?${params.toString()}`);
   },
+  getStaff: (staffId: string) => request<AdminStaffDetail>(`/v1/admin/staff/${encodeURIComponent(staffId)}`),
   listStaff: (input: { search?: string; status?: string; offset?: number } = {}) => {
     const params = new URLSearchParams({ limit: "25", offset: String(Math.max(0, input.offset ?? 0)) });
     if (input.search?.trim()) params.set("search", input.search.trim());
