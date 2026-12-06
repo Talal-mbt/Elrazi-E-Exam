@@ -16,6 +16,9 @@ test("system composition wires repositories and protected services", () => {
   assert.equal(typeof system.services.identityReview.decide, "function");
   assert.equal(typeof system.services.studentAdmin.list, "function");
   assert.equal(typeof system.services.results.adminResults, "function");
+  assert.equal(typeof system.services.results.publish, "function");
+  assert.equal(typeof system.services.results.gradePending, "function");
+  assert.equal(typeof system.services.examinations.close, "function");
 });
 
 test("system composition refuses a missing database and uses first-party local identity", () => {

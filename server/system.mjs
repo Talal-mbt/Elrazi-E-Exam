@@ -50,7 +50,7 @@ export function createElraziSystem({ pool, encryptionProvider = null, passwordHa
     examinations: createExaminationService({ examinationRepository: repositories.examinations }),
     identityReview: createIdentityReviewService({ identityRepository: repositories.identity }),
     questions: createQuestionService({ questionRepository: repositories.questions }),
-    results: createResultService({ resultRepository: repositories.results })
+    results: createResultService({ resultRepository: repositories.results, attemptRepository: repositories.attempts })
   };
   services.attempts = createAttemptService({
     attemptRepository: repositories.attempts,

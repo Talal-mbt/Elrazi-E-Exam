@@ -10,6 +10,9 @@ export default function AdminResultsPanel({ examinationId, onBack }: Props) {
   const [data, setData] = useState<ResultPayload | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [refreshKey, setRefreshKey] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -23,7 +26,7 @@ export default function AdminResultsPanel({ examinationId, onBack }: Props) {
       if (active) setLoading(false);
     });
     return () => { active = false; };
-  }, [examinationId]);
+  }, [examinationId, refreshKey]);
 
   return <section className="admin-results">
     <header className="admin-results-header">
@@ -34,6 +37,25 @@ export default function AdminResultsPanel({ examinationId, onBack }: Props) {
     {!loading && error && <div className="admin-results-error" role="alert">{error === "RESULTS_NOT_READY" ? "Results remain locked until the examination is closed and every submitted attempt is graded." : error}</div>}
     {!loading && data && <>
       <div className="admin-results-exam"><div><span>EXAMINATION</span><strong>{data.examination.title}</strong></div><div><span>STATUS</span><strong>{data.examination.status}</strong></div></div>
+      <div className="admin-results-workflow">
+        <div><strong>Result release workflow</strong><p>Close the exam, finish grading all submitted attempts, then publish results using the separate approval permission.</p></div>
+        {data.readiness.inProgress > 0 && <p className="admin-results-blocked">{data.readiness.inProgress} attempt(s) are still in progress. Results cannot be published yet.</p>}
+        {data.readiness.awaitingGrading > 0 && <button type="button" disabled={busy} onClick={async () => {
+          setBusy(true); setError(""); setNotice("");
+          try { const result = await adminApi.gradePendingAttempts(examinationId); setNotice(`Graded ${result.graded} attempt(s). ${result.remaining} remain in the queue.`); setRefreshKey(value => value + 1); }
+          catch (cause) { setError(cause instanceof Error ? cause.message : "BULK_GRADING_FAILED"); }
+          finally { setBusy(false); }
+        }}>{busy ? "Grading…" : "Grade next batch (up to 250)"}</button>}
+        {data.publication.isPublished ? <div className="admin-results-published"><strong>Published to students</strong><span>{data.publication.publishedAt ? new Date(data.publication.publishedAt).toLocaleString() : "Publication recorded"}</span></div>
+          : <button type="button" disabled={busy || data.readiness.inProgress > 0 || data.readiness.awaitingGrading > 0 || data.readiness.graded === 0} onClick={async () => {
+            if (!window.confirm("Approve and publish these results to eligible students? This action is audited.")) return;
+            setBusy(true); setError(""); setNotice("");
+            try { await adminApi.publishExaminationResults(examinationId); setNotice("Results have been published to eligible student accounts."); setRefreshKey(value => value + 1); }
+            catch (cause) { setError(cause instanceof Error ? cause.message : "RESULT_PUBLICATION_FAILED"); }
+            finally { setBusy(false); }
+          }}>{busy ? "Publishing…" : "Approve and publish results"}</button>}
+      </div>
+      {notice && <div className="admin-results-notice" role="status">{notice}</div>}
       <div className="admin-results-metrics">
         <article><span>In progress</span><strong>{data.readiness.inProgress}</strong></article>
         <article><span>Awaiting grading</span><strong>{data.readiness.awaitingGrading}</strong></article>

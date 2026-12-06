@@ -55,3 +55,17 @@ test("course offering catalogue rejects a non-staff principal", async () => {
   const service = createExaminationService({ examinationRepository: { listOfferings: async () => [] } });
   await assert.rejects(() => service.listOfferings({ principal: { type: "STUDENT", studentId: "student-1" } }), { code: "AUTHENTICATION_REQUIRED" });
 });
+
+test("examination closure requires the distinct exam.close permission and scoped assignment", async () => {
+  let closed = false;
+  const service = createExaminationService({ examinationRepository: {
+    getOfferingScopeForExam: async ({ examinationId }) => examinationId === "exam-a" ? ({ college_id: "college-a", department_id: "dept-a" }) : null,
+    close: async input => { closed = true; return { id: input.examinationId, status: "CLOSED" }; }
+  }});
+  const permitted = { staffId: "staff-a", assignments: [{ isActive: true, collegeId: "college-a", departmentId: "dept-a", permissions: ["exam.close"] }] };
+  const result = await service.close({ principal: permitted, examinationId: "exam-a" });
+  assert.equal(result.status, "CLOSED");
+  assert.equal(closed, true);
+  await assert.rejects(service.close({ principal: { ...permitted, assignments: [{ ...permitted.assignments[0], permissions: ["exam.create"] }] }, examinationId: "exam-a" }), { code: "FORBIDDEN" });
+  await assert.rejects(service.close({ principal: permitted, examinationId: "exam-b" }), { code: "EXAM_NOT_FOUND" });
+});

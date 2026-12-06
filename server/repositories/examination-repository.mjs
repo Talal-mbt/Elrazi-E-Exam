@@ -144,6 +144,41 @@ export function createExaminationRepository(pool) {
         await client.query("ROLLBACK");
         throw error;
       } finally { client.release(); }
+    },
+    async close({ examinationId, staffId }) {
+      const client = await pool.connect();
+      try {
+        await client.query("BEGIN");
+        const locked = await client.query(
+          "SELECT id, status FROM examinations WHERE id = $1 FOR UPDATE",
+          [examinationId]
+        );
+        const exam = locked.rows?.[0];
+        if (!exam) throw fail("EXAM_NOT_FOUND");
+        if (exam.status === "CLOSED" || exam.status === "ARCHIVED") {
+          await client.query("COMMIT");
+          return { id: exam.id, status: exam.status, alreadyClosed: true };
+        }
+        if (!["OPEN", "SCHEDULED"].includes(exam.status)) throw fail("EXAM_NOT_CLOSABLE");
+        const active = await client.query(
+          "SELECT COUNT(*)::integer AS total FROM exam_attempts WHERE examination_id = $1 AND status = 'IN_PROGRESS'",
+          [examinationId]
+        );
+        if (Number(active.rows?.[0]?.total ?? 0) > 0) throw fail("EXAM_ATTEMPTS_IN_PROGRESS");
+        const updated = await client.query(
+          "UPDATE examinations SET status = 'CLOSED' WHERE id = $1 RETURNING id, status",
+          [examinationId]
+        );
+        await client.query(`
+          INSERT INTO audit_events (actor_staff_id, action, entity_type, entity_id)
+          VALUES ($1, 'EXAMINATION_CLOSED', 'EXAMINATION', $2)
+        `, [staffId, examinationId]);
+        await client.query("COMMIT");
+        return { ...updated.rows[0], alreadyClosed: false };
+      } catch (error) {
+        try { await client.query("ROLLBACK"); } catch {}
+        throw error;
+      } finally { client.release(); }
     }
   };
 }
