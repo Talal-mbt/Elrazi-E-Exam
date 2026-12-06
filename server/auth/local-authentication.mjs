@@ -112,12 +112,16 @@ export function createLocalAuthenticationService({
       if (typeof totpCode === "string" && totpCode.length) {
         const step = totpStepForCode(secret, totpCode, now, account.mfaLastAcceptedStep);
         if (step === null || !(await identityRepository.acceptTotpStep(account.id, step))) {
+          // A correct password is not enough: failed second-factor attempts must
+          // feed the same persistent account lockout as failed passwords.
+          await identityRepository.recordFailedLogin(account.id);
           throw fail("MFA_INVALID_OR_REPLAYED");
         }
       } else if (typeof recoveryCode === "string" && recoveryCode.length) {
         const hashes = Array.isArray(account.mfaRecoveryHashes) ? account.mfaRecoveryHashes : [];
         const matchingHash = hashes.find((hash) => verifyRecoveryCode(recoveryCode, hash));
         if (!matchingHash || !(await identityRepository.consumeRecoveryCode(account.id, matchingHash))) {
+          await identityRepository.recordFailedLogin(account.id);
           throw fail("MFA_INVALID_OR_REPLAYED");
         }
       } else {
