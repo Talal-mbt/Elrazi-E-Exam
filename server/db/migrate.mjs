@@ -27,7 +27,8 @@ export const MIGRATIONS = [
   ["023-exam-close-and-result-publication-permissions", "../../docs/architecture/023-exam-close-and-result-publication-permissions.sql"],
   ["024-question-bank-bulk-import", "../../docs/architecture/024-question-bank-bulk-import.sql"],
   ["025-student-lifecycle-management-permission", "../../docs/architecture/025-student-lifecycle-management-permission.sql"],
-  ["026-staff-directory-permission", "../../docs/architecture/026-staff-directory-permission.sql"]
+  ["026-staff-directory-permission", "../../docs/architecture/026-staff-directory-permission.sql"],
+  ["027-staff-mfa-enrollment-session", "../../docs/architecture/027-staff-mfa-enrollment-session.sql"]
 ];
 
 const checksum = (content) => createHash("sha256").update(content).digest("hex");

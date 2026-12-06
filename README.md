@@ -147,8 +147,9 @@ For a fresh PostgreSQL database, review and apply the SQL files in this order:
 24. `docs/architecture/024-question-bank-bulk-import.sql`
 25. `docs/architecture/025-student-lifecycle-management-permission.sql`
 26. `docs/architecture/026-staff-directory-permission.sql`
+27. `docs/architecture/027-staff-mfa-enrollment-session.sql`
 
-All 26 repository migrations are part of the ordered schema history. They have not been applied to a live university database. Back up and test the complete sequence in a disposable PostgreSQL staging database first; verify the migration checksums and runtime-role grants before any production application. The database host, credentials, AWS KMS keys and private object storage still require protected deployment provisioning.
+All 27 repository migrations are part of the ordered schema history. They have not been applied to a live university database. Back up and test the complete sequence in a disposable PostgreSQL staging database first; verify the migration checksums and runtime-role grants before any production application. The database host, credentials, AWS KMS keys and private object storage still require protected deployment provisioning.
 
 ### Implemented service boundaries
 

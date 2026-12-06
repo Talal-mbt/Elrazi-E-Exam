@@ -27,6 +27,7 @@ const statusFor = (code) => ({
   AUTHENTICATION_REQUIRED: 401,
   CSRF_VALIDATION_FAILED: 403,
   PASSWORD_CHANGE_REQUIRED: 403,
+  MFA_ENROLLMENT_REQUIRED: 403,
   ORIGIN_NOT_ALLOWED: 403,
   HOST_NOT_ALLOWED: 403,
   MFA_REQUIRED: 403,
@@ -86,6 +87,10 @@ export function createAttemptRouteHandler({ authenticationService, attemptServic
         : { principal: await authenticationService.authenticateAuthorizationHeader(req.headers?.authorization) };
       if (authenticated.mustChangePassword) {
         send(res, 403, { error: "PASSWORD_CHANGE_REQUIRED" });
+        return true;
+      }
+      if (authenticated.authLevel === "ENROLLMENT") {
+        send(res, 403, { error: "MFA_ENROLLMENT_REQUIRED" });
         return true;
       }
       const principal = authenticated.principal;

@@ -7,6 +7,7 @@ import {
   generateRecoveryCodes,
   generateTotpCode,
   generateTotpSecret,
+  findTotpStep,
   verifyRecoveryCode,
   verifyTotpCode
 } from "./totp.mjs";
@@ -39,6 +40,17 @@ test("TOTP accepts configured adjacent time steps only", () => {
   assert.equal(verifyTotpCode(secret, code, { timestamp: 60000, window: 1 }), true);
   assert.equal(verifyTotpCode(secret, "123", { timestamp: 90000 }), false);
   assert.equal(verifyTotpCode(secret, "123456", { timestamp: 90000, window: 3 }), false);
+});
+
+
+test("TOTP step matching returns only an unaccepted step inside the allowed window", () => {
+  const secret = Buffer.from("12345678901234567890", "ascii");
+  const now = 90000;
+  const current = Math.floor(now / 30000);
+  const code = generateTotpCode(secret, { timestamp: now });
+  assert.equal(findTotpStep(secret, code, { timestamp: now, lastAcceptedStep: current - 1 }), current);
+  assert.equal(findTotpStep(secret, code, { timestamp: now, lastAcceptedStep: current }), null);
+  assert.equal(findTotpStep(secret, "bad", { timestamp: now }), null);
 });
 
 test("recovery codes are high entropy, normalized, and stored as hashes", () => {

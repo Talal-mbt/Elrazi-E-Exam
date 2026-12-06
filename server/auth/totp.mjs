@@ -62,6 +62,22 @@ export function generateTotpCode(secret, { timestamp = Date.now(), stepSeconds =
   return String(binary % (10 ** DIGITS)).padStart(DIGITS, "0");
 }
 
+
+/** Return the matching, not-yet-accepted TOTP time step for replay-safe persistence. */
+export function findTotpStep(secret, code, { timestamp = Date.now(), lastAcceptedStep = null, window = 1, stepSeconds = STEP_SECONDS } = {}) {
+  if (typeof code !== "string" || !/^[0-9]{6}$/.test(code) ||
+      !Number.isFinite(timestamp) || !Number.isInteger(window) || window < 0 || window > 2 ||
+      !Number.isInteger(stepSeconds) || stepSeconds < 15 || stepSeconds > 120) return null;
+  const currentStep = Math.floor(timestamp / 1000 / stepSeconds);
+  const supplied = Buffer.from(code, "ascii");
+  for (const step of [currentStep, currentStep - 1, currentStep + 1, currentStep - 2, currentStep + 2]) {
+    if (Math.abs(step - currentStep) > window || step <= (lastAcceptedStep ?? -1)) continue;
+    const expected = Buffer.from(generateTotpCode(secret, { timestamp: step * stepSeconds * 1000, stepSeconds }), "ascii");
+    if (timingSafeEqual(supplied, expected)) return step;
+  }
+  return null;
+}
+
 export function verifyTotpCode(secret, code, { timestamp = Date.now(), window = 1, stepSeconds = STEP_SECONDS } = {}) {
   if (typeof code !== "string" || !/^\d{6}$/.test(code) ||
       !Number.isInteger(window) || window < 0 || window > 2) return false;
