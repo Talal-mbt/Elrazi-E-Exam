@@ -89,6 +89,10 @@ export function createAttemptRouteHandler({ authenticationService, attemptServic
         send(res, 403, { error: "PASSWORD_CHANGE_REQUIRED" });
         return true;
       }
+      if (authenticated.authLevel === "ENROLLMENT") {
+        send(res, 403, { error: "MFA_ENROLLMENT_REQUIRED" });
+        return true;
+      }
       const principal = authenticated.principal;
       if (authenticated.sessionToken && authenticated.csrfToken) {
         const production = process.env.NODE_ENV === "production";
