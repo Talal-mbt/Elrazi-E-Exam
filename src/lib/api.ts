@@ -76,7 +76,7 @@ export type AuthPrincipal = {
   displayName?: string;
   assignments?: Array<{ roleCode: string; collegeId?: string | null; departmentId?: string | null; permissions?: string[] }>;
 };
-export type AuthSession = { principal: AuthPrincipal; authLevel: "PASSWORD" | "MFA"; mustChangePassword: boolean };
+export type AuthSession = { principal: AuthPrincipal; authLevel: "PASSWORD" | "MFA" | "ENROLLMENT"; mustChangePassword: boolean };
 
 let accessToken: string | null = null;
 let currentSession: AuthSession | null = null;
@@ -134,6 +134,8 @@ export const authApi = {
     await request<{ signedOut: boolean }>("/v1/auth/logout", { method: "POST", body: "{}" });
     clearApiAccessToken();
   },
+  startMfaEnrollment: () => request<{ challengeToken: string; secret: string; provisioningUri: string; expiresAt: string }>("/v1/auth/mfa/enroll/start", { method: "POST", body: "{}" }),
+  verifyMfaEnrollment: (challengeToken: string, code: string) => request<{ enrolled: boolean; recoveryCodes: string[] }>("/v1/auth/mfa/enroll/verify", { method: "POST", body: JSON.stringify({ challengeToken, code }) }),
   changePassword: async (currentPassword: string, newPassword: string) => {
     const result = await request<{ changed: boolean; mustChangePassword: boolean }>("/v1/auth/password", { method: "POST", body: JSON.stringify({ currentPassword, newPassword }) });
     if (currentSession) currentSession = { ...currentSession, mustChangePassword: result.mustChangePassword };
