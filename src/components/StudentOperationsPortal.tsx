@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { studentApi, type AcademicProfile, type AvailableExamination } from "../lib/api";
 import RealExam from "./RealExam";
 import "./StudentOperationsPortal.css";
@@ -8,22 +8,31 @@ export default function StudentOperationsPortal({ onSignOut }: { onSignOut: () =
   const [exams, setExams] = useState<AvailableExamination[]>([]);
   const [activeExamId, setActiveExamId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    let active = true;
-    Promise.all([studentApi.academicProfile(), studentApi.examinations()])
-      .then(([academic, available]) => {
-        if (!active) return;
-        setProfile(academic);
-        setExams(available);
-      })
-      .catch((cause: unknown) => {
-        if (active) setError(cause instanceof Error ? cause.message : "STUDENT_PORTAL_UNAVAILABLE");
-      })
-      .finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
+  const loadPortal = useCallback(async (quiet = false) => {
+    if (quiet) setRefreshing(true);
+    else setLoading(true);
+    setError("");
+    try {
+      const [academic, available] = await Promise.all([
+        studentApi.academicProfile(),
+        studentApi.examinations()
+      ]);
+      setProfile(academic);
+      setExams(available);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "STUDENT_PORTAL_UNAVAILABLE");
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
   }, []);
+
+  useEffect(() => {
+    void loadPortal();
+  }, [loadPortal]);
 
   if (activeExamId) return <RealExam examinationId={activeExamId} onExit={() => setActiveExamId(null)} />;
   return <main className="student-live-portal">
@@ -32,10 +41,10 @@ export default function StudentOperationsPortal({ onSignOut }: { onSignOut: () =
         <img src="/assets/elrazi-logo.webp" alt="Elrazi University crest" />
         <div><span>ELRAZI UNIVERSITY</span><h1>Student examination portal</h1><p>Secure access to your academic examinations</p></div>
       </div>
-      <div className="student-live-header-actions"><span className="student-live-session"><i /> University session</span><button onClick={onSignOut}>Sign out</button></div>
+      <div className="student-live-header-actions"><span className="student-live-session"><i /> University session</span><button type="button" onClick={() => void loadPortal(true)} disabled={loading || refreshing}>{refreshing ? "Refreshing…" : "Refresh"}</button><button type="button" onClick={onSignOut}>Sign out</button></div>
     </header>
-    {loading && <section className="student-live-state">Loading your verified academic profile and examination eligibility…</section>}
-    {error && <section className="student-live-error" role="alert">{error === "AUTHENTICATION_REQUIRED" ? "Your university sign-in session is missing. Sign in with your approved Elrazi University local account." : error}</section>}
+    {loading && <section className="student-live-state" role="status" aria-live="polite">Loading your verified academic profile and examination eligibility…</section>}
+    {error && <section className="student-live-error" role="alert"><div><strong>We could not load your portal.</strong><p>{error === "AUTHENTICATION_REQUIRED" ? "Your university sign-in session has expired. Sign out and sign in again with your approved Elrazi account." : error}</p></div><button type="button" onClick={() => void loadPortal()} disabled={loading}>{loading ? "Trying…" : "Try again"}</button></section>}
     {!loading && profile && <>
       <section className="student-live-profile"><div><span>STUDENT NUMBER</span><strong>{profile.student_number}</strong></div><div><span>ACADEMIC STATUS</span><strong>{profile.academic_status}</strong></div><div><span>PROGRAMME</span><strong>{profile.programme_name_en ?? profile.programme_name_ar ?? "—"}</strong></div><div><span>ACADEMIC YEAR</span><strong>{profile.current_academic_year ?? "—"}</strong></div><div><span>SEMESTER</span><strong>{profile.current_semester ?? "—"}</strong></div></section>
       <section className="student-live-exams"><div className="student-live-heading"><div><h2>My examinations</h2><p>Only exams for which the server confirms your eligibility are listed.</p></div><span>{exams.length} available</span></div>
