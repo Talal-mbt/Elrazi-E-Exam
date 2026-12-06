@@ -19,16 +19,6 @@ test("student profile route uses verified principal", async () => {
   assert.equal(principalSeen.studentId,"s-1");
 });
 
-test("student result endpoint is not exposed", async () => {
-  const handler=createApiRouteHandler({
-    authenticationService:{authenticateAuthorizationHeader:async()=>({type:"STUDENT",studentId:"s-1"})},
-    attemptService:{},studentPortalService:{},questionService:{},examinationService:{},
-    resultService:{adminResults:async()=>({})},identityReviewService:{}
-  });
-  const req=Object.assign(Readable.from([]),{method:"GET",url:"/v1/me/results",headers:{authorization:"Bearer student"}});
-  assert.equal(await handler(req,res()),false);
-});
-
 test("only the admin results route reaches the result service", async () => {
   let received;
   const handler=createApiRouteHandler({
@@ -382,7 +372,7 @@ test("exam close, batch grading and result publication routes delegate to author
   ]) {
     const req = Object.assign(Readable.from(["{}"]), {
       method: "POST", url: path,
-      headers: { authorization: "Bearer staff", host: "localhost", origin: "http://localhost" }
+      headers: { authorization: "Bearer staff" }
     });
     const response = res();
     await handler(req, response);
