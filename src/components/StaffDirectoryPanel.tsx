@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { adminApi, getApiSession, type AdminStaffDetail, type AdminStaffRecord, type AdminStaffRoleCatalogEntry } from "../lib/api";
 import "./StaffDirectoryPanel.css";
 
@@ -46,7 +46,7 @@ export default function StaffDirectoryPanel() {
     setReload(value => value + 1);
   };
 
-  const assignSelectedRole = async (event: React.FormEvent<HTMLFormElement>) => {
+  const assignSelectedRole = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!selected || !selectedRoleCode) return;
     const scope = managementScopes.find(item => item.key === selectedScopeKey) ?? managementScopes[0];
