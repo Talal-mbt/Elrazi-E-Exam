@@ -32,7 +32,7 @@ export default function StaffDirectoryPanel() {
   const [inviteError, setInviteError] = useState("");
   const [temporaryPassword, setTemporaryPassword] = useState("");
   const managementScopes = (getApiSession()?.principal.assignments ?? [])
-    .filter(assignment => assignment.permissions?.includes("staff.roles.manage"))
+    .filter(assignment => assignment.isActive === true && assignment.permissions?.includes("staff.roles.manage"))
     .map(assignment => ({
       collegeId: assignment.collegeId ?? null,
       departmentId: assignment.departmentId ?? null,
