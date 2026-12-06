@@ -144,6 +144,7 @@ export function createLocalAuthenticationService({
       }
     }
 
+    const principal = authLevel === "ENROLLMENT" ? enrollmentPrincipal(account) : accountPrincipal(account);
     const credentials = createSessionCredentials({ random });
     const createdAt = now;
     const absoluteExpiresAt = new Date(createdAt + absoluteSeconds * 1000);
@@ -164,7 +165,7 @@ export function createLocalAuthenticationService({
       sessionToken: credentials.sessionToken,
       csrfToken: credentials.csrfToken,
       authLevel,
-      principal: authLevel === "ENROLLMENT" ? enrollmentPrincipal(account) : accountPrincipal(account),
+      principal,
       mustChangePassword: account.mustChangePassword === true,
       idleExpiresAt: idleExpiresAt.toISOString(),
       absoluteExpiresAt: absoluteExpiresAt.toISOString()
