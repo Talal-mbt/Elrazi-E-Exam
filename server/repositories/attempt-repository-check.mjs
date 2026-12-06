@@ -157,3 +157,18 @@ test("flagging an unanswered question is saved without inventing an answer choic
   assert.equal(insert.params[3], null);
   assert.equal(insert.params[4], true);
 });
+
+test("pending grading query is bounded and returns only submitted attempts", async () => {
+  const calls = [];
+  const repo = createAttemptRepository({ async query(sql, params) {
+    calls.push({ sql: String(sql), params });
+    if (String(sql).includes("SELECT id FROM exam_attempts")) return { rows: [{ id: "attempt-1" }, { id: "attempt-2" }] };
+    return { rows: [{ total: 3 }] };
+  }, async connect() { throw new Error("not used"); } });
+  const result = await repo.listPendingForExamination({
+    examinationId: "00000000-0000-0000-0000-000000000001", limit: 2
+  });
+  assert.deepEqual(result, { attemptIds: ["attempt-1", "attempt-2"], remaining: 3 });
+  assert.deepEqual(calls[0].params, ["00000000-0000-0000-0000-000000000001", 2]);
+  assert.match(calls[0].sql, /status IN \('SUBMITTED','AUTO_SUBMITTED'\)/);
+});
