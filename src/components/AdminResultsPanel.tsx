@@ -40,7 +40,7 @@ export default function AdminResultsPanel({ examinationId, onBack }: Props) {
       <div className="admin-results-workflow">
         <div><strong>Result release workflow</strong><p>Close the exam, finish grading all submitted attempts, then publish results using the separate approval permission.</p></div>
         {data.readiness.inProgress > 0 && <p className="admin-results-blocked">{data.readiness.inProgress} attempt(s) are still in progress. Results cannot be published yet.</p>}
-        {data.readiness.awaitingGrading > 0 && <button type="button" disabled={busy || data.readiness.inProgress > 0} onClick={async () => {
+        {data.readiness.awaitingGrading > 0 && <button type="button" disabled={busy} onClick={async () => {
           setBusy(true); setError(""); setNotice("");
           try { const result = await adminApi.gradePendingAttempts(examinationId); setNotice(`Graded ${result.graded} attempt(s). ${result.remaining} remain in the queue.`); setRefreshKey(value => value + 1); }
           catch (cause) { setError(cause instanceof Error ? cause.message : "BULK_GRADING_FAILED"); }
