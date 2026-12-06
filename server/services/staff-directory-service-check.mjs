@@ -177,6 +177,6 @@ test("staff account invitation rejects scoped-only managers, self-invites and un
   await assert.rejects(service.inviteAccount({ principal: scoped, targetStaffId: "11111111-1111-4111-8111-111111111111", loginIdentifier: "x" }), { code: "FORBIDDEN" });
   const global = { ...scoped, assignments: [{ isActive: true, collegeId: null, departmentId: null, permissions: ["staff.manage"] }] };
   await assert.rejects(service.inviteAccount({ principal: global, targetStaffId: "manager", loginIdentifier: "x" }), { code: "SELF_STAFF_ACCOUNT_INVITE_NOT_ALLOWED" });
-  await assert.rejects(service.inviteAccount({ principal: global, targetStaffId: "11111111-1111-4111-8111-111111111111", loginIdentifier: "bad\\nlogin" }), { code: "INVALID_STAFF_LOGIN_IDENTIFIER" });
+  await assert.rejects(service.inviteAccount({ principal: global, targetStaffId: "11111111-1111-4111-8111-111111111111", loginIdentifier: "bad\nlogin" }), { code: "INVALID_STAFF_LOGIN_IDENTIFIER" });
   assert.equal(called, false);
 });
