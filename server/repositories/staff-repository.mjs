@@ -20,6 +20,17 @@ export function createStaffRepository(pool) {
               FROM staff_role_assignments target
               JOIN roles r ON r.id = target.role_id
               WHERE target.staff_id = st.id AND target.revoked_at IS NULL
+                AND EXISTS (
+                  SELECT 1
+                  FROM jsonb_to_recordset($1::jsonb) AS caller_scope(college_id uuid, department_id uuid)
+                  WHERE
+                    (caller_scope.college_id IS NULL AND caller_scope.department_id IS NULL)
+                    OR (caller_scope.department_id IS NOT NULL
+                        AND target.department_id = caller_scope.department_id
+                        AND (caller_scope.college_id IS NULL OR target.college_id = caller_scope.college_id))
+                    OR (caller_scope.department_id IS NULL AND caller_scope.college_id IS NOT NULL
+                        AND target.college_id = caller_scope.college_id)
+                )
             ), '[]'::jsonb) AS roles
           FROM staff_accounts st
           LEFT JOIN identity_accounts ia ON ia.staff_id = st.id AND ia.account_type = 'STAFF'
