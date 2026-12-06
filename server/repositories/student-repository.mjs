@@ -61,7 +61,9 @@ export function createStudentRepository(pool) {
           cohortName: row.cohort_name,
           programmeName: row.programme_name,
           departmentName: row.department_name,
-          collegeName: row.college_name
+          collegeName: row.college_name,
+          collegeId: row.college_id,
+          departmentId: row.department_id
         })),
         limit,
         offset,
