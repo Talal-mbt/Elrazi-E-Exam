@@ -20,7 +20,7 @@ async function body(req, limit = 65536) {
 }
 const statusFor = (code) => ({
   STUDENT_RECORD_NOT_FOUND: 404, INVALID_STUDENT_ID: 400,
-  EXAM_ATTEMPTS_IN_PROGRESS: 409, EXAM_NOT_CLOSABLE: 409, RESULTS_NOT_READY: 409, RESULTS_EMPTY: 409, INVALID_RESULT_PUBLICATION: 400, BULK_GRADING_UNAVAILABLE: 503, STUDENT_RESULTS_UNAVAILABLE: 503,
+  EXAM_ATTEMPTS_IN_PROGRESS: 409, EXAM_NOT_CLOSABLE: 409, RESULTS_NOT_READY: 409, RESULTS_EMPTY: 409, INVALID_RESULT_PUBLICATION: 400, BULK_GRADING_UNAVAILABLE: 503, STUDENT_RESULTS_UNAVAILABLE: 503,\n  INVALID_QUESTION_IMPORT: 422, QUESTION_IMPORT_DUPLICATES: 409, QUESTION_IMPORT_NOT_CONFIGURED: 503,
   AUTHENTICATION_REQUIRED: 401, INVALID_CREDENTIALS: 401, PASSWORD_POLICY_VIOLATION: 422, PASSWORD_INVALID: 422, PASSWORD_CHANGE_FAILED: 409, PASSWORD_CHANGE_REQUIRED: 403, CSRF_VALIDATION_FAILED: 403, STAFF_MFA_ENROLLMENT_REQUIRED: 403, STAFF_MFA_UNAVAILABLE: 503, MFA_REQUIRED: 401, MFA_INVALID_OR_REPLAYED: 401,
   ORIGIN_NOT_ALLOWED: 403,
   HOST_NOT_ALLOWED: 403,
@@ -65,6 +65,7 @@ export function createApiRouteHandler({ authenticationService, attemptService, s
       { method: "GET", regex: /^\/v1\/admin\/course-offerings\/([0-9a-f-]{36})\/examinations$/i, key: "admin-exams" },
       { method: "GET", regex: /^\/v1\/admin\/courses\/([0-9a-f-]{36})\/questions$/i, key: "question-list" },
       { method: "POST", regex: /^\/v1\/admin\/courses\/([0-9a-f-]{36})\/questions$/i, key: "question-create" },
+      { method: "POST", regex: /^\/v1\/admin\/courses\/([0-9a-f-]{36})\/questions\/bulk-import$/i, key: "question-bulk-import" },
       { method: "PUT", regex: new RegExp("^/v1/admin/questions/([0-9a-f-]{36})$", "i"), key: "question-update" },
       { method: "POST", regex: new RegExp("^/v1/admin/questions/([0-9a-f-]{36})/retire$", "i"), key: "question-retire" },
       { method: "POST", regex: /^\/v1\/admin\/questions\/([0-9a-f-]{36})\/submit$/i, key: "question-submit" },
@@ -157,7 +158,7 @@ export function createApiRouteHandler({ authenticationService, attemptService, s
           return true;
         }
       }
-      const data = route.method !== "GET" ? await body(req) : {};
+      const data = route.method !== "GET" ? await body(req, route.key === "question-bulk-import" ? 4_000_000 : 65_536) : {};
       const execute = async () => {
       let result;
       switch (route.key) {
@@ -173,7 +174,7 @@ export function createApiRouteHandler({ authenticationService, attemptService, s
         case "admin-offerings": result = await examinationService.listOfferings({ principal }); break;
         case "admin-exams": result = await examinationService.listForOffering({ principal, courseOfferingId: route.match[1] }); break;
         case "question-list": result = await questionService.list({ principal, courseId: route.match[1], limit: Number(url.searchParams.get("limit") ?? 50), offset: Number(url.searchParams.get("offset") ?? 0) }); break;
-        case "question-create": result = await questionService.create({ principal, courseId: route.match[1], draft: data }); break;
+        case "question-create": result = await questionService.create({ principal, courseId: route.match[1], draft: data }); break;\n        case "question-bulk-import": result = await questionService.bulkCreateDrafts({ principal, courseId: route.match[1], sourceFilename: data.sourceFilename, drafts: data.drafts }); break;
         case "question-update": result = await questionService.updateDraft({ principal, questionId: route.match[1], draft: data, reason: data.reason }); break;
         case "question-retire": result = await questionService.retire({ principal, questionId: route.match[1], reason: data.reason }); break;
         case "question-submit": result = await questionService.submit({ principal, questionId: route.match[1] }); break;
@@ -190,7 +191,7 @@ export function createApiRouteHandler({ authenticationService, attemptService, s
       return result;
       };
       const result = transactionContext ? await transactionContext.run(principal, execute) : await execute();
-      send(res, route.key === "question-create" || route.key === "exam-create" ? 201 : 200, { data: result });
+      send(res, route.key === "question-create" || route.key === "question-bulk-import" || route.key === "exam-create" ? 201 : 200, { data: result });
     } catch (error) {
       send(res, statusFor(error?.code), { error: error?.code ?? "REQUEST_FAILED", details: error?.details });
     }
