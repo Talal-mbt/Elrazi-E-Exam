@@ -135,10 +135,15 @@ export function createStaffDirectoryService({ staffRepository }) {
       );
       if (!managerAssignments.length) throw fail("FORBIDDEN");
       if (typeof staffRepository.listRoleCatalog !== "function") throw fail("STAFF_ROLE_CATALOG_UNAVAILABLE");
-      const heldPermissions = new Set(managerAssignments.flatMap((assignment) => assignment.permissions));
       const roles = await staffRepository.listRoleCatalog();
+      const protectedPermissions = new Set(["security.admin", "staff.manage", "staff.roles.manage"]);
+      const scopes = managerAssignments.map(({ collegeId = null, departmentId = null }) => ({ collegeId, departmentId }));
       return roles.filter((role) =>
-        Array.isArray(role.permissions) && role.permissions.length > 0 && role.permissions.every((permission) => heldPermissions.has(permission))
+        Array.isArray(role.permissions) && role.permissions.length > 0 &&
+        !role.permissions.some((permission) => protectedPermissions.has(permission)) &&
+        scopes.some((scope) => role.permissions.every((permission) =>
+          hasPermission({ assignments: managerAssignments, permission, ...scope })
+        ))
       ).map((role) => ({
         roleCode: role.roleCode, name: role.name, description: role.description,
         permissions: role.permissions
