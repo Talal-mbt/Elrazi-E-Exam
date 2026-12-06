@@ -394,9 +394,9 @@ export function createStaffRepository(pool) {
       }
 
       if (account.account_status === "DISABLED") throw Object.assign(new Error("STAFF_ACCOUNT_ALREADY_DISABLED"), { code: "STAFF_ACCOUNT_ALREADY_DISABLED" });
-      const lockUntil = account.locked_until ? new Date(account.locked_until).getTime() : 0;
-      if (account.has_global_security_admin === true && account.account_status === "ACTIVE" &&
-          account.mfa_enabled === true && (!lockUntil || lockUntil <= Date.now())) {
+      // Temporary login lockouts and incomplete MFA enrollment do not erase an active
+      // global security-administrator assignment for last-admin protection.
+      if (account.has_global_security_admin === true && account.account_status === "ACTIVE") {
         const admins = await pool.query(`
           SELECT count(DISTINCT ia.id)::integer AS active_security_admins
           FROM identity_accounts ia
@@ -406,8 +406,7 @@ export function createStaffRepository(pool) {
           JOIN roles r ON r.id = sra.role_id
           JOIN role_permissions rp ON rp.role_id = r.id
           JOIN permissions p ON p.id = rp.permission_id AND p.code = 'security.admin'
-          WHERE ia.account_type = 'STAFF' AND ia.status = 'ACTIVE' AND ia.mfa_enabled = true
-            AND (ia.locked_until IS NULL OR ia.locked_until <= now()) AND st.is_active = true
+          WHERE ia.account_type = 'STAFF' AND ia.status = 'ACTIVE' AND st.is_active = true
         `);
         if (Number(admins.rows?.[0]?.active_security_admins ?? 0) <= 1) {
           throw Object.assign(new Error("LAST_SECURITY_ADMIN_CANNOT_BE_DISABLED"), { code: "LAST_SECURITY_ADMIN_CANNOT_BE_DISABLED" });
