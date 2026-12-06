@@ -227,7 +227,7 @@ export function createLocalAuthenticationService({
     return Object.freeze({ changed: true, mustChangePassword: false });
   }
 
-  async function startMfaEnrollment({ sessionId, accountId, principal, authLevel }) {
+  async function startMfaEnrollment({ sessionId, accountId, principal, authLevel, requestId = null }) {
     if (authLevel !== "ENROLLMENT" || typeof sessionId !== "string" || typeof accountId !== "string" ||
         principal?.type !== "STAFF" || typeof principal.staffId !== "string") throw fail("MFA_ENROLLMENT_REQUIRED");
     if (!encryptionProvider || typeof encryptionProvider.encrypt !== "function") throw fail("STAFF_MFA_UNAVAILABLE");
@@ -254,7 +254,8 @@ export function createLocalAuthenticationService({
       pendingSecretCiphertext: envelope.ciphertext,
       pendingSecretNonce: envelope.nonce,
       pendingSecretKeyVersion: envelope.keyVersion,
-      expiresAt
+      expiresAt,
+      requestId
     });
     if (!challenge) throw fail("MFA_ENROLLMENT_UNAVAILABLE");
 
@@ -293,7 +294,7 @@ export function createLocalAuthenticationService({
     }, context);
     const step = findTotpStep(secret, code, { timestamp: clock(), lastAcceptedStep: null });
     if (step === null) {
-      await identityRepository.recordMfaEnrollmentFailure({ accountId, challengeHash });
+      await identityRepository.recordMfaEnrollmentFailure({ accountId, challengeHash, requestId });
       await identityRepository.recordFailedLogin(accountId);
       throw fail("MFA_INVALID_OR_REPLAYED");
     }
