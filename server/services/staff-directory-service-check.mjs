@@ -66,3 +66,71 @@ test("role catalog requires staff.roles.manage and never exposes roles with stro
   const result = await service.listAssignableRoles({ principal: manager });
   assert.deepEqual(result.map(role => role.roleCode), ["EXAM_REVIEWER"]);
 });
+
+
+test("role assignment enforces the same management scope and every delegated permission", async () => {
+  let received;
+  const service = createStaffDirectoryService({ staffRepository: {
+    async listScopedStaff() { return { items: [], hasMore: false }; },
+    async getRolePermissions(roleCode) { return { roleCode, permissions: ["exam.read", "exam.monitor"] }; },
+    async assignScopedRole(input) { received = input; return { assignmentId: "a-1", roleCode: input.roleCode }; }
+  }});
+  const manager = { type: "STAFF", staffId: "manager-1", assignments: [{
+    isActive: true, collegeId: "college-1", departmentId: "department-1",
+    permissions: ["staff.roles.manage", "exam.read", "exam.monitor"]
+  }] };
+  const result = await service.assignRole({
+    principal: manager, targetStaffId: "11111111-1111-4111-8111-111111111111",
+    roleCode: "EXAM_REVIEWER", collegeId: "college-1", departmentId: "department-1"
+  });
+  assert.equal(result.assignmentId, "a-1");
+  assert.deepEqual(received.actorPermissions.sort(), ["exam.monitor", "exam.read", "staff.roles.manage"]);
+  await assert.rejects(service.assignRole({
+    principal: manager, targetStaffId: "22222222-2222-4222-8222-222222222222",
+    roleCode: "EXAM_REVIEWER", collegeId: "college-2", departmentId: "department-2"
+  }), { code: "FORBIDDEN" });
+});
+
+test("role assignment blocks self-escalation and protected administrator roles", async () => {
+  let called = false;
+  const service = createStaffDirectoryService({ staffRepository: {
+    async listScopedStaff() { return { items: [], hasMore: false }; },
+    async getRolePermissions(roleCode) {
+      return { roleCode, permissions: roleCode === "SECURITY_ADMIN" ? ["security.admin"] : ["exam.read"] };
+    },
+    async assignScopedRole() { called = true; }
+  }});
+  const manager = { type: "STAFF", staffId: "manager-1", assignments: [{
+    isActive: true, collegeId: null, departmentId: null,
+    permissions: ["staff.roles.manage", "exam.read", "security.admin"]
+  }] };
+  await assert.rejects(service.assignRole({ principal: manager, targetStaffId: "manager-1", roleCode: "EXAM_REVIEWER" }), { code: "SELF_ROLE_ASSIGNMENT_NOT_ALLOWED" });
+  await assert.rejects(service.assignRole({ principal: manager, targetStaffId: "11111111-1111-4111-8111-111111111111", roleCode: "SECURITY_ADMIN" }), { code: "PROTECTED_STAFF_ROLE" });
+  assert.equal(called, false);
+});
+
+test("role revocation verifies assignment scope, permission ceiling and rejects own account changes", async () => {
+  let revoked = false;
+  const service = createStaffDirectoryService({ staffRepository: {
+    async listScopedStaff() { return { items: [], hasMore: false }; },
+    async getScopedRoleAssignment() { return {
+      assignmentId: "44444444-4444-4444-8444-444444444444", roleCode: "EXAM_REVIEWER",
+      collegeId: "college-1", departmentId: "department-1", permissions: ["exam.read"]
+    }; },
+    async revokeScopedRole(input) { revoked = true; return { assignmentId: input.assignmentId, revoked: true }; }
+  }});
+  const manager = { type: "STAFF", staffId: "manager-1", assignments: [{
+    isActive: true, collegeId: "college-1", departmentId: "department-1",
+    permissions: ["staff.roles.manage", "exam.read"]
+  }] };
+  const result = await service.revokeRole({
+    principal: manager, targetStaffId: "11111111-1111-4111-8111-111111111111",
+    assignmentId: "44444444-4444-4444-8444-444444444444"
+  });
+  assert.equal(result.revoked, true);
+  assert.equal(revoked, true);
+  await assert.rejects(service.revokeRole({
+    principal: manager, targetStaffId: "manager-1",
+    assignmentId: "44444444-4444-4444-8444-444444444444"
+  }), { code: "SELF_ROLE_ASSIGNMENT_NOT_ALLOWED" });
+});
