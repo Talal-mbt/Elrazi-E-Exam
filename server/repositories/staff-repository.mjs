@@ -220,7 +220,7 @@ export function createStaffRepository(pool) {
         INSERT INTO identity_audit_events
           (actor_account_id, target_account_id, event_code, outcome, request_id, metadata)
         SELECT actor.id, target.id, 'STAFF_ROLE_ASSIGNED', 'SUCCESS', $3,
-          jsonb_build_object('assignmentId', $4, 'roleCode', $5, 'collegeId', $6, 'departmentId', $7)
+          jsonb_build_object('assignmentId', $4::uuid, 'roleCode', $5::text, 'collegeId', $6::uuid, 'departmentId', $7::uuid)
         FROM identity_accounts actor JOIN identity_accounts target ON target.id = $2
         WHERE actor.account_type = 'STAFF' AND actor.staff_id = $1 AND actor.status = 'ACTIVE'
           AND target.account_type = 'STAFF'
@@ -280,7 +280,7 @@ export function createStaffRepository(pool) {
         INSERT INTO identity_audit_events
           (actor_account_id, target_account_id, event_code, outcome, request_id, metadata)
         SELECT actor.id, target.id, 'STAFF_ROLE_REVOKED', 'SUCCESS', $3,
-          jsonb_build_object('assignmentId', $4, 'roleCode', $5, 'collegeId', $6, 'departmentId', $7)
+          jsonb_build_object('assignmentId', $4::uuid, 'roleCode', $5::text, 'collegeId', $6::uuid, 'departmentId', $7::uuid)
         FROM identity_accounts actor JOIN identity_accounts target ON target.id = $2
         WHERE actor.account_type = 'STAFF' AND actor.staff_id = $1 AND actor.status = 'ACTIVE'
           AND target.account_type = 'STAFF'
