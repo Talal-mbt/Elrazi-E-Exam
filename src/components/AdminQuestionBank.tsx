@@ -180,7 +180,7 @@ export default function AdminQuestionBank({ courseId }: Props) {
     setImportDrafts([]);
     setImportFilename("");
     if (!file) return;
-    if (!file.name.toLowerCase().endsWith(".csv")) {
+    if (file.size > 4_000_000) {\n      setImportFailure("CSV file is too large. Maximum size is 4 MB per import.");\n      return;\n    }\n    if (!file.name.toLowerCase().endsWith(".csv")) {
       setImportFailure("Please choose a UTF-8 CSV file. Excel workbooks must be exported as CSV first.");
       return;
     }
@@ -201,7 +201,7 @@ export default function AdminQuestionBank({ courseId }: Props) {
     setMessage("");
     try {
       const result = await adminApi.bulkImportQuestions(courseId, {
-        sourceFilename: importFilename.replace(/[^A-Za-z0-9._-]/g, "_").slice(0, 120),
+        sourceFilename: "import-" + importFilename.replace(/[^A-Za-z0-9._-]/g, "_").slice(0, 110),
         drafts: importDrafts
       });
       setMessage(`Imported ${result.importedRows} question drafts in batch ${result.batchId.slice(0, 8).toUpperCase()}. Each draft must pass independent review before exam use.`);
