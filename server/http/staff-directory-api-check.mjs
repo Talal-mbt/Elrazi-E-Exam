@@ -89,3 +89,25 @@ test("staff role revocation route is a protected authenticated DELETE operation"
   assert.equal(received.targetStaffId, "11111111-1111-4111-8111-111111111111");
   assert.equal(received.assignmentId, "22222222-2222-4222-8222-222222222222");
 });
+
+test("staff identity invitation is an authenticated POST returning a one-time credential with 201", async () => {
+  let received;
+  const principal = { type: "STAFF", staffId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", assignments: [] };
+  const handler = createApiRouteHandler({
+    authenticationService: { authenticateRequest: async () => ({ principal, authLevel: "MFA", mustChangePassword: false }) },
+    attemptService: {}, studentPortalService: {}, questionService: {}, examinationService: {}, resultService: {}, identityReviewService: {},
+    staffDirectoryService: { inviteAccount: async input => { received = input; return { accountId: "account-1", temporaryPassword: "one-time-secret" }; } }
+  });
+  const body = JSON.stringify({ loginIdentifier: "reviewer@elrazi.edu.sd" });
+  const req = Object.assign(Readable.from([Buffer.from(body)]), {
+    method: "POST", url: "/v1/admin/staff/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb/invite",
+    headers: { cookie: "elrazi_session=valid", origin: "http://localhost", host: "localhost", "x-request-id": "invite-request" }
+  });
+  const res = response();
+  await handler(req, res);
+  assert.equal(res.status, 201);
+  assert.equal(received.targetStaffId, "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb");
+  assert.equal(received.loginIdentifier, "reviewer@elrazi.edu.sd");
+  assert.equal(received.requestId, "invite-request");
+  assert.equal(JSON.parse(res.body).data.temporaryPassword, "one-time-secret");
+});
