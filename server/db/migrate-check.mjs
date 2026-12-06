@@ -29,8 +29,8 @@ test("migration runner applies migrations in order and records checksums", async
     loadMigration: async (path) => { loaded.push(path); return "-- " + path + "\nBEGIN;\nCOMMIT;"; }
   });
   assert.deepEqual(result.applied, MIGRATIONS.map(([id]) => id));
-  assert.equal(result.count, 23);
-  assert.equal(fake.applied.size, 23);
+  assert.equal(result.count, 24);
+  assert.equal(fake.applied.size, 24);
   assert.deepEqual(loaded, MIGRATIONS.map(([, path]) => path));
   assert.ok(fake.calls.some(c => c.sql.includes("pg_advisory_lock")));
 });
@@ -64,9 +64,9 @@ test("migration runner rejects unsafe schema owner identifiers", async () => {
 });
 
 
-test("exam close and result publication permissions migration is registered last", () => {
+test("question bulk import migration is registered last", () => {
   assert.deepEqual(MIGRATIONS.at(-1), [
-    "023-exam-close-and-result-publication-permissions",
-    "../../docs/architecture/023-exam-close-and-result-publication-permissions.sql"
+    "024-question-bank-bulk-import",
+    "../../docs/architecture/024-question-bank-bulk-import.sql"
   ]);
 });
