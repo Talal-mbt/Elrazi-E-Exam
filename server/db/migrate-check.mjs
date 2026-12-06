@@ -64,7 +64,7 @@ test("migration runner rejects unsafe schema owner identifiers", async () => {
 });
 
 
-test("student lifecycle management permission migration is registered last", () => {
+test("staff directory permission migration is registered last", () => {
   assert.deepEqual(MIGRATIONS.at(-1), [
     "026-staff-directory-permission",
     "../../docs/architecture/026-staff-directory-permission.sql"
