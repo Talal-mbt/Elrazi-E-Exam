@@ -7,11 +7,11 @@ import { createApiRouteHandler } from "./http/api-routes.mjs";
  */
 export function createConfiguredServer({
   env, authenticationService, attemptService, studentPortalService,
-  questionService, examinationService, resultService, identityReviewService, databasePool, transactionContext = null, rateLimiter = null, serviceMode = "configured"
+  questionService, examinationService, resultService, identityReviewService, studentAdminService = null, staffDirectoryService = null, databasePool, transactionContext = null, rateLimiter = null, serviceMode = "configured"
 }) {
   const apiRouteHandler = createApiRouteHandler({
     authenticationService, attemptService, studentPortalService,
-    questionService, examinationService, resultService, identityReviewService, transactionContext, rateLimiter
+    questionService, examinationService, resultService, identityReviewService, studentAdminService, staffDirectoryService, transactionContext, rateLimiter
   });
   return createAppServer({ env, attemptRouteHandler: apiRouteHandler, databasePool, serviceMode });
 }

@@ -1,7 +1,7 @@
 # Elrazi E-Exam — Completion Tracker
 
 Last reviewed: 2026-12-06
-Baseline: `main` after merged delivery phases 1–7
+Baseline: `main` after merged delivery phases 1–7; phase 8 staff directory is in review
 
 This tracker records implementation evidence, not aspirations. A phase is not complete until code, automated checks and the required deployment verification exist.
 
@@ -177,6 +177,15 @@ The repository currently contains demo/preview UI and service foundations. It is
 - [ ] Continue decomposing the large admin demonstration workspace and move each administrative route into focused page modules.
 - [x] First-party local identity is wired into the active API composition; production account provisioning and staff MFA enrollment remain open.
 
+
+## Staff directory read foundation — 2026-12-06
+
+- [x] Added `staff.read` permission in migration 026 and registered it in the ordered migration runner.
+- [x] Added a read-only staff directory API at `/v1/admin/staff`, with bounded search/pagination and active-account/MFA/role status summaries.
+- [x] Directory results are restricted to staff sharing an explicitly authorized college/department scope; role names are filtered to the same visible scope.
+- [x] Sensitive password hashes, MFA envelopes, recovery hashes and session digests are never selected or returned by the directory repository.
+- [x] Added repository, service, route and composition checks; CI verification is pending in PR #26.
+- [ ] Staff invitation/provisioning, role assignment mutations, first-security-administrator bootstrap, MFA enrollment/rotation, and pre-authentication network throttling remain open.
 
 ## First-party local identity foundation — 2026-12-05
 
