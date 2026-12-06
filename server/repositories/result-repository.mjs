@@ -69,7 +69,7 @@ export function createResultRepository(pool) {
         publication: published ? {
           isPublished: true, publishedAt: published.published_at, publishedBy: published.published_by
         } : { isPublished: false, publishedAt: null, publishedBy: null },
-        results: rows.rows ?? []
+        results: (rows.rows ?? []).map(row => ({ ...row, score: Number(row.score) }))
       };
     },
 
