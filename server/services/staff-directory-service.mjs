@@ -159,6 +159,17 @@ export function createStaffDirectoryService({ staffRepository, passwordHasher = 
       });
     },
 
+    /** Update staff identity access; the HTTP boundary separately requires full MFA. */
+    async updateAccountAccess({ principal, targetStaffId, action, requestId = null }) {
+      if (!principal?.staffId || principal.type !== "STAFF" || !Array.isArray(principal.assignments)) throw fail("AUTHENTICATION_REQUIRED");
+      if (typeof targetStaffId !== "string" || !/^[0-9a-f-]{36}$/i.test(targetStaffId)) throw fail("INVALID_STAFF_ID");
+      if (!["ENABLE", "DISABLE"].includes(action)) throw fail("INVALID_STAFF_ACCOUNT_ACTION");
+      if (action === "DISABLE" && targetStaffId === principal.staffId) throw fail("SELF_STAFF_ACCOUNT_DISABLE_NOT_ALLOWED");
+      if (!hasPermission({ assignments: principal.assignments, permission: "staff.manage", collegeId: null, departmentId: null })) throw fail("FORBIDDEN");
+      if (typeof staffRepository.updateStaffIdentityAccess !== "function") throw fail("STAFF_ACCOUNT_ACCESS_UNAVAILABLE");
+      return staffRepository.updateStaffIdentityAccess({ actorStaffId: principal.staffId, targetStaffId, action, requestId });
+    },
+
     /** Only expose roles whose every permission the actor already holds. */
     async listAssignableRoles({ principal }) {
       if (!principal?.staffId || !Array.isArray(principal.assignments)) {
