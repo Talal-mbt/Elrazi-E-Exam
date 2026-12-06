@@ -10,6 +10,7 @@ import StudentOperationsPortal from "./components/StudentOperationsPortal";
 import { authApi, clearApiAccessToken, getApiSession, hasApiAccessToken, type AuthSession } from "./lib/api";
 import SignInPage from "./components/SignInPage";
 import PasswordChangePage from "./components/PasswordChangePage";
+import StaffMfaEnrollmentPage from "./components/StaffMfaEnrollmentPage";
 import { appRouteHash, resolveAppRoute } from "./lib/route-map";
 
 type Section = "Overview" | "Students" | "Academic Structure" | "Identity Review" | "Question Bank" | "Examinations" | "Results Review" | "Staff & Roles" | "Audit Log" | "Settings";
@@ -166,6 +167,17 @@ export default function App() {
     if (updated) setAuthSession(updated);
     updatePreviewView(authSession.principal.type === "STAFF" ? "admin" : "student", authSession.principal.type === "STAFF" ? "Overview" : undefined);
   }} />;
+  if (authSession?.authLevel === "ENROLLMENT" && !authSession.mustChangePassword) {
+    return <StaffMfaEnrollmentPage
+      onSignOut={handleSignOut}
+      onComplete={async () => {
+        const refreshed = await authApi.session();
+        setAuthSession(refreshed);
+        setSurface("admin");
+        updatePreviewView("admin", "Overview");
+      }}
+    />;
+  }
   if (examMode && !authSession) return <ExamPreview onExit={() => { setExamMode(false); setSurface("student"); updatePreviewView("student"); }} />;
   if (surface === "student") return hasApiAccessToken()
     ? <StudentOperationsPortal onSignOut={handleSignOut} />
