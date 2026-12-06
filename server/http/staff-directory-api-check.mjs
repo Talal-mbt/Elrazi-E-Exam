@@ -104,7 +104,18 @@ test("staff identity invitation is an authenticated POST returning a one-time cr
     headers: { cookie: "elrazi_session=valid", origin: "http://localhost", host: "localhost", "x-request-id": "invite-request" }
   });
   const res = response();
-  await handler(req, res);
+  const previousOrigins = process.env.API_ALLOWED_ORIGINS;
+  const previousHosts = process.env.API_ALLOWED_HOSTS;
+  process.env.API_ALLOWED_ORIGINS = "http://localhost";
+  process.env.API_ALLOWED_HOSTS = "localhost";
+  try {
+    await handler(req, res);
+  } finally {
+    if (previousOrigins === undefined) delete process.env.API_ALLOWED_ORIGINS;
+    else process.env.API_ALLOWED_ORIGINS = previousOrigins;
+    if (previousHosts === undefined) delete process.env.API_ALLOWED_HOSTS;
+    else process.env.API_ALLOWED_HOSTS = previousHosts;
+  }
   assert.equal(res.status, 201);
   assert.equal(received.targetStaffId, "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb");
   assert.equal(received.loginIdentifier, "reviewer@elrazi.edu.sd");
