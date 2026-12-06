@@ -6,6 +6,28 @@ export function createStaffDirectoryService({ staffRepository }) {
   }
 
   return Object.freeze({
+    async getDetail({ principal, targetStaffId }) {
+      if (!principal?.staffId || !Array.isArray(principal.assignments)) throw fail("AUTHENTICATION_REQUIRED");
+      if (typeof targetStaffId !== "string" || !/^[0-9a-f-]{36}$/i.test(targetStaffId)) throw fail("INVALID_STAFF_ID");
+      if (typeof staffRepository.getScopedStaffDetail !== "function") throw fail("STAFF_DETAIL_UNAVAILABLE");
+      const scopes = principal.assignments.filter((a) => a?.isActive === true &&
+        Array.isArray(a.permissions) && a.permissions.includes("staff.read"))
+        .map(({ collegeId = null, departmentId = null }) => ({ collegeId, departmentId }));
+      if (!scopes.length) throw fail("FORBIDDEN");
+      const record = await staffRepository.getScopedStaffDetail({
+        staffId: principal.staffId, targetStaffId, scopes
+      });
+      if (!record) throw fail("STAFF_RECORD_NOT_FOUND");
+      return {
+        staffId: record.staffId, displayName: record.displayName, email: record.email,
+        isActive: record.isActive, accountStatus: record.accountStatus, mfaEnabled: record.mfaEnabled,
+        assignments: record.assignments.map((a) => ({
+          roleCode: a.roleCode, collegeId: a.collegeId, departmentId: a.departmentId,
+          permissions: Array.isArray(a.permissions) ? a.permissions : []
+        }))
+      };
+    },
+
     async list({ principal, search = "", status = null, limit = 25, offset = 0 }) {
       if (!principal?.staffId || !Array.isArray(principal.assignments)) {
         throw fail("AUTHENTICATION_REQUIRED");
