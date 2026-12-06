@@ -121,7 +121,7 @@ try {
   assert.equal(persisted.rows[0].code, roleCode);
   assert.equal(persisted.rows[0].college_id, ids.college);
   assert.equal(persisted.rows[0].department_id, ids.department);
-  assert.deepEqual(persisted.rows[0].permissions, [readCode, manageCode]);
+  assert.deepEqual(persisted.rows[0].permissions, [readCode, manageCode].sort());
 
   const auditAssigned = await pool.query(`
     SELECT count(*)::integer AS count FROM identity_audit_events
