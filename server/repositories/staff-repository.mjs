@@ -145,6 +145,147 @@ export function createStaffRepository(pool) {
       };
     },
 
+
+    async getRolePermissions(roleCode) {
+      if (typeof roleCode !== "string" || !/^[A-Z][A-Z0-9_]{1,79}$/.test(roleCode)) throw new TypeError("Invalid staff role code.");
+      const result = await pool.query(`
+        SELECT r.code AS role_code,
+          COALESCE(jsonb_agg(p.code ORDER BY p.code) FILTER (WHERE p.code IS NOT NULL), '[]'::jsonb) AS permissions
+        FROM roles r LEFT JOIN role_permissions rp ON rp.role_id = r.id
+        LEFT JOIN permissions p ON p.id = rp.permission_id
+        WHERE r.code = $1 GROUP BY r.id, r.code LIMIT 1
+      `, [roleCode]);
+      const row = result.rows?.[0];
+      return row ? { roleCode: row.role_code, permissions: row.permissions ?? [] } : null;
+    },
+
+    /** Must run inside the authenticated request transaction. */
+    async assignScopedRole({ actorStaffId, targetStaffId, roleCode, collegeId = null, departmentId = null, actorPermissions, requestId = null }) {
+      if (typeof actorStaffId !== "string" || typeof targetStaffId !== "string" ||
+          !/^[0-9a-f-]{36}$/i.test(targetStaffId) || typeof roleCode !== "string" ||
+          !/^[A-Z][A-Z0-9_]{1,79}$/.test(roleCode) ||
+          (collegeId !== null && !/^[0-9a-f-]{36}$/i.test(collegeId)) ||
+          (departmentId !== null && !/^[0-9a-f-]{36}$/i.test(departmentId)) ||
+          !Array.isArray(actorPermissions) || (requestId !== null && typeof requestId !== "string")) {
+        throw new TypeError("Invalid staff role assignment.");
+      }
+      const target = await pool.query(`
+        SELECT st.id AS staff_id, ia.id AS account_id
+        FROM staff_accounts st JOIN identity_accounts ia ON ia.staff_id = st.id AND ia.account_type = 'STAFF'
+        WHERE st.id = $1 AND st.is_active = true AND ia.status IN ('ACTIVE','INVITED')
+        FOR UPDATE OF st, ia
+      `, [targetStaffId]);
+      const targetRow = target.rows?.[0];
+      if (!targetRow) throw Object.assign(new Error("STAFF_ACCOUNT_NOT_ASSIGNABLE"), { code: "STAFF_ACCOUNT_NOT_ASSIGNABLE" });
+
+      if (collegeId !== null) {
+        const college = await pool.query("SELECT id FROM colleges WHERE id = $1 AND is_active = true", [collegeId]);
+        if (!college.rows?.length) throw Object.assign(new Error("STAFF_SCOPE_NOT_FOUND"), { code: "STAFF_SCOPE_NOT_FOUND" });
+      }
+      if (departmentId !== null) {
+        if (collegeId === null) throw Object.assign(new Error("INVALID_STAFF_SCOPE"), { code: "INVALID_STAFF_SCOPE" });
+        const department = await pool.query("SELECT id FROM departments WHERE id = $1 AND college_id = $2 AND is_active = true", [departmentId, collegeId]);
+        if (!department.rows?.length) throw Object.assign(new Error("STAFF_SCOPE_NOT_FOUND"), { code: "STAFF_SCOPE_NOT_FOUND" });
+      }
+
+      const role = await pool.query(`
+        SELECT r.id FROM roles r
+        WHERE r.code = $1
+          AND NOT EXISTS (
+            SELECT 1 FROM role_permissions rp JOIN permissions p ON p.id = rp.permission_id
+            WHERE rp.role_id = r.id AND NOT (p.code = ANY($2::text[]))
+          )
+          AND NOT EXISTS (
+            SELECT 1 FROM role_permissions rp JOIN permissions p ON p.id = rp.permission_id
+            WHERE rp.role_id = r.id AND p.code = ANY($3::text[])
+          )
+        FOR SHARE
+      `, [roleCode, actorPermissions, ["security.admin", "staff.manage", "staff.roles.manage"]]);
+      const roleId = role.rows?.[0]?.id;
+      if (!roleId) throw Object.assign(new Error("STAFF_ROLE_NOT_ASSIGNABLE"), { code: "STAFF_ROLE_NOT_ASSIGNABLE" });
+
+      const duplicate = await pool.query(`
+        SELECT id FROM staff_role_assignments WHERE staff_id = $1 AND role_id = $2
+          AND college_id IS NOT DISTINCT FROM $3::uuid
+          AND department_id IS NOT DISTINCT FROM $4::uuid AND revoked_at IS NULL LIMIT 1
+      `, [targetStaffId, roleId, collegeId, departmentId]);
+      if (duplicate.rows?.length) throw Object.assign(new Error("STAFF_ROLE_ALREADY_ASSIGNED"), { code: "STAFF_ROLE_ALREADY_ASSIGNED" });
+
+      const inserted = await pool.query(`
+        INSERT INTO staff_role_assignments (staff_id, role_id, college_id, department_id)
+        VALUES ($1, $2, $3, $4) RETURNING id
+      `, [targetStaffId, roleId, collegeId, departmentId]);
+      const assignmentId = inserted.rows?.[0]?.id;
+      const audit = await pool.query(`
+        INSERT INTO identity_audit_events
+          (actor_account_id, target_account_id, event_code, outcome, request_id, metadata)
+        SELECT actor.id, target.id, 'STAFF_ROLE_ASSIGNED', 'SUCCESS', $3,
+          jsonb_build_object('assignmentId', $4, 'roleCode', $5, 'collegeId', $6, 'departmentId', $7)
+        FROM identity_accounts actor JOIN identity_accounts target ON target.id = $2
+        WHERE actor.account_type = 'STAFF' AND actor.staff_id = $1 AND actor.status = 'ACTIVE'
+          AND target.account_type = 'STAFF'
+      `, [actorStaffId, targetRow.account_id, requestId, assignmentId, roleCode, collegeId, departmentId]);
+      if (audit.rowCount !== 1) throw Object.assign(new Error("STAFF_ROLE_AUDIT_FAILED"), { code: "STAFF_ROLE_AUDIT_FAILED" });
+      return { assignmentId, roleCode, collegeId, departmentId };
+    },
+
+    async getScopedRoleAssignment({ targetStaffId, assignmentId }) {
+      if (typeof targetStaffId !== "string" || !/^[0-9a-f-]{36}$/i.test(targetStaffId) ||
+          typeof assignmentId !== "string" || !/^[0-9a-f-]{36}$/i.test(assignmentId)) throw new TypeError("Invalid staff role assignment identifier.");
+      const result = await pool.query(`
+        SELECT sra.id AS assignment_id, r.code AS role_code, sra.college_id, sra.department_id,
+          COALESCE(array_agg(p.code ORDER BY p.code) FILTER (WHERE p.code IS NOT NULL), ARRAY[]::text[]) AS permissions
+        FROM staff_role_assignments sra JOIN roles r ON r.id = sra.role_id
+        LEFT JOIN role_permissions rp ON rp.role_id = r.id
+        LEFT JOIN permissions p ON p.id = rp.permission_id
+        WHERE sra.id = $1 AND sra.staff_id = $2 AND sra.revoked_at IS NULL
+        GROUP BY sra.id, r.code, sra.college_id, sra.department_id LIMIT 1
+      `, [assignmentId, targetStaffId]);
+      const row = result.rows?.[0];
+      return row ? { assignmentId: row.assignment_id, roleCode: row.role_code, collegeId: row.college_id,
+        departmentId: row.department_id, permissions: row.permissions ?? [] } : null;
+    },
+
+    /** Role changes and their audit records share one request transaction. */
+    async revokeScopedRole({ actorStaffId, targetStaffId, assignmentId, requestId = null }) {
+      if (typeof actorStaffId !== "string" || typeof targetStaffId !== "string" ||
+          !/^[0-9a-f-]{36}$/i.test(targetStaffId) ||
+          typeof assignmentId !== "string" || !/^[0-9a-f-]{36}$/i.test(assignmentId) ||
+          (requestId !== null && typeof requestId !== "string")) throw new TypeError("Invalid staff role revocation.");
+      const locked = await pool.query(`
+        SELECT st.id AS staff_id, ia.id AS account_id, sra.id AS assignment_id, r.code AS role_code,
+          sra.college_id, sra.department_id,
+          ARRAY(SELECT p.code FROM role_permissions rp JOIN permissions p ON p.id = rp.permission_id WHERE rp.role_id = r.id ORDER BY p.code) AS permissions
+        FROM staff_accounts st
+        JOIN identity_accounts ia ON ia.staff_id = st.id AND ia.account_type = 'STAFF'
+        JOIN staff_role_assignments sra ON sra.staff_id = st.id AND sra.id = $2 AND sra.revoked_at IS NULL
+        JOIN roles r ON r.id = sra.role_id
+        WHERE st.id = $1 AND st.is_active = true AND ia.status IN ('ACTIVE','INVITED')
+        FOR UPDATE OF st, ia, sra
+      `, [targetStaffId, assignmentId]);
+      const row = locked.rows?.[0];
+      if (!row) throw Object.assign(new Error("STAFF_ROLE_ASSIGNMENT_NOT_FOUND"), { code: "STAFF_ROLE_ASSIGNMENT_NOT_FOUND" });
+      if ((row.permissions ?? []).some((permission) => ["security.admin", "staff.manage", "staff.roles.manage"].includes(permission))) {
+        throw Object.assign(new Error("PROTECTED_STAFF_ROLE"), { code: "PROTECTED_STAFF_ROLE" });
+      }
+      const revoked = await pool.query(`
+        UPDATE staff_role_assignments SET revoked_at = now()
+        WHERE id = $1 AND staff_id = $2 AND revoked_at IS NULL RETURNING id
+      `, [assignmentId, targetStaffId]);
+      if (revoked.rowCount !== 1) throw Object.assign(new Error("STAFF_ROLE_ASSIGNMENT_NOT_FOUND"), { code: "STAFF_ROLE_ASSIGNMENT_NOT_FOUND" });
+      const audit = await pool.query(`
+        INSERT INTO identity_audit_events
+          (actor_account_id, target_account_id, event_code, outcome, request_id, metadata)
+        SELECT actor.id, target.id, 'STAFF_ROLE_REVOKED', 'SUCCESS', $3,
+          jsonb_build_object('assignmentId', $4, 'roleCode', $5, 'collegeId', $6, 'departmentId', $7)
+        FROM identity_accounts actor JOIN identity_accounts target ON target.id = $2
+        WHERE actor.account_type = 'STAFF' AND actor.staff_id = $1 AND actor.status = 'ACTIVE'
+          AND target.account_type = 'STAFF'
+      `, [actorStaffId, row.account_id, requestId, assignmentId, row.role_code, row.college_id, row.department_id]);
+      if (audit.rowCount !== 1) throw Object.assign(new Error("STAFF_ROLE_AUDIT_FAILED"), { code: "STAFF_ROLE_AUDIT_FAILED" });
+      return { assignmentId, roleCode: row.role_code, revoked: true };
+    },
+
     /** Role catalog is metadata only; grant operations are deliberately separate. */
     async listRoleCatalog() {
       const result = await pool.query(`
