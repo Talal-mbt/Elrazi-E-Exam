@@ -6,7 +6,7 @@ export function createStaffRepository(pool) {
     async listScopedStaff({ scopes, search = "", status = null, limit = 25, offset = 0 }) {
       if (!Array.isArray(scopes) || scopes.length === 0 ||
           typeof search !== "string" || search.length > 120 ||
-          (status !== null && !["ACTIVE", "INACTIVE", "INVITED", "DISABLED"].includes(status)) ||
+          (status !== null && !["ACTIVE", "INVITED", "LOCKED", "DISABLED"].includes(status)) ||
           !Number.isInteger(limit) || limit < 1 || limit > 100 ||
           !Number.isInteger(offset) || offset < 0 || offset > 100000) {
         throw new TypeError("Invalid scoped staff directory query.");
@@ -44,6 +44,7 @@ export function createStaffRepository(pool) {
             CASE WHEN ia.id IS NULL THEN 'INVITED'
               WHEN ia.status = 'ACTIVE' AND st.is_active THEN 'ACTIVE'
               WHEN ia.status = 'DISABLED' OR NOT st.is_active THEN 'DISABLED'
+              WHEN ia.status = 'LOCKED' THEN 'LOCKED'
               ELSE 'INVITED' END = $3)
         )
         SELECT staff_id, display_name, email, is_active, account_status, mfa_enabled, roles,
