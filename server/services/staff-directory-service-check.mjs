@@ -134,3 +134,49 @@ test("role revocation verifies assignment scope, permission ceiling and rejects 
     assignmentId: "44444444-4444-4444-8444-444444444444"
   }), { code: "SELF_ROLE_ASSIGNMENT_NOT_ALLOWED" });
 });
+
+test("staff account invitation requires global staff.manage and returns a one-time temporary credential", async () => {
+  let received;
+  let hashed;
+  const service = createStaffDirectoryService({
+    passwordHasher: { async hash(value) { hashed = value; return "$argon2id$test-hash"; } },
+    random: () => Buffer.alloc(32, 7),
+    staffRepository: {
+      async listScopedStaff() { return { items: [], hasMore: false }; },
+      async createStaffIdentityInvite(input) { received = input; return { staffId: input.targetStaffId, accountId: "account-1", loginIdentifier: input.loginIdentifier, status: "ACTIVE" }; }
+    }
+  });
+  const manager = { type: "STAFF", staffId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", assignments: [
+    { isActive: true, collegeId: null, departmentId: null, permissions: ["staff.manage"] }
+  ] };
+  const result = await service.inviteAccount({
+    principal: manager,
+    targetStaffId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+    loginIdentifier: "  reviewer@elrazi.edu.sd  ",
+    requestId: "request-1"
+  });
+  assert.equal(received.loginIdentifier, "reviewer@elrazi.edu.sd");
+  assert.equal(received.passwordHash, "$argon2id$test-hash");
+  assert.equal(hashed, result.temporaryPassword);
+  assert.equal(result.passwordChangeRequired, true);
+  assert.equal(result.mfaEnrollmentRequired, true);
+  assert.equal(result.accountId, "account-1");
+  assert.equal(typeof result.temporaryPassword, "string");
+});
+
+test("staff account invitation rejects scoped-only managers, self-invites and unsafe identifiers", async () => {
+  let called = false;
+  const service = createStaffDirectoryService({
+    passwordHasher: { async hash() { return "$argon2id$hash"; } },
+    staffRepository: { async listScopedStaff() { return { items: [], hasMore: false }; },
+      async createStaffIdentityInvite() { called = true; } }
+  });
+  const scoped = { type: "STAFF", staffId: "manager", assignments: [
+    { isActive: true, collegeId: "college-1", departmentId: null, permissions: ["staff.manage"] }
+  ] };
+  await assert.rejects(service.inviteAccount({ principal: scoped, targetStaffId: "11111111-1111-4111-8111-111111111111", loginIdentifier: "x" }), { code: "FORBIDDEN" });
+  const global = { ...scoped, assignments: [{ isActive: true, collegeId: null, departmentId: null, permissions: ["staff.manage"] }] };
+  await assert.rejects(service.inviteAccount({ principal: global, targetStaffId: "manager", loginIdentifier: "x" }), { code: "SELF_STAFF_ACCOUNT_INVITE_NOT_ALLOWED" });
+  await assert.rejects(service.inviteAccount({ principal: global, targetStaffId: "11111111-1111-4111-8111-111111111111", loginIdentifier: "bad\\nlogin" }), { code: "INVALID_STAFF_LOGIN_IDENTIFIER" });
+  assert.equal(called, false);
+});
