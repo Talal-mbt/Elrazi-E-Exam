@@ -125,10 +125,15 @@ export function createPreAuthRateLimiter({ pool, fingerprintProvider, trustedPro
       if (!Buffer.isBuffer(digest) || digest.length !== 32) {
         throw Object.assign(new Error("PRE_AUTH_RATE_LIMIT_UNAVAILABLE"), { code: "PRE_AUTH_RATE_LIMIT_UNAVAILABLE" });
       }
-      const result = await pool.query(
-        "SELECT allowed, hit_count, retry_after_seconds FROM public.consume_identity_login_rate_limit($1, $2, $3, $4)",
-        [bucket.type, digest, bucket.policy.limit, bucket.policy.windowSeconds]
-      );
+      let result;
+      try {
+        result = await pool.query(
+          "SELECT allowed, hit_count, retry_after_seconds FROM public.consume_identity_login_rate_limit($1, $2, $3, $4)",
+          [bucket.type, digest, bucket.policy.limit, bucket.policy.windowSeconds]
+        );
+      } catch {
+        throw Object.assign(new Error("PRE_AUTH_RATE_LIMIT_UNAVAILABLE"), { code: "PRE_AUTH_RATE_LIMIT_UNAVAILABLE" });
+      }
       const row = result.rows?.[0];
       if (!row) throw Object.assign(new Error("PRE_AUTH_RATE_LIMIT_UNAVAILABLE"), { code: "PRE_AUTH_RATE_LIMIT_UNAVAILABLE" });
       decisions.push({
