@@ -134,3 +134,95 @@ test("role revocation verifies assignment scope, permission ceiling and rejects 
     assignmentId: "44444444-4444-4444-8444-444444444444"
   }), { code: "SELF_ROLE_ASSIGNMENT_NOT_ALLOWED" });
 });
+
+
+test("staff account provisioning requires both protected management permissions in the same scope and returns a one-time password", async () => {
+  let received;
+  const secretBytes = Buffer.from("a-random-temporary-credential");
+  const service = createStaffDirectoryService({
+    staffRepository: {
+      async listScopedStaff() { return { items: [], hasMore: false }; },
+      async getRolePermissions(roleCode) { return { roleCode, permissions: ["exam.read", "exam.monitor"] }; },
+      async createStaffAccount(input) {
+        received = input;
+        return { staffId: "11111111-1111-4111-8111-111111111111", accountId: "22222222-2222-4222-8222-222222222222",
+          assignmentId: "33333333-3333-4333-8333-333333333333", roleCode: input.roleCode,
+          collegeId: input.collegeId, departmentId: input.departmentId };
+      }
+    },
+    passwordHasher: { async hash(value) { assert.equal(value, secretBytes.toString("base64url")); return "$argon2id$test-hash"; } },
+    randomBytesImpl: () => secretBytes
+  });
+  const manager = { type: "STAFF", staffId: "99999999-9999-4999-8999-999999999999", assignments: [{
+    isActive: true, collegeId: "22222222-2222-4222-8222-222222222222", departmentId: null,
+    permissions: ["staff.manage", "staff.roles.manage", "exam.read", "exam.monitor"]
+  }] };
+  const result = await service.createAccount({
+    principal: manager, displayName: "  New Staff  ", email: "new.staff@example.test",
+    loginIdentifier: "NEW.STAFF", roleCode: "EXAM_REVIEWER",
+    collegeId: "22222222-2222-4222-8222-222222222222", departmentId: null, requestId: "request-1"
+  });
+  assert.equal(result.staffId, "11111111-1111-4111-8111-111111111111");
+  assert.equal(result.temporaryPassword, secretBytes.toString("base64url"));
+  assert.equal(result.passwordChangeRequired, true);
+  assert.equal(result.mfaEnrollmentRequired, true);
+  assert.equal(received.displayName, "New Staff");
+  assert.equal(received.loginIdentifier, "NEW.STAFF");
+  assert.equal(received.passwordHash, "$argon2id$test-hash");
+  assert.equal("temporaryPassword" in received, false);
+  assert.deepEqual(received.actorPermissions.sort(), ["exam.monitor", "exam.read", "staff.manage", "staff.roles.manage"]);
+});
+
+test("staff account provisioning rejects missing scope permissions, elevated roles and permissions outside the actor ceiling", async () => {
+  let createCalls = 0;
+  const service = createStaffDirectoryService({
+    staffRepository: {
+      async listScopedStaff() { return { items: [], hasMore: false }; },
+      async getRolePermissions(roleCode) {
+        if (roleCode === "SECURITY_ROLE") return { roleCode, permissions: ["security.admin"] };
+        return { roleCode, permissions: ["exam.read", "results.read"] };
+      },
+      async createStaffAccount() { createCalls++; return {}; }
+    },
+    passwordHasher: { async hash() { return "$argon2id$test"; } },
+    randomBytesImpl: () => Buffer.from("random")
+  });
+  const manager = { type: "STAFF", staffId: "manager-1", assignments: [{
+    isActive: true, collegeId: null, departmentId: null, permissions: ["staff.manage", "exam.read"]
+  }] };
+  await assert.rejects(service.createAccount({
+    principal: manager, displayName: "Staff", loginIdentifier: "staff1", roleCode: "EXAM_REVIEWER"
+  }), { code: "FORBIDDEN" });
+  const fullManager = { ...manager, assignments: [{ ...manager.assignments[0], permissions: [...manager.assignments[0].permissions, "staff.roles.manage"] }] };
+  await assert.rejects(service.createAccount({
+    principal: fullManager, displayName: "Staff", loginIdentifier: "staff1", roleCode: "SECURITY_ROLE"
+  }), { code: "PROTECTED_STAFF_ROLE" });
+  await assert.rejects(service.createAccount({
+    principal: fullManager, displayName: "Staff", loginIdentifier: "staff1", roleCode: "EXAM_REVIEWER"
+  }), { code: "STAFF_ROLE_NOT_ASSIGNABLE" });
+  assert.equal(createCalls, 0);
+});
+
+test("staff account provisioning rejects malformed identity fields and duplicate login identifiers without leaking credentials", async () => {
+  let created = false;
+  const service = createStaffDirectoryService({
+    staffRepository: {
+      async listScopedStaff() { return { items: [], hasMore: false }; },
+      async getRolePermissions(roleCode) { return { roleCode, permissions: ["exam.read"] }; },
+      async createStaffAccount() { created = true; const error = new Error("duplicate"); error.code = "23505"; error.constraint = "uq_identity_accounts_login"; throw error; }
+    },
+    passwordHasher: { async hash() { return "$argon2id$test"; } },
+    randomBytesImpl: () => Buffer.from("random")
+  });
+  const manager = { type: "STAFF", staffId: "manager-1", assignments: [{
+    isActive: true, collegeId: null, departmentId: null,
+    permissions: ["staff.manage", "staff.roles.manage", "exam.read"]
+  }] };
+  await assert.rejects(service.createAccount({
+    principal: manager, displayName: "Staff", email: "bad email", loginIdentifier: "staff1", roleCode: "EXAM_REVIEWER"
+  }), { code: "INVALID_STAFF_ACCOUNT" });
+  await assert.rejects(service.createAccount({
+    principal: manager, displayName: "Staff", email: null, loginIdentifier: "staff1", roleCode: "EXAM_REVIEWER"
+  }), { code: "STAFF_LOGIN_IDENTIFIER_EXISTS" });
+  assert.equal(created, true);
+});
