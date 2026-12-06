@@ -58,16 +58,16 @@ try {
 
   // Atomic shared counter: simultaneous calls must receive unique, monotonic hit counts.
   const bucketDigest = randomBytes(32);
-  const concurrentHits = await Promise.all(Array.from({ length: 12 }, () =>
+  const concurrentHits = await Promise.all(Array.from({ length: 72 }, () =>
     pool.query(
       "SELECT allowed, hit_count, retry_after_seconds FROM public.consume_identity_login_rate_limit($1, $2, $3, $4)",
-      ["IP", bucketDigest, 5, 300]
+      ["IP", bucketDigest, 60, 300]
     )
   ));
   const hitCounts = concurrentHits.map(result => Number(result.rows[0].hit_count)).sort((a, b) => a - b);
-  assert.deepEqual(hitCounts, Array.from({ length: 12 }, (_, index) => index + 1));
-  assert.equal(concurrentHits.filter(result => result.rows[0].allowed === true).length, 5);
-  assert.equal(concurrentHits.filter(result => result.rows[0].allowed === false).length, 7);
+  assert.deepEqual(hitCounts, Array.from({ length: 72 }, (_, index) => index + 1));
+  assert.equal(concurrentHits.filter(result => result.rows[0].allowed === true).length, 60);
+  assert.equal(concurrentHits.filter(result => result.rows[0].allowed === false).length, 12);
   assert.ok(concurrentHits.every(result => Number(result.rows[0].retry_after_seconds) > 0));
 
   // IP and identifier buckets remain separate even when the digest is the same.
