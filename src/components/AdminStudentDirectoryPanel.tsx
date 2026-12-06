@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { adminApi, type AdminStudentRecord } from "../lib/api";
 import "./AdminStudentDirectoryPanel.css";
+import AdminStudentRecordDrawer from "./AdminStudentRecordDrawer";
 
 const statusOptions = [
   { value: "", label: "All statuses" },
@@ -24,6 +25,7 @@ export default function AdminStudentDirectoryPanel() {
   const [hasMore, setHasMore] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [selectedStudentId, setSelectedStudentId] = useState<string | null>(null);
 
   const load = useCallback(async (nextPage = page, nextSearch = search, nextStatus = status) => {
     setLoading(true);
@@ -74,7 +76,7 @@ export default function AdminStudentDirectoryPanel() {
           {loading ? <tr><td colSpan={6} className="student-directory-empty">Loading students in your authorized scope…</td></tr>
             : items.length === 0 ? <tr><td colSpan={6} className="student-directory-empty">No student records match this search in your assigned scope.</td></tr>
             : items.map(student => <tr key={student.studentId}>
-              <td><strong>{student.studentNumber}</strong></td>
+              <td><button type="button" className="student-directory-open-record" onClick={() => setSelectedStudentId(student.studentId)}>{student.studentNumber}<span>View record</span></button></td>
               <td>{student.collegeName || "—"}<small>{student.programmeName || "Programme not configured"}</small></td>
               <td>{student.departmentName || "—"}</td>
               <td>{student.cohortName || student.cohortCode || "—"}</td>
@@ -84,6 +86,6 @@ export default function AdminStudentDirectoryPanel() {
         </tbody>
       </table>
     </div>
-    <footer className="student-directory-pagination"><span>Page {page + 1} · {items.length} records shown</span><div><button type="button" onClick={() => void load(Math.max(0, page - 1))} disabled={loading || page === 0}>Previous</button><button type="button" onClick={() => void load(page + 1)} disabled={loading || !hasMore}>Next</button></div></footer>
+    {selectedStudentId && <AdminStudentRecordDrawer studentId={selectedStudentId} onClose={() => setSelectedStudentId(null)} />}\n    <footer className="student-directory-pagination"><span>Page {page + 1} · {items.length} records shown</span><div><button type="button" onClick={() => void load(Math.max(0, page - 1))} disabled={loading || page === 0}>Previous</button><button type="button" onClick={() => void load(page + 1)} disabled={loading || !hasMore}>Next</button></div></footer>
   </section>;
 }
