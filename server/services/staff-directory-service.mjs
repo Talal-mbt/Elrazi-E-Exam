@@ -1,3 +1,4 @@
+import { hasPermission } from "../domain/rbac.mjs";
 const fail = (code) => Object.assign(new Error(code), { code });
 
 export function createStaffDirectoryService({ staffRepository }) {
@@ -22,7 +23,7 @@ export function createStaffDirectoryService({ staffRepository }) {
         staffId: record.staffId, displayName: record.displayName, email: record.email,
         isActive: record.isActive, accountStatus: record.accountStatus, mfaEnabled: record.mfaEnabled,
         assignments: record.assignments.map((a) => ({
-          roleCode: a.roleCode, collegeId: a.collegeId, departmentId: a.departmentId,
+          assignmentId: a.assignmentId, roleCode: a.roleCode, collegeId: a.collegeId, departmentId: a.departmentId,
           permissions: Array.isArray(a.permissions) ? a.permissions : []
         }))
       };
@@ -70,6 +71,62 @@ export function createStaffDirectoryService({ staffRepository }) {
       };
     },
 
+
+    async assignRole({ principal, targetStaffId, roleCode, collegeId = null, departmentId = null, requestId = null }) {
+      if (!principal?.staffId || principal.type !== "STAFF" || !Array.isArray(principal.assignments)) {
+        throw fail("AUTHENTICATION_REQUIRED");
+      }
+      if (typeof targetStaffId !== "string" || !/^[0-9a-f-]{36}$/i.test(targetStaffId) ||
+          targetStaffId === principal.staffId) throw fail(targetStaffId === principal.staffId ? "SELF_ROLE_ASSIGNMENT_NOT_ALLOWED" : "INVALID_STAFF_ID");
+      if (typeof roleCode !== "string" || !/^[A-Z][A-Z0-9_]{1,79}$/.test(roleCode)) throw fail("INVALID_STAFF_ROLE");
+      if ((collegeId !== null && !/^[0-9a-f-]{36}$/i.test(collegeId)) ||
+          (departmentId !== null && !/^[0-9a-f-]{36}$/i.test(departmentId)) ||
+          (departmentId !== null && collegeId === null)) throw fail("INVALID_STAFF_SCOPE");
+      if (!hasPermission({ assignments: principal.assignments, permission: "staff.roles.manage", collegeId, departmentId })) {
+        throw fail("FORBIDDEN");
+      }
+      if (typeof staffRepository.getRolePermissions !== "function" ||
+          typeof staffRepository.assignScopedRole !== "function") throw fail("STAFF_ROLE_MANAGEMENT_UNAVAILABLE");
+      const role = await staffRepository.getRolePermissions(roleCode);
+      if (!role || !Array.isArray(role.permissions) || role.permissions.length === 0) throw fail("STAFF_ROLE_NOT_FOUND");
+      const protectedPermissions = new Set(["security.admin", "staff.manage", "staff.roles.manage"]);
+      if (role.permissions.some((permission) => protectedPermissions.has(permission))) throw fail("PROTECTED_STAFF_ROLE");
+      if (!role.permissions.every((permission) => hasPermission({ assignments: principal.assignments, permission, collegeId, departmentId }))) {
+        throw fail("STAFF_ROLE_NOT_ASSIGNABLE");
+      }
+      const actorPermissions = [...new Set(principal.assignments.flatMap((assignment) =>
+        (Array.isArray(assignment.permissions) ? assignment.permissions : [])
+          .filter((permission) => hasPermission({ assignments: [assignment], permission, collegeId, departmentId }))
+      ))];
+      return staffRepository.assignScopedRole({
+        actorStaffId: principal.staffId, targetStaffId, roleCode, collegeId, departmentId,
+        actorPermissions, requestId
+      });
+    },
+
+    async revokeRole({ principal, targetStaffId, assignmentId, requestId = null }) {
+      if (!principal?.staffId || principal.type !== "STAFF" || !Array.isArray(principal.assignments)) throw fail("AUTHENTICATION_REQUIRED");
+      if (targetStaffId === principal.staffId) throw fail("SELF_ROLE_ASSIGNMENT_NOT_ALLOWED");
+      if (typeof targetStaffId !== "string" || !/^[0-9a-f-]{36}$/i.test(targetStaffId) ||
+          typeof assignmentId !== "string" || !/^[0-9a-f-]{36}$/i.test(assignmentId)) throw fail("INVALID_STAFF_ROLE_ASSIGNMENT");
+      if (typeof staffRepository.getScopedRoleAssignment !== "function" ||
+          typeof staffRepository.revokeScopedRole !== "function") throw fail("STAFF_ROLE_MANAGEMENT_UNAVAILABLE");
+      const assignment = await staffRepository.getScopedRoleAssignment({ targetStaffId, assignmentId });
+      if (!assignment) throw fail("STAFF_ROLE_ASSIGNMENT_NOT_FOUND");
+      const scope = { collegeId: assignment.collegeId, departmentId: assignment.departmentId };
+      if (!hasPermission({ assignments: principal.assignments, permission: "staff.roles.manage", ...scope })) throw fail("FORBIDDEN");
+      const protectedPermissions = new Set(["security.admin", "staff.manage", "staff.roles.manage"]);
+      if (assignment.permissions.some((permission) => protectedPermissions.has(permission))) throw fail("PROTECTED_STAFF_ROLE");
+      if (!assignment.permissions.every((permission) => hasPermission({ assignments: principal.assignments, permission, ...scope }))) {
+        throw fail("STAFF_ROLE_NOT_ASSIGNABLE");
+      }
+      const actorPermissions = [...new Set(principal.assignments.flatMap((item) =>
+        (Array.isArray(item.permissions) ? item.permissions : [])
+          .filter((permission) => hasPermission({ assignments: [item], permission, ...scope }))
+      ))];
+      return staffRepository.revokeScopedRole({ actorStaffId: principal.staffId, targetStaffId, assignmentId, actorPermissions, requestId });
+    },
+
     /** Only expose roles whose every permission the actor already holds. */
     async listAssignableRoles({ principal }) {
       if (!principal?.staffId || !Array.isArray(principal.assignments)) {
@@ -82,10 +139,15 @@ export function createStaffDirectoryService({ staffRepository }) {
       );
       if (!managerAssignments.length) throw fail("FORBIDDEN");
       if (typeof staffRepository.listRoleCatalog !== "function") throw fail("STAFF_ROLE_CATALOG_UNAVAILABLE");
-      const heldPermissions = new Set(managerAssignments.flatMap((assignment) => assignment.permissions));
       const roles = await staffRepository.listRoleCatalog();
+      const protectedPermissions = new Set(["security.admin", "staff.manage", "staff.roles.manage"]);
+      const scopes = managerAssignments.map(({ collegeId = null, departmentId = null }) => ({ collegeId, departmentId }));
       return roles.filter((role) =>
-        Array.isArray(role.permissions) && role.permissions.length > 0 && role.permissions.every((permission) => heldPermissions.has(permission))
+        Array.isArray(role.permissions) && role.permissions.length > 0 &&
+        !role.permissions.some((permission) => protectedPermissions.has(permission)) &&
+        scopes.some((scope) => role.permissions.every((permission) =>
+          hasPermission({ assignments: managerAssignments, permission, ...scope })
+        ))
       ).map((role) => ({
         roleCode: role.roleCode, name: role.name, description: role.description,
         permissions: role.permissions

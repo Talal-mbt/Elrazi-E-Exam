@@ -201,7 +201,7 @@ export type AuditEvent = {
 };
 export type AdminStaffRoleCatalogEntry = { roleCode: string; name: string; description: string | null; permissions: string[] };
 export type AdminStaffDetail = AdminStaffRecord & {
-  assignments: Array<{ roleCode: string; collegeId: string | null; departmentId: string | null; permissions: string[] }>;
+  assignments: Array<{ assignmentId: string; roleCode: string; collegeId: string | null; departmentId: string | null; permissions: string[] }>;
 };
 export type AdminStaffRecord = {
   staffId: string;
@@ -221,6 +221,16 @@ export const adminApi = {
   },
   getStaff: (staffId: string) => request<AdminStaffDetail>(`/v1/admin/staff/${encodeURIComponent(staffId)}`),
   listAssignableStaffRoles: () => request<AdminStaffRoleCatalogEntry[]>("/v1/admin/staff/roles"),
+  assignStaffRole: (staffId: string, input: { roleCode: string; collegeId: string | null; departmentId: string | null }) =>
+    request<{ assignmentId: string; roleCode: string; collegeId: string | null; departmentId: string | null }>(
+      `/v1/admin/staff/${encodeURIComponent(staffId)}/roles`,
+      { method: "POST", body: JSON.stringify(input) }
+    ),
+  revokeStaffRole: (staffId: string, assignmentId: string) =>
+    request<{ assignmentId: string; roleCode: string; revoked: boolean }>(
+      `/v1/admin/staff/${encodeURIComponent(staffId)}/roles/${encodeURIComponent(assignmentId)}`,
+      { method: "DELETE" }
+    ),
   listStaff: (input: { search?: string; status?: string; offset?: number } = {}) => {
     const params = new URLSearchParams({ limit: "25", offset: String(Math.max(0, input.offset ?? 0)) });
     if (input.search?.trim()) params.set("search", input.search.trim());

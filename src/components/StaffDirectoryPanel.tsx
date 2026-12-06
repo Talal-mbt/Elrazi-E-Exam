@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { adminApi, getApiSession, type AdminStaffDetail, type AdminStaffRecord, type AdminStaffRoleCatalogEntry } from "../lib/api";
 import "./StaffDirectoryPanel.css";
 
@@ -21,7 +21,70 @@ export default function StaffDirectoryPanel() {
   const [roleCatalog, setRoleCatalog] = useState<AdminStaffRoleCatalogEntry[]>([]);
   const [roleCatalogLoading, setRoleCatalogLoading] = useState(false);
   const [roleCatalogError, setRoleCatalogError] = useState("");
-  const canViewRoleCatalog = getApiSession()?.principal.assignments?.some(assignment => assignment.permissions?.includes("staff.roles.manage")) === true;
+  const [showRoleForm, setShowRoleForm] = useState(false);
+  const [selectedRoleCode, setSelectedRoleCode] = useState("");
+  const [selectedScopeKey, setSelectedScopeKey] = useState("");
+  const [roleActionBusy, setRoleActionBusy] = useState(false);
+  const [roleActionError, setRoleActionError] = useState("");
+  const [roleActionSuccess, setRoleActionSuccess] = useState("");
+  const managementScopes = (getApiSession()?.principal.assignments ?? [])
+    .filter(assignment => assignment.permissions?.includes("staff.roles.manage"))
+    .map(assignment => ({
+      collegeId: assignment.collegeId ?? null,
+      departmentId: assignment.departmentId ?? null,
+      key: `${assignment.collegeId ?? "*"}|${assignment.departmentId ?? "*"}`
+    }))
+    .filter((scope, index, all) => all.findIndex(item => item.key === scope.key) === index);
+  const canViewRoleCatalog = managementScopes.length > 0;
+  const scopeLabel = (scope: { collegeId: string | null; departmentId: string | null }) =>
+    scope.departmentId ? `Department · ${scope.departmentId.slice(0, 8)}`
+      : scope.collegeId ? `College · ${scope.collegeId.slice(0, 8)}` : "University-wide";
+
+  const refreshSelectedStaff = async (staffId: string) => {
+    const [detail] = await Promise.all([adminApi.getStaff(staffId)]);
+    setSelected(detail);
+    setReload(value => value + 1);
+  };
+
+  const assignSelectedRole = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!selected || !selectedRoleCode) return;
+    const scope = managementScopes.find(item => item.key === selectedScopeKey) ?? managementScopes[0];
+    if (!scope) return;
+    setRoleActionBusy(true);
+    setRoleActionError("");
+    setRoleActionSuccess("");
+    try {
+      await adminApi.assignStaffRole(selected.staffId, {
+        roleCode: selectedRoleCode,
+        collegeId: scope.collegeId,
+        departmentId: scope.departmentId
+      });
+      await refreshSelectedStaff(selected.staffId);
+      setShowRoleForm(false);
+      setRoleActionSuccess("Role assignment saved and recorded in the security audit log.");
+    } catch (cause) {
+      setRoleActionError(cause instanceof Error ? cause.message : "STAFF_ROLE_ASSIGNMENT_FAILED");
+    } finally {
+      setRoleActionBusy(false);
+    }
+  };
+
+  const revokeSelectedRole = async (assignmentId: string, roleCode: string) => {
+    if (!selected || !window.confirm(`Revoke ${roleCode} from this staff account? This takes effect on the next authenticated request.`)) return;
+    setRoleActionBusy(true);
+    setRoleActionError("");
+    setRoleActionSuccess("");
+    try {
+      await adminApi.revokeStaffRole(selected.staffId, assignmentId);
+      await refreshSelectedStaff(selected.staffId);
+      setRoleActionSuccess("Role assignment revoked and recorded in the security audit log.");
+    } catch (cause) {
+      setRoleActionError(cause instanceof Error ? cause.message : "STAFF_ROLE_REVOCATION_FAILED");
+    } finally {
+      setRoleActionBusy(false);
+    }
+  };
 
   const viewStaff = async (staffId: string) => {
     setSelected(null); setDetailError(""); setDetailLoading(true);
@@ -74,20 +137,40 @@ export default function StaffDirectoryPanel() {
     </div>
     {detailLoading && <div className="staff-directory-empty" role="status">Loading staff account details…</div>}
     {detailError && <div className="staff-directory-error" role="alert">Unable to load account details: {detailError}</div>}
-    {selected && <section className="staff-detail-card"><header><div><strong>{selected.displayName || "Unnamed staff member"}</strong><small>{selected.email || "No email recorded"} · {selected.staffId}</small></div><button type="button" onClick={() => setSelected(null)}>Close details</button></header><div className="staff-detail-meta"><span>Account: <b>{statusLabel[selected.accountStatus]}</b></span><span>MFA: <b>{selected.mfaEnabled ? "Enabled" : "Not enrolled"}</b></span><span>Staff record: <b>{selected.isActive ? "Active" : "Inactive"}</b></span></div><h3>Role assignments visible in your scope</h3>{selected.assignments.length ? selected.assignments.map((assignment,index)=><article key={assignment.roleCode+index}><strong>{assignment.roleCode}</strong><small>College: {assignment.collegeId || "University-wide"} · Department: {assignment.departmentId || "All departments"}</small><p>{assignment.permissions.join(", ") || "No permissions listed"}</p></article>) : <p>No role assignments in your authorized scope.</p>}</section>}
+    {selected && <section className="staff-detail-card">
+      <header><div><strong>{selected.displayName || "Unnamed staff member"}</strong><small>{selected.email || "No email recorded"} · {selected.staffId}</small></div><button type="button" onClick={() => setSelected(null)}>Close details</button></header>
+      <div className="staff-detail-meta"><span>Account: <b>{statusLabel[selected.accountStatus]}</b></span><span>MFA: <b>{selected.mfaEnabled ? "Enabled" : "Not enrolled"}</b></span><span>Staff record: <b>{selected.isActive ? "Active" : "Inactive"}</b></span></div>
+      <div className="staff-detail-roles-head"><h3>Active role assignments</h3>{canViewRoleCatalog && <button type="button" disabled={roleActionBusy || roleCatalogLoading || roleCatalog.length === 0} onClick={() => { setShowRoleForm(value => !value); setRoleActionError(""); setRoleActionSuccess(""); setSelectedRoleCode(roleCatalog[0]?.roleCode ?? ""); setSelectedScopeKey(managementScopes[0]?.key ?? ""); }}>{showRoleForm ? "Close form" : "Assign role"}</button>}</div>
+      {roleActionError && <div className="staff-directory-error" role="alert">{roleActionError}</div>}
+      {roleActionSuccess && <div className="staff-role-success" role="status">{roleActionSuccess}</div>}
+      {showRoleForm && canViewRoleCatalog && <form className="staff-role-form" onSubmit={assignSelectedRole}>
+        <label>Role definition<select value={selectedRoleCode} onChange={event => setSelectedRoleCode(event.target.value)} required><option value="">Choose a role</option>{roleCatalog.map(role => <option key={role.roleCode} value={role.roleCode}>{role.name} · {role.roleCode}</option>)}</select></label>
+        <label>Assignment scope<select value={selectedScopeKey} onChange={event => setSelectedScopeKey(event.target.value)} required>{managementScopes.map(scope => <option key={scope.key} value={scope.key}>{scopeLabel(scope)}</option>)}</select></label>
+        <p>The selected role is granted only at the chosen scope. Higher-risk security and staff-administration permissions are excluded from this workflow.</p>
+        <button type="submit" disabled={roleActionBusy || !selectedRoleCode || !selectedScopeKey}>{roleActionBusy ? "Saving…" : "Confirm assignment"}</button>
+      </form>}
+      {selected.assignments.length ? selected.assignments.map((assignment,index) => {
+        const protectedRole = assignment.permissions.some(permission => ["security.admin", "staff.manage", "staff.roles.manage"].includes(permission));
+        return <article className="staff-assignment-row" key={assignment.assignmentId || assignment.roleCode+index}>
+          <div><strong>{assignment.roleCode}</strong><small>{scopeLabel(assignment)}</small><p>{assignment.permissions.join(", ") || "No permissions listed"}</p></div>
+          {canViewRoleCatalog && !protectedRole && <button type="button" className="staff-revoke-button" disabled={roleActionBusy || !assignment.assignmentId} onClick={() => void revokeSelectedRole(assignment.assignmentId, assignment.roleCode)}>Revoke</button>}
+          {protectedRole && <span className="staff-role-protected">Protected role</span>}
+        </article>;
+      }) : <p>No role assignments in your authorized scope.</p>}
+    </section>}
     {error && <div className="staff-directory-error" role="alert"><strong>Unable to load staff directory.</strong><p>{error}</p><button type="button" onClick={() => setReload(value => value + 1)}>Try again</button></div>}
     {loading ? <div className="staff-directory-empty" role="status">Loading scoped staff accounts…</div> : !error && items.length === 0 ? <div className="staff-directory-empty">No staff accounts match this search in your authorized scope.</div> : !error && <div className="staff-directory-table-wrap"><table><thead><tr><th>Staff member</th><th>Account</th><th>MFA</th><th>Assigned roles</th><th>Details</th></tr></thead><tbody>
       {items.map(item => <tr key={item.staffId}><td><strong>{item.displayName || "Unnamed staff member"}</strong><small>{item.email || "No email recorded"}</small></td><td><span className={"staff-state " + (item.accountStatus || (item.isActive ? "ACTIVE" : "DISABLED")).toLowerCase()}>{statusLabel[item.accountStatus] || (item.isActive ? "Active" : "Disabled")}</span></td><td><span className={item.mfaEnabled ? "staff-mfa enabled" : "staff-mfa missing"}>{item.mfaEnabled ? "Enabled" : "Not enrolled"}</span></td><td>{item.roles.length ? item.roles.join(", ") : "No active roles"}</td><td><button type="button" className="staff-view-button" onClick={() => void viewStaff(item.staffId)}>View</button></td></tr>)}
     </tbody></table></div>}
     {canViewRoleCatalog && <section className="staff-role-catalog" aria-labelledby="staff-role-catalog-title">
-      <header><div><span>ACCESS GOVERNANCE</span><h3 id="staff-role-catalog-title">Role catalogue</h3><p>Reference view of roles that fall within your current permission ceiling.</p></div><span className="staff-role-readonly">READ ONLY</span></header>
+      <header><div><span>ACCESS GOVERNANCE</span><h3 id="staff-role-catalog-title">Role catalogue</h3><p>Reference view of roles that fall within your current permission ceiling.</p></div><span className="staff-role-readonly">CONTROLLED ACCESS</span></header>
       {roleCatalogLoading ? <div className="staff-directory-empty" role="status">Loading role definitions…</div>
         : roleCatalogError ? <div className="staff-directory-error" role="alert">Role catalogue unavailable: {roleCatalogError}</div>
         : roleCatalog.length === 0 ? <div className="staff-directory-empty">No roles are currently eligible for display under your permission set.</div>
         : <div className="staff-role-grid">{roleCatalog.map(role => <article className="staff-role-card" key={role.roleCode}><div><strong>{role.name}</strong><code>{role.roleCode}</code></div><p>{role.description || "No description provided."}</p><div className="staff-permission-list" aria-label={`Permissions for ${role.name}`}>{role.permissions.map(permission => <span key={permission}>{permission}</span>)}</div></article>)}</div>}
-      <p className="staff-role-footnote">Role assignment and privilege changes are intentionally not available in this view. They will be enabled only after transactional authorization and audit safeguards are complete.</p>
+      <p className="staff-role-footnote">Roles are shown only when their permissions fit an authorized management scope. Assignment and revocation are separately checked by the server and recorded in the security audit log.</p>
     </section>}
     <footer className="staff-directory-footer"><span>{items.length} staff accounts on this page</span><div><button type="button" disabled={offset === 0 || loading} onClick={() => setOffset(value => Math.max(0, value - 25))}>Previous</button><button type="button" disabled={!hasMore || loading} onClick={() => setOffset(value => value + 25)}>Next</button></div></footer>
-    <p className="staff-directory-note">This first release is read-only. Account creation, role changes, suspension and recovery remain disabled until their server-side authorization, transactional audit and last-security-administrator safeguards are implemented.</p>
+    <p className="staff-directory-note">Account invitations, suspension and credential recovery remain separate workflows. Role changes are limited to existing linked staff accounts, authorized scopes and non-security administrative roles.</p>
   </section>;
 }

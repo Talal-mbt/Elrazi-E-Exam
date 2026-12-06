@@ -54,3 +54,38 @@ test("staff role catalog route requires the authenticated service and returns ca
   assert.equal(received.principal.staffId, "manager-1");
   assert.deepEqual(JSON.parse(res.body).data, [{ roleCode: "EXAM_REVIEWER", permissions: ["exam.read"] }]);
 });
+
+
+test("staff role assignment route passes verified principal, body scope and bounded request ID", async () => {
+  let received;
+  const principal = { type: "STAFF", staffId: "manager-1", assignments: [] };
+  const handler = createApiRouteHandler({
+    authenticationService: { authenticateRequest: async () => ({ principal, authLevel: "MFA", mustChangePassword: false }) },
+    attemptService: {}, studentPortalService: {}, questionService: {}, examinationService: {}, resultService: {}, identityReviewService: {},
+    staffDirectoryService: { assignRole: async input => { received = input; return { assignmentId: "assignment-1", roleCode: "EXAM_REVIEWER" }; } }
+  });
+  const body = JSON.stringify({ roleCode: "EXAM_REVIEWER", collegeId: null, departmentId: null });
+  const req = Object.assign(Readable.from([Buffer.from(body)]), { method: "POST", url: "/v1/admin/staff/11111111-1111-4111-8111-111111111111/roles", headers: { cookie: "elrazi_session=valid", "x-request-id": "request-1" } });
+  const res = response();
+  await handler(req, res);
+  assert.equal(res.status, 200);
+  assert.equal(received.principal.staffId, "manager-1");
+  assert.equal(received.roleCode, "EXAM_REVIEWER");
+  assert.equal(received.requestId, "request-1");
+});
+
+test("staff role revocation route is a protected authenticated DELETE operation", async () => {
+  let received;
+  const principal = { type: "STAFF", staffId: "manager-1", assignments: [] };
+  const handler = createApiRouteHandler({
+    authenticationService: { authenticateRequest: async () => ({ principal, authLevel: "MFA", mustChangePassword: false }) },
+    attemptService: {}, studentPortalService: {}, questionService: {}, examinationService: {}, resultService: {}, identityReviewService: {},
+    staffDirectoryService: { revokeRole: async input => { received = input; return { revoked: true }; } }
+  });
+  const req = Object.assign(Readable.from([Buffer.from("{}")]), { method: "DELETE", url: "/v1/admin/staff/11111111-1111-4111-8111-111111111111/roles/22222222-2222-4222-8222-222222222222", headers: { cookie: "elrazi_session=valid" } });
+  const res = response();
+  await handler(req, res);
+  assert.equal(res.status, 200);
+  assert.equal(received.targetStaffId, "11111111-1111-4111-8111-111111111111");
+  assert.equal(received.assignmentId, "22222222-2222-4222-8222-222222222222");
+});
