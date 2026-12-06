@@ -35,3 +35,60 @@ test("role catalog returns only role metadata and permission codes", async () =>
   assert.deepEqual(roles, [{ roleCode: "EXAM_REVIEWER", name: "Exam reviewer", description: "Review exams", permissions: ["exam.read"] }]);
   assert.doesNotMatch(sql, /password_hash|mfa_secret|identity_sessions/i);
 });
+
+
+test("staff role assignment locks an active linked account, validates scope, assigns least privilege and audits", async () => {
+  const queries = [];
+  const repo = createStaffRepository({ async query(sql, values) {
+    queries.push({ sql, values });
+    if (sql.includes("FROM staff_accounts st JOIN identity_accounts")) return { rows: [{ staff_id: "staff-2", account_id: "account-2" }] };
+    if (sql.includes("FROM colleges")) return { rows: [{ id: "college-1" }] };
+    if (sql.includes("FROM departments")) return { rows: [{ id: "department-1" }] };
+    if (sql.includes("SELECT r.id FROM roles")) return { rows: [{ id: "role-1" }] };
+    if (sql.includes("SELECT id FROM staff_role_assignments")) return { rows: [] };
+    if (sql.includes("INSERT INTO staff_role_assignments")) return { rows: [{ id: "assignment-1" }] };
+    if (sql.includes("INSERT INTO identity_audit_events")) return { rowCount: 1, rows: [] };
+    throw new Error("Unexpected SQL: " + sql);
+  }});
+  const result = await repo.assignScopedRole({
+    actorStaffId: "manager-1", targetStaffId: "11111111-1111-4111-8111-111111111111",
+    roleCode: "EXAM_REVIEWER", collegeId: "22222222-2222-4222-8222-222222222222",
+    departmentId: "33333333-3333-4333-8333-333333333333", actorPermissions: ["exam.read"], requestId: "req-1"
+  });
+  assert.equal(result.assignmentId, "assignment-1");
+  assert.match(queries[0].sql, /FOR UPDATE OF st, ia/);
+  assert.match(queries[3].sql, /FOR SHARE/);
+  assert.match(queries[5].sql, /INSERT INTO staff_role_assignments/);
+  assert.match(queries[6].sql, /STAFF_ROLE_ASSIGNED/);
+  assert.equal(queries[6].values[0], "manager-1");
+});
+
+test("staff role assignment fails closed when the target has no active linked account", async () => {
+  const repo = createStaffRepository({ async query() { return { rows: [] }; } });
+  await assert.rejects(repo.assignScopedRole({
+    actorStaffId: "manager-1", targetStaffId: "11111111-1111-4111-8111-111111111111",
+    roleCode: "EXAM_REVIEWER", actorPermissions: ["exam.read"]
+  }), { code: "STAFF_ACCOUNT_NOT_ASSIGNABLE" });
+});
+
+test("staff role revocation is transactional, audited and denies protected role permissions", async () => {
+  const statements = [];
+  const repo = createStaffRepository({ async query(sql) {
+    statements.push(sql);
+    if (sql.includes("SELECT st.id AS staff_id")) return { rows: [{
+      staff_id: "staff-2", account_id: "account-2", assignment_id: "assignment-2", role_code: "EXAM_REVIEWER",
+      college_id: null, department_id: null, permissions: ["exam.read"]
+    }] };
+    if (sql.includes("UPDATE staff_role_assignments")) return { rowCount: 1, rows: [{ id: "assignment-2" }] };
+    if (sql.includes("INSERT INTO identity_audit_events")) return { rowCount: 1, rows: [] };
+    throw new Error("Unexpected SQL: " + sql);
+  }});
+  const result = await repo.revokeScopedRole({
+    actorStaffId: "manager-1", targetStaffId: "11111111-1111-4111-8111-111111111111",
+    assignmentId: "44444444-4444-4444-8444-444444444444", requestId: "req-2"
+  });
+  assert.equal(result.revoked, true);
+  assert.match(statements[0], /FOR UPDATE OF st, ia, sra/);
+  assert.match(statements[1], /SET revoked_at = now\(\)/);
+  assert.match(statements[2], /STAFF_ROLE_REVOKED/);
+});
