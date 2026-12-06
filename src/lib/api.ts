@@ -170,7 +170,10 @@ export const studentApi = {
 
 export type AdminCourseOffering = { course_offering_id: string; course_id: string; course_code: string; course_name_ar: string; course_name_en: string; academic_year_level: number | null; semester_code: string; semester_name: string; academic_year: string; cohort_code: string; cohort_name: string; department_name_ar: string; department_name_en: string; college_name_ar: string; college_name_en: string };
 
+export type IdentityReviewCase = { caseId: string; studentNumber: string | null; status: "PENDING" | "IN_REVIEW" | "NEEDS_RESUBMISSION"; submittedAt: string };
+
 export const adminApi = {
+  listIdentityCases: (page = 0) => request<{ items: IdentityReviewCase[]; limit: number; offset: number; hasMore: boolean }>(`/v1/admin/identity-cases?limit=25&offset=${Math.max(0, page) * 25}`),
   listCourseOfferings: () => request<AdminCourseOffering[]>("/v1/admin/course-offerings"),
   listExaminations: (courseOfferingId: string) => request<Array<{ id: string; title: string; status: string; opens_at: string | null; closes_at: string | null; duration_seconds: number; question_count: number; max_attempts: number; selection_mode: string; created_at: string; course_name: string }>>(`/v1/admin/course-offerings/${encodeURIComponent(courseOfferingId)}/examinations`),
   listQuestions: (courseId: string, page = 0) =>
