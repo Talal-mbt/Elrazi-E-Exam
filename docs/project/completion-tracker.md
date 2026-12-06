@@ -1,7 +1,7 @@
 # Elrazi E-Exam — Completion Tracker
 
 Last reviewed: 2026-12-06
-Baseline: `main` after merged delivery phases 1–7; phase 8 staff directory is in review
+Baseline: `main` after merged delivery phases 1–12 (including staff identity bootstrap, scoped staff directory and mandatory MFA enrollment)
 
 This tracker records implementation evidence, not aspirations. A phase is not complete until code, automated checks and the required deployment verification exist.
 
@@ -10,7 +10,11 @@ This tracker records implementation evidence, not aspirations. A phase is not co
 This is an examination platform. Academic data is limited to identity linkage and exam eligibility/grouping (Human Medicine, five years, two semesters/year; internship is outside the university). Do not build a general-purpose SIS/ERP. Remaining academic details and official course lists will be entered later through authorized system configuration.
 
 
-## Latest delivery evidence — 2026-12-05
+## Latest delivery evidence — 2026-12-06
+
+- [x] Phase 12 merged as PR #27: restricted staff MFA enrollment sessions, KMS-encrypted pending TOTP secret, short-lived hashed challenge, one-time recovery codes, atomic promotion to MFA, audit events, API routes and enrollment UI.
+- [x] CI run [47618505569](https://github.com/Talal-mbt/Elrazi-E-Exam/actions/runs/47618505569) passed typecheck, unit/API tests, frontend build, GitHub Pages build verification, PostgreSQL migrations, synthetic seed, 12,000-student database checks and actor-scoped RLS integration.
+- [ ] Production KMS keys, live university database, protected hosting, account provisioning from verified records, full staff management UI, recovery-code rotation/self-service recovery and real load testing remain deployment/acceptance tasks.
 
 - [x] Added exam-setup controls for administrator-configured attempt limits (1–10) and independent question/option order randomization; server validation tests cover the selected policy values.
 
@@ -51,7 +55,8 @@ This is an examination platform. Academic data is limited to identity linkage an
 - [x] Verify CI for the security-header changes: web checks and synthetic 12,000-student PostgreSQL migration/seed checks passed at run 371 (commit `65fd72a`).
 - [x] Select first-party Elrazi local identity accounts as the active authentication path; OIDC verifier utilities are not used by the current composition. Production account provisioning remains gated.
 - [x] Enforce administrator TOTP MFA at the local authentication boundary; reject un-enrolled staff accounts, replayed TOTP steps and reused recovery codes.
-- [ ] Implement staff TOTP enrollment, encrypted secret confirmation, recovery-code generation/rotation and self-service recovery workflow.
+- [x] Implement mandatory staff TOTP enrollment with a restricted pre-MFA session, KMS-encrypted pending secret, time-limited hashed challenge, server-side OTP verification, atomic MFA activation, one-time recovery-code generation, and audit events. Enrollment UI and API are merged in PR #27; CI run 47618505569 passed.
+- [ ] Implement recovery-code rotation, lost-device recovery, and self-service MFA reset with secure re-authentication and administrative audit controls.
 - [x] Implement opaque revocable cookie sessions with CSRF validation, idle/absolute expiry and password-change revocation; complete restricted-role PostgreSQL integration tests.
 - [x] Add exact API Host and browser Origin allowlists, plus Fetch Metadata cross-site write rejection. Production requires `API_ALLOWED_HOSTS` and `API_ALLOWED_ORIGINS`; CI run 472 passed web and PostgreSQL checks.
 - [x] Document the least-privilege PostgreSQL role model, table classification, and staged RLS rollout gates in `docs/security/postgresql-rls-rollout.md`.
