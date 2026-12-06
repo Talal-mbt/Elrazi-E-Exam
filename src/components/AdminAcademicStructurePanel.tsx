@@ -28,7 +28,7 @@ export default function AdminAcademicStructurePanel() {
     return items.filter((item) => [
       item.college_name_ar, item.college_name_en, item.department_name_ar, item.department_name_en,
       item.course_code, item.course_name_ar, item.course_name_en, item.academic_year,
-      item.semester_name, item.cohort_code, item.cohort_name, item.programme_name
+      item.semester_name, item.cohort_code, item.cohort_name
     ].filter(Boolean).join(" ").toLowerCase().includes(term));
   }, [items, search]);
 
