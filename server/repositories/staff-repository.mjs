@@ -143,6 +143,24 @@ export function createStaffRepository(pool) {
         })),
         hasMore: offset + (result.rows?.length ?? 0) < total
       };
+    },
+
+    /** Role catalog is metadata only; grant operations are deliberately separate. */
+    async listRoleCatalog() {
+      const result = await pool.query(`
+        SELECT r.code, r.name, r.description,
+          COALESCE(jsonb_agg(p.code ORDER BY p.code)
+            FILTER (WHERE p.code IS NOT NULL), '[]'::jsonb) AS permissions
+        FROM roles r
+        LEFT JOIN role_permissions rp ON rp.role_id = r.id
+        LEFT JOIN permissions p ON p.id = rp.permission_id
+        GROUP BY r.id, r.code, r.name, r.description
+        ORDER BY r.code ASC
+      `);
+      return (result.rows ?? []).map((row) => ({
+        roleCode: row.code, name: row.name, description: row.description,
+        permissions: Array.isArray(row.permissions) ? row.permissions : []
+      }));
     }
   });
 }

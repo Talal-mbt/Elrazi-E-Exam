@@ -22,3 +22,16 @@ test("staff directory repository rejects empty scopes and unsafe pagination", as
   await assert.rejects(repo.listScopedStaff({ scopes: [] }), /Invalid scoped staff directory query/);
   await assert.rejects(repo.listScopedStaff({ scopes: [{ collegeId: null, departmentId: null }], limit: 1000 }), /Invalid scoped staff directory query/);
 });
+
+
+test("role catalog returns only role metadata and permission codes", async () => {
+  let sql = "";
+  const repo = createStaffRepository({ async query(statement) {
+    sql = statement;
+    return { rows: [{ code: "EXAM_REVIEWER", name: "Exam reviewer", description: "Review exams", permissions: ["exam.read"] }] };
+  }});
+  const roles = await repo.listRoleCatalog();
+  assert.match(sql, /FROM roles/);
+  assert.deepEqual(roles, [{ roleCode: "EXAM_REVIEWER", name: "Exam reviewer", description: "Review exams", permissions: ["exam.read"] }]);
+  assert.doesNotMatch(sql, /password_hash|mfa_secret|identity_sessions/i);
+});
