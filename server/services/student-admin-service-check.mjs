@@ -43,3 +43,30 @@ test("student directory validates filters and pagination", async () => {
   await assert.rejects(service.list({ principal, status: "UNKNOWN" }), { code: "INVALID_STUDENT_DIRECTORY_QUERY" });
   await assert.rejects(service.list({ principal, offset: -1 }), { code: "INVALID_STUDENT_DIRECTORY_QUERY" });
 });
+
+test("student detail service requires scoped student.read and strips internal scope", async () => {
+  const service = createStudentAdminService({ studentRepository: {
+    async listScopedStudents() { return { items: [], hasMore: false }; },
+    async getScopedStudentRecord(input) {
+      assert.equal(input.staffId, "staff-1");
+      return { studentId: "student-1", studentNumber: "ELZ-1001",
+        collegeId: "college-1", departmentId: "department-1",
+        registrations: [], events: [] };
+    }
+  }});
+  const record = await service.getRecord({ principal,
+    studentId: "00000000-0000-0000-0000-000000000001" });
+  assert.equal(record.studentNumber, "ELZ-1001");
+  assert.equal("collegeId" in record, false);
+  await assert.rejects(service.getRecord({ principal: { ...principal, assignments: [] },
+    studentId: "00000000-0000-0000-0000-000000000001" }), { code: "FORBIDDEN" });
+});
+
+test("student detail service rejects malformed identifiers and anonymous callers", async () => {
+  const service = createStudentAdminService({ studentRepository: {
+    async listScopedStudents() { return { items: [], hasMore: false }; },
+    async getScopedStudentRecord() { throw new Error("must not query"); }
+  }});
+  await assert.rejects(service.getRecord({ principal: null, studentId: "bad" }), { code: "AUTHENTICATION_REQUIRED" });
+  await assert.rejects(service.getRecord({ principal, studentId: "bad" }), { code: "INVALID_STUDENT_ID" });
+});
