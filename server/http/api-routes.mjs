@@ -71,6 +71,7 @@ export function createApiRouteHandler({ authenticationService, attemptService, s
       { method: "GET", regex: /^\/v1\/admin\/students$/, key: "admin-students" },
       { method: "GET", regex: /^\/v1\/admin\/staff$/, key: "admin-staff-directory" },
       { method: "GET", regex: /^\/v1\/admin\/staff\/roles$/, key: "admin-staff-role-catalog" },
+      { method: "POST", regex: /^\\/v1\\/admin\\/staff\\/([0-9a-f-]{36})\\/invite$/i, key: "admin-staff-invite" },
       { method: "POST", regex: /^\/v1\/admin\/staff\/([0-9a-f-]{36})\/roles$/i, key: "admin-staff-role-assign" },
       { method: "DELETE", regex: /^\/v1\/admin\/staff\/([0-9a-f-]{36})\/roles\/([0-9a-f-]{36})$/i, key: "admin-staff-role-revoke" },
       { method: "GET", regex: /^\/v1\/admin\/staff\/([0-9a-f-]{36})$/i, key: "admin-staff-detail" },
