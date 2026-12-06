@@ -1,0 +1,32 @@
+.student-directory{color:#1d3048}
+.student-directory-header{display:flex;justify-content:space-between;align-items:flex-start;gap:18px;margin-bottom:18px}
+.student-directory-header>div>span{font-size:10px;font-weight:850;letter-spacing:.14em;color:#64748b}
+.student-directory-header h2{font-size:23px;margin:6px 0;color:#17365a}
+.student-directory-header p{font-size:13px;color:#64748b;line-height:1.6;margin:0;max-width:720px}
+.student-directory button{border:1px solid #d6e0eb;border-radius:9px;padding:10px 14px;background:#fff;color:#24476e;font-weight:800;cursor:pointer}
+.student-directory button:disabled{opacity:.5;cursor:wait}
+.student-directory-privacy{padding:14px 16px;border:1px solid #d8e5f0;background:#f4f8fc;border-radius:12px;margin-bottom:16px}
+.student-directory-privacy strong{font-size:13px;color:#173f68}
+.student-directory-privacy p{font-size:12px;line-height:1.55;color:#52677e;margin:5px 0 0}
+.student-directory-filters{display:flex;align-items:end;gap:12px;flex-wrap:wrap;margin:14px 0}
+.student-directory-filters form{display:flex;gap:8px;flex:1 1 380px}
+.student-directory-filters input,.student-directory-filters select{border:1px solid #d6e0eb;border-radius:8px;padding:11px 12px;background:#fff;color:#1d3048;min-width:0;font:inherit}
+.student-directory-filters form input{flex:1}
+.student-directory-filters label{display:grid;gap:5px;font-size:11px;font-weight:800;color:#596b80}
+.student-directory-filters select{min-width:155px}
+.student-directory button.student-directory-clear{background:#f7f9fc;color:#52677e}
+.student-directory-error{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:16px;border:1px solid #efc8c8;background:#fff7f7;border-radius:12px;color:#8e3030;overflow-wrap:anywhere}
+.student-directory-table-wrap{overflow:auto;background:#fff;border:1px solid #dce5ee;border-radius:13px}
+.student-directory table{width:100%;border-collapse:collapse;white-space:nowrap;font-size:12px}
+.student-directory th,.student-directory td{padding:13px 15px;border-bottom:1px solid #edf1f5;text-align:left}
+.student-directory th{background:#f7f9fc;color:#64748b;font-size:10px;letter-spacing:.06em}
+.student-directory td strong{color:#1c4775}
+.student-directory td small{display:block;margin-top:4px;color:#718096;font-size:10px}
+.student-directory-empty{text-align:center!important;padding:34px!important;color:#64748b}
+.student-directory-status{display:inline-flex;border-radius:20px;padding:5px 9px;background:#eef3f8;color:#52677e;font-size:10px;font-weight:850}
+.student-directory-status.active{background:#e9f6ef;color:#176044}
+.student-directory-status.suspended,.student-directory-status.withdrawn{background:#fff0f0;color:#963b3b}
+.student-directory-status.pending{background:#fff4df;color:#8c5b14}
+.student-directory-pagination{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:16px;color:#64748b;font-size:12px}
+.student-directory-pagination>div{display:flex;gap:8px}
+@media(max-width:650px){.student-directory-header{flex-direction:column}.student-directory-header>button{width:100%}.student-directory-filters{align-items:stretch;flex-direction:column}.student-directory-filters form{flex:auto}.student-directory-filters form button,.student-directory-filters label,.student-directory-filters select,.student-directory-clear{width:100%}.student-directory-error{align-items:stretch;flex-direction:column}.student-directory-pagination{align-items:stretch;flex-direction:column}.student-directory-pagination>div button{flex:1}}
