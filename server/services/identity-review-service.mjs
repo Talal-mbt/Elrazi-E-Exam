@@ -4,7 +4,8 @@ import { requirePermissions } from "../domain/rbac.mjs";
 export function createIdentityReviewService({ identityRepository }) {
   if (!identityRepository ||
       typeof identityRepository.decideCase !== "function" ||
-      typeof identityRepository.getCaseScope !== "function") {
+      typeof identityRepository.getCaseScope !== "function" ||
+      typeof identityRepository.listReviewQueue !== "function") {
     throw new TypeError("identityRepository must provide trusted case scope and decision methods.");
   }
   return {
