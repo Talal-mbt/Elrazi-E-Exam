@@ -347,7 +347,10 @@ export function createStaffRepository(pool) {
           (requestId !== null && (typeof requestId !== "string" || requestId.length > 128))) {
         throw new TypeError("Invalid staff account access command.");
       }
-      await pool.query("SELECT pg_advisory_xact_lock($1, $2)", [1784621123, 29029]);
+      if (action === "DISABLE" && actorStaffId === targetStaffId) {
+        throw Object.assign(new Error("SELF_STAFF_ACCOUNT_DISABLE_NOT_ALLOWED"), { code: "SELF_STAFF_ACCOUNT_DISABLE_NOT_ALLOWED" });
+      }
+      await pool.query("SELECT pg_advisory_xact_lock($1::integer, $2::integer)", [1784621123, 29029]);
       const locked = await pool.query(`
         SELECT st.id AS staff_id, ia.id AS account_id, ia.status AS account_status,
           ia.mfa_enabled, ia.locked_until,
