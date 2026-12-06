@@ -57,9 +57,8 @@ try {
     [managerStaffId, rootRole.rows[0].id]
   );
 
-  const repository = createStaffRepository(context.pool);
   const service = createStaffDirectoryService({
-    staffRepository: repository,
+    staffRepository: createStaffRepository(context.pool),
     passwordHasher: { async hash(value) {
       assert.equal(value, temporaryPassword);
       return "$argon2id$integration-provisioned-account";
