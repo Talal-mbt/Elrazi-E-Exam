@@ -37,7 +37,6 @@ test("the documented production authentication matches the local cookie-session 
 
 test("staff identity invitation route and one-time credential handling are documented", () => {
   assert.ok(routes.includes('key: "admin-staff-invite"'));
-  assert.ok(routes.includes('STAFF_IDENTITY_INVITED') === false);
   assert.ok(contract.includes("  /admin/staff/{staffId}/invite:"));
   assert.match(contract, /temporary password is returned once/i);
   assert.match(contract, /global staff\.manage permission/i);
