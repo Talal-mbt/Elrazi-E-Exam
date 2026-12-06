@@ -180,7 +180,10 @@ export type AdminCourseOffering = { course_offering_id: string; course_id: strin
 
 export type AdminStudentRecord = { studentId: string; studentNumber: string; academicStatus: string; academicYearLevel: number | null; cohortCode: string | null; cohortName: string | null; programmeName: string | null; departmentName: string | null; collegeName: string | null };
 
-export type AdminStudentDetail = AdminStudentRecord & {\n  cohortId: string | null;\n  programmeDurationYears: number | null;\n  canManage: boolean;
+export type AdminStudentDetail = AdminStudentRecord & {
+  cohortId: string | null;
+  programmeDurationYears: number | null;
+  canManage: boolean;
   admittedOn: string | null;
   registrationMethod: string;
   identityStatus: string;
