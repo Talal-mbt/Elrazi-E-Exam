@@ -288,7 +288,7 @@ export function createIdentityAccountRepository(pool) {
         linkedRecordActive: row.account_type === "STUDENT" ? row.academic_status !== "WITHDRAWN" : row.staff_is_active === true,
         principal: row.account_type === "STUDENT"
           ? { type: "STUDENT", studentId: row.student_id, studentNumber: row.student_number }
-          : { type: "STAFF", staffId: row.staff_id, displayName: row.display_name, mfaRequired: true, assignments: row.assignments ?? [] }
+          : { type: "STAFF", staffId: row.staff_id, displayName: row.display_name, mfaRequired: true, assignments: row.auth_level === "ENROLLMENT" ? [] : (row.assignments ?? []) }
       };
     },
 
