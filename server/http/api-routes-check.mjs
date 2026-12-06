@@ -285,3 +285,27 @@ test("local session endpoint returns identity state without exposing session cre
   assert.equal(response.body.includes(sessionToken), false);
   assert.equal(response.headers["set-cookie"].length, 2);
 });
+
+
+test("identity review queue endpoint delegates scoped pagination to the authorized service", async () => {
+  let received;
+  const handler = createApiRouteHandler({
+    authenticationService: { authenticateAuthorizationHeader: async () => ({ type: "STAFF", staffId: "staff-queue", assignments: [] }) },
+    attemptService: {}, studentPortalService: {}, questionService: {}, examinationService: {}, resultService: {},
+    identityReviewService: {
+      listCases: async (input) => { received = input; return { items: [], limit: input.limit, offset: input.offset, hasMore: false }; },
+      decide: async () => ({})
+    }
+  });
+  const req = Object.assign(Readable.from([]), {
+    method: "GET", url: "/v1/admin/identity-cases?limit=10&offset=20",
+    headers: { authorization: "Bearer reviewer" }
+  });
+  const response = res();
+  await handler(req, response);
+  assert.equal(response.status, 200);
+  assert.equal(received.principal.staffId, "staff-queue");
+  assert.equal(received.limit, 10);
+  assert.equal(received.offset, 20);
+  assert.deepEqual(JSON.parse(response.body).data.items, []);
+});

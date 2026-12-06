@@ -27,7 +27,7 @@ const statusFor = (code) => ({
   STUDENT_AUTHENTICATION_REQUIRED: 401, FORBIDDEN: 403,
   COURSE_NOT_FOUND: 404, QUESTION_NOT_FOUND: 404, EXAM_NOT_FOUND: 404,
   COURSE_OFFERING_NOT_FOUND: 404, STUDENT_NOT_FOUND: 404,
-  INVALID_JSON: 400, PAYLOAD_TOO_LARGE: 413,
+  INVALID_JSON: 400, INVALID_PAGINATION: 400, PAYLOAD_TOO_LARGE: 413,
   QUESTION_NOT_SUBMITTABLE: 409, QUESTION_NOT_REVIEWABLE: 409,
   QUESTION_NOT_EDITABLE: 409, QUESTION_DUPLICATE: 409, QUESTION_ALREADY_RETIRED: 409,
   SELF_APPROVAL_NOT_ALLOWED: 409, INVALID_QUESTION_DRAFT: 422,
@@ -67,6 +67,7 @@ export function createApiRouteHandler({ authenticationService, attemptService, s
       { method: "POST", regex: /^\/v1\/admin\/examinations$/, key: "exam-create" },
       { method: "POST", regex: /^\/v1\/admin\/examinations\/([0-9a-f-]{36})\/activate$/i, key: "exam-activate" },
       { method: "GET", regex: /^\/v1\/admin\/examinations\/([0-9a-f-]{36})\/results$/i, key: "admin-results" },
+      { method: "GET", regex: /^\/v1\/admin\/identity-cases$/, key: "identity-queue" },
       { method: "POST", regex: /^\/v1\/admin\/identity-cases\/([0-9a-f-]{36})\/decision$/i, key: "identity-decision" }
     ].map(x => ({ ...x, match: path.match(x.regex) })).find(x => x.match);
     if (!route) return false;
@@ -165,6 +166,7 @@ export function createApiRouteHandler({ authenticationService, attemptService, s
         case "exam-create": result = await examinationService.create({ principal, draft: data }); break;
         case "exam-activate": result = await examinationService.activate({ principal, examinationId: route.match[1] }); break;
         case "admin-results": result = await resultService.adminResults({ principal, examinationId: route.match[1] }); break;
+        case "identity-queue": result = await identityReviewService.listCases({ principal, limit: Math.min(100, Math.max(1, Number(url.searchParams.get("limit") ?? 25) || 25)), offset: Math.max(0, Number(url.searchParams.get("offset") ?? 0) || 0) }); break;
         case "identity-decision": result = await identityReviewService.decide({ principal, caseId: route.match[1], expectedStatus: data.expectedStatus, nextStatus: data.nextStatus, studentId: data.studentId, reason: data.reason }); break;
       }
       return result;

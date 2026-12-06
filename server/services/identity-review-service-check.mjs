@@ -9,6 +9,7 @@ const principal = {
 function makeRepository(scope) {
   return {
     async getCaseScope() { return scope; },
+    async listReviewQueue() { return { items: [], limit: 25, offset: 0, hasMore: false }; },
     async decideCase(value) { return { status: value.nextStatus, reviewerId: value.reviewerId }; }
   };
 }
@@ -38,4 +39,31 @@ test("unlinked identity cases require a university-wide review assignment", asyn
   await assert.rejects(service.decide({
     principal, caseId: "unlinked", expectedStatus: "IN_REVIEW", nextStatus: "APPROVED"
   }), { code: "FORBIDDEN" });
+});
+
+
+test("identity review queue filters cases by active reviewer scope and exposes safe fields", async () => {
+  const service = createIdentityReviewService({ identityRepository: {
+    async getCaseScope() { return null; },
+    async decideCase() { throw new Error("not used"); },
+    async listReviewQueue() {
+      return { limit: 25, offset: 0, hasMore: true, items: [
+        { caseId: "case-1", studentNumber: "ELZ-001", status: "PENDING", submittedAt: "2026-12-01", collegeId: "college-1", departmentId: null },
+        { caseId: "case-2", studentNumber: "ELZ-002", status: "PENDING", submittedAt: "2026-12-02", collegeId: "college-2", departmentId: null }
+      ] };
+    }
+  }});
+  const result = await service.listCases({ principal, limit: 25, offset: 0 });
+  assert.deepEqual(result.items.map(item => item.caseId), ["case-1"]);
+  assert.equal(result.hasMore, true);
+  assert.equal("collegeId" in result.items[0], false);
+});
+
+test("identity review queue rejects unauthorized and invalid pagination requests", async () => {
+  const service = createIdentityReviewService({ identityRepository: {
+    async getCaseScope() { return null; }, async decideCase() {},
+    async listReviewQueue() { return { items: [], limit: 25, offset: 0, hasMore: false }; }
+  }});
+  await assert.rejects(service.listCases({ principal: null }), { code: "AUTHENTICATION_REQUIRED" });
+  await assert.rejects(service.listCases({ principal, limit: 0 }), { code: "INVALID_PAGINATION" });
 });

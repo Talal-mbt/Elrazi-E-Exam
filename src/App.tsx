@@ -3,6 +3,7 @@ import StudentPortalPreview from "./preview/StudentPortalPreview";
 import ExamPreview from "./preview/ExamPreview";
 import { Logo, PreviewNotice, Status } from "./preview/PreviewPrimitives";
 import AdminOperationsPanel from "./components/AdminOperationsPanel";
+import AdminIdentityReviewPanel from "./components/AdminIdentityReviewPanel";
 import StudentOperationsPortal from "./components/StudentOperationsPortal";
 import { authApi, clearApiAccessToken, getApiSession, hasApiAccessToken, type AuthSession } from "./lib/api";
 import SignInPage from "./components/SignInPage";
@@ -176,10 +177,11 @@ export default function App() {
       <aside className="side-nav"><div className="side-brand"><Logo compact/><span>EXAMINATION OPERATIONS</span></div><div className="nav-caption">CONTROL CENTER</div>{menu.map(item => <button key={item.section} className={adminSection === item.section ? "selected" : ""} onClick={() => navigateAdminSection(item.section)}><span>{item.icon}</span>{item.section}</button>)}<div className="side-foot">ELRAZI E-EXAM PLATFORM<br/>Authenticated workspace</div></aside>
       <section className="workspace-content">
         <div className="page-heading"><div><div className="eyebrow">ELRAZI CONTROL CENTER / {adminSection.toUpperCase()}</div><h1>{adminSection}</h1><p>{sectionDescription(adminSection)}</p></div></div>
+        {adminSection === "Identity Review" && <AdminIdentityReviewPanel />}
         {adminSection === "Question Bank" && <AdminOperationsPanel mode="questions" />}
         {adminSection === "Examinations" && <AdminOperationsPanel mode="exams" />}
         {adminSection === "Results Review" && <AdminOperationsPanel mode="results" />}
-        {!["Question Bank", "Examinations", "Results Review"].includes(adminSection) && <section className="panel"><div className="panel-toolbar"><div><h2>{adminSection}</h2><p>This module is not connected to the production API yet. Demo records are intentionally hidden in authenticated sessions.</p></div></div><div className="identity-warning">No mock data is shown here. This section will become available after its server-side services, scoped permissions and audit events are implemented and tested.</div></section>}
+        {!["Identity Review", "Question Bank", "Examinations", "Results Review"].includes(adminSection) && <section className="panel"><div className="panel-toolbar"><div><h2>{adminSection}</h2><p>This module is not connected to the production API yet. Demo records are intentionally hidden in authenticated sessions.</p></div></div><div className="identity-warning">No mock data is shown here. This section will become available after its server-side services, scoped permissions and audit events are implemented and tested.</div></section>}
       </section>
     </div>
   </main>;
