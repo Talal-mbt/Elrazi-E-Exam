@@ -102,3 +102,79 @@ test("student detail repository rejects malformed identifiers without querying",
   const repository = createStudentRepository({ async query() { throw new Error("must not query"); } });
   await assert.rejects(repository.getScopedStudentRecord({ staffId: "staff-1", studentId: "not-a-uuid" }), /Invalid scoped student record identifiers/);
 });
+
+function lifecyclePool({ currentStatus = "ACTIVE", currentYear = 2, identityVerified = "2024-09-01", progress = { required: 3, completed: 3 }, outstanding = 0 } = {}) {
+  const calls = [];
+  const client = {
+    async query(sql, params = []) {
+      const text = String(sql); calls.push({ sql: text, params });
+      if (text.includes("SELECT s.id, s.student_number")) return { rows: [{
+        id: "00000000-0000-0000-0000-000000000001", student_number: "ELZ-1001",
+        academic_status: currentStatus, current_academic_year: currentYear,
+        cohort_id: "00000000-0000-0000-0000-000000000002",
+        identity_verified_at: identityVerified, programme_id: "programme-1",
+        curriculum_id: "curriculum-1", duration_years: 5,
+        college_id: "college-1", department_id: "department-1"
+      }] };
+      if (text.includes("SELECT COUNT(*)::integer AS required")) return { rows: [progress] };
+      if (text.includes("SELECT COUNT(*)::integer AS total")) return { rows: [{ total: outstanding }] };
+      if (text.includes("INSERT INTO student_academic_events")) return { rows: [{
+        id: "event-1", event_type: params[1], effective_on: params[2],
+        previous_year_level: params[5], new_year_level: params[6],
+        previous_status: params[7], new_status: params[8],
+        reason_code: params[9], recorded_at: "2026-12-06T00:00:00Z"
+      }] };
+      return { rows: [] };
+    },
+    release() {}
+  };
+  return { calls, pool: { query: client.query.bind(client), connect: async () => client } };
+}
+
+test("student freeze is transactional, updates status and records an immutable lifecycle event", async () => {
+  const fake = lifecyclePool();
+  const repository = createStudentRepository(fake.pool);
+  const result = await repository.applyLifecycleEvent({
+    staffId: "staff-1", studentId: "00000000-0000-0000-0000-000000000001",
+    eventType: "FROZEN", effectiveOn: "2026-12-06",
+    reasonCode: "APPROVED_LEAVE", reason: "Approved leave of absence"
+  });
+  assert.equal(result.academicStatus, "SUSPENDED");
+  assert.ok(fake.calls.some(call => call.sql.includes("UPDATE students") && call.params[1] === "SUSPENDED"));
+  assert.ok(fake.calls.some(call => call.sql.includes("INSERT INTO student_academic_events")));
+  assert.ok(fake.calls.some(call => call.sql.includes("STUDENT_LIFECYCLE_EVENT_RECORDED")));
+  assert.ok(fake.calls.some(call => call.sql === "COMMIT"));
+});
+
+test("student promotion requires all core courses in the current year to be completed", async () => {
+  const fake = lifecyclePool({ progress: { required: 3, completed: 3 } });
+  const repository = createStudentRepository(fake.pool);
+  const result = await repository.applyLifecycleEvent({
+    staffId: "staff-1", studentId: "00000000-0000-0000-0000-000000000001",
+    eventType: "PROMOTED", effectiveOn: "2026-12-06",
+    reasonCode: "YEAR_COMPLETED", reason: "All core course requirements completed"
+  });
+  assert.equal(result.academicYearLevel, 3);
+  assert.ok(fake.calls.some(call => call.sql.includes("courses course")));
+});
+
+test("student promotion is rejected when curriculum requirements are incomplete", async () => {
+  const fake = lifecyclePool({ progress: { required: 3, completed: 2 } });
+  const repository = createStudentRepository(fake.pool);
+  await assert.rejects(repository.applyLifecycleEvent({
+    staffId: "staff-1", studentId: "00000000-0000-0000-0000-000000000001",
+    eventType: "PROMOTED", effectiveOn: "2026-12-06",
+    reasonCode: "YEAR_COMPLETED", reason: "Attempted promotion with incomplete courses"
+  }), { code: "CURRICULUM_REQUIREMENTS_INCOMPLETE" });
+  assert.ok(fake.calls.some(call => call.sql === "ROLLBACK"));
+});
+
+test("student admission is blocked until identity verification is complete", async () => {
+  const fake = lifecyclePool({ currentStatus: "PENDING", currentYear: null, identityVerified: null });
+  const repository = createStudentRepository(fake.pool);
+  await assert.rejects(repository.applyLifecycleEvent({
+    staffId: "staff-1", studentId: "00000000-0000-0000-0000-000000000001",
+    eventType: "ADMITTED", effectiveOn: "2026-12-06",
+    reasonCode: "ADMISSION_APPROVED", reason: "Admission committee approval"
+  }), { code: "STUDENT_ADMISSION_REQUIREMENTS_NOT_MET" });
+});
