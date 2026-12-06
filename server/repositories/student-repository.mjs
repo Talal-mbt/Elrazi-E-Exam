@@ -2,6 +2,8 @@
  * PostgreSQL read repository for exam eligibility.
  * Inject a trusted pg-compatible pool; never accept eligibility facts from clients.
  */
+const fail = (code) => Object.assign(new Error(code), { code });
+
 export function createStudentRepository(pool) {
   if (!pool || typeof pool.query !== "function") {
     throw new TypeError("A trusted PostgreSQL-compatible pool is required.");
