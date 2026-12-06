@@ -123,6 +123,120 @@ export function createIdentityAccountRepository(pool) {
       return result.rowCount === 1;
     },
 
+    async createMfaEnrollmentChallenge({ accountId, challengeHash, pendingSecretCiphertext, pendingSecretNonce, pendingSecretKeyVersion, expiresAt }) {
+      const client = await pool.connect();
+      try {
+        await client.query("BEGIN");
+        await client.query(`
+          UPDATE identity_mfa_challenges SET consumed_at = now()
+          WHERE account_id = $1 AND challenge_type = 'ENROLL' AND consumed_at IS NULL
+        `, [accountId]);
+        const result = await client.query(`
+          INSERT INTO identity_mfa_challenges
+            (account_id, challenge_hash, challenge_type, pending_secret_ciphertext,
+             pending_secret_nonce, pending_secret_key_version, expires_at)
+          VALUES ($1, $2, 'ENROLL', $3, $4, $5, $6)
+          RETURNING id, expires_at
+        `, [accountId, challengeHash, pendingSecretCiphertext, pendingSecretNonce, pendingSecretKeyVersion, expiresAt]);
+        await client.query("COMMIT");
+        return result.rows?.[0] ? { id: result.rows[0].id, expiresAt: result.rows[0].expires_at } : null;
+      } catch (error) {
+        try { await client.query("ROLLBACK"); } catch { /* preserve original error */ }
+        throw error;
+      } finally {
+        client.release();
+      }
+    },
+
+    async findMfaEnrollmentChallenge({ accountId, challengeHash }) {
+      const result = await pool.query(`
+        SELECT pending_secret_ciphertext, pending_secret_nonce, pending_secret_key_version
+        FROM identity_mfa_challenges
+        WHERE account_id = $1 AND challenge_hash = $2 AND challenge_type = 'ENROLL'
+          AND consumed_at IS NULL AND expires_at > now() AND failed_attempts < 10
+        LIMIT 1
+      `, [accountId, challengeHash]);
+      const row = result.rows?.[0];
+      return row ? {
+        pendingSecretCiphertext: row.pending_secret_ciphertext,
+        pendingSecretNonce: row.pending_secret_nonce,
+        pendingSecretKeyVersion: row.pending_secret_key_version
+      } : null;
+    },
+
+    async recordMfaEnrollmentFailure({ accountId, challengeHash }) {
+      const result = await pool.query(`
+        UPDATE identity_mfa_challenges
+        SET failed_attempts = LEAST(failed_attempts + 1, 10),
+            consumed_at = CASE WHEN failed_attempts + 1 >= 10 THEN now() ELSE consumed_at END
+        WHERE account_id = $1 AND challenge_hash = $2 AND challenge_type = 'ENROLL'
+          AND consumed_at IS NULL AND expires_at > now() AND failed_attempts < 10
+      `, [accountId, challengeHash]);
+      return result.rowCount === 1;
+    },
+
+    async completeMfaEnrollment({ accountId, sessionId, challengeHash, step, recoveryHashes, requestId = null }) {
+      const client = await pool.connect();
+      try {
+        await client.query("BEGIN");
+        const challenge = await client.query(`
+          SELECT id, pending_secret_ciphertext, pending_secret_nonce, pending_secret_key_version
+          FROM identity_mfa_challenges
+          WHERE account_id = $1 AND challenge_hash = $2 AND challenge_type = 'ENROLL'
+            AND consumed_at IS NULL AND expires_at > now() AND failed_attempts < 10
+          FOR UPDATE
+        `, [accountId, challengeHash]);
+        if (challenge.rowCount !== 1) { await client.query("ROLLBACK"); return false; }
+
+        const account = await client.query(`
+          UPDATE identity_accounts
+          SET mfa_required = true, mfa_enabled = true,
+              mfa_secret_ciphertext = $2, mfa_secret_nonce = $3,
+              mfa_secret_key_version = $4, mfa_last_accepted_step = $5,
+              mfa_recovery_hashes = $6::jsonb,
+              failed_login_count = 0, locked_until = NULL, updated_at = now()
+          WHERE id = $1 AND account_type = 'STAFF' AND status = 'ACTIVE'
+            AND mfa_enabled = false
+            AND (mfa_last_accepted_step IS NULL OR mfa_last_accepted_step < $5)
+            AND EXISTS (
+              SELECT 1 FROM identity_sessions
+              WHERE id = $7 AND account_id = $1 AND auth_level = 'ENROLLMENT'
+                AND revoked_at IS NULL AND idle_expires_at > now() AND absolute_expires_at > now()
+            )
+        `, [accountId, challenge.rows[0].pending_secret_ciphertext, challenge.rows[0].pending_secret_nonce,
+          challenge.rows[0].pending_secret_key_version, step, JSON.stringify(recoveryHashes), sessionId]);
+        if (account.rowCount !== 1) { await client.query("ROLLBACK"); return false; }
+
+        await client.query(`
+          UPDATE identity_mfa_challenges SET consumed_at = now()
+          WHERE id = $1 AND consumed_at IS NULL
+        `, [challenge.rows[0].id]);
+        const promoted = await client.query(`
+          UPDATE identity_sessions SET auth_level = 'MFA'
+          WHERE id = $1 AND account_id = $2 AND auth_level = 'ENROLLMENT'
+            AND revoked_at IS NULL AND idle_expires_at > now() AND absolute_expires_at > now()
+        `, [sessionId, accountId]);
+        if (promoted.rowCount !== 1) { await client.query("ROLLBACK"); return false; }
+
+        await client.query(`
+          UPDATE identity_sessions SET revoked_at = now(), revoke_reason = 'MFA_ENROLLED'
+          WHERE account_id = $1 AND id <> $2 AND revoked_at IS NULL
+        `, [accountId, sessionId]);
+        await client.query(`
+          INSERT INTO identity_audit_events
+            (actor_account_id, target_account_id, event_code, outcome, request_id, metadata)
+          VALUES ($1, $1, 'STAFF_MFA_ENROLLED', 'SUCCESS', $2, '{}'::jsonb)
+        `, [accountId, requestId]);
+        await client.query("COMMIT");
+        return true;
+      } catch (error) {
+        try { await client.query("ROLLBACK"); } catch { /* preserve original error */ }
+        throw error;
+      } finally {
+        client.release();
+      }
+    },
+
     async createSession({ accountId, tokenHash, csrfTokenHash, authLevel, idleExpiresAt,
       absoluteExpiresAt, ipFingerprint = null, userAgentFingerprint = null }) {
       const result = await pool.query(`
