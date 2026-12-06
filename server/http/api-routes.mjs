@@ -24,10 +24,10 @@ const statusFor = (code) => ({
   HOST_NOT_ALLOWED: 403,
   MFA_REQUIRED: 403, INVALID_ACCESS_TOKEN: 401,
   ACCOUNT_INACTIVE_OR_UNLINKED: 403,
-  STUDENT_AUTHENTICATION_REQUIRED: 401, FORBIDDEN: 403,
+  STUDENT_AUTHENTICATION_REQUIRED: 401, FORBIDDEN: 403, STUDENT_ADMIN_UNAVAILABLE: 503,
   COURSE_NOT_FOUND: 404, QUESTION_NOT_FOUND: 404, EXAM_NOT_FOUND: 404,
   COURSE_OFFERING_NOT_FOUND: 404, STUDENT_NOT_FOUND: 404,
-  INVALID_JSON: 400, INVALID_PAGINATION: 400, PAYLOAD_TOO_LARGE: 413,
+  INVALID_JSON: 400, INVALID_PAGINATION: 400, INVALID_STUDENT_DIRECTORY_QUERY: 400, PAYLOAD_TOO_LARGE: 413,
   QUESTION_NOT_SUBMITTABLE: 409, QUESTION_NOT_REVIEWABLE: 409,
   QUESTION_NOT_EDITABLE: 409, QUESTION_DUPLICATE: 409, QUESTION_ALREADY_RETIRED: 409,
   SELF_APPROVAL_NOT_ALLOWED: 409, INVALID_QUESTION_DRAFT: 422,
@@ -39,7 +39,7 @@ const statusFor = (code) => ({
 }[code] ?? 400);
 
 /** One authenticated API router for student portal, question bank, exam setup and attempts. */
-export function createApiRouteHandler({ authenticationService, attemptService, studentPortalService, questionService, examinationService, resultService, identityReviewService, transactionContext = null, rateLimiter = null }) {
+export function createApiRouteHandler({ authenticationService, attemptService, studentPortalService, questionService, examinationService, resultService, identityReviewService, studentAdminService = null, transactionContext = null, rateLimiter = null }) {
   if (!authenticationService || !attemptService || !studentPortalService || !questionService || !examinationService || !resultService || !identityReviewService) {
     throw new TypeError("All API services and authenticationService must be configured.");
   }
@@ -56,6 +56,7 @@ export function createApiRouteHandler({ authenticationService, attemptService, s
       { method: "POST", regex: /^\/v1\/auth\/password$/, key: "auth-password" },
       { method: "GET", regex: /^\/v1\/me\/academic-profile$/, key: "profile" },
       { method: "GET", regex: /^\/v1\/me\/examinations$/, key: "examinations" },
+      { method: "GET", regex: /^\/v1\/admin\/students$/, key: "admin-students" },
       { method: "GET", regex: /^\/v1\/admin\/course-offerings$/, key: "admin-offerings" },
       { method: "GET", regex: /^\/v1\/admin\/course-offerings\/([0-9a-f-]{36})\/examinations$/i, key: "admin-exams" },
       { method: "GET", regex: /^\/v1\/admin\/courses\/([0-9a-f-]{36})\/questions$/i, key: "question-list" },
@@ -155,6 +156,9 @@ export function createApiRouteHandler({ authenticationService, attemptService, s
       switch (route.key) {
         case "profile": result = await studentPortalService.profile({ principal }); break;
         case "examinations": result = await studentPortalService.examinations({ principal }); break;
+        case "admin-students":
+          if (!studentAdminService) throw Object.assign(new Error("STUDENT_ADMIN_UNAVAILABLE"), { code: "STUDENT_ADMIN_UNAVAILABLE" });
+          result = await studentAdminService.list({ principal, search: url.searchParams.get("search") ?? "", status: url.searchParams.get("status") || null, limit: Math.min(100, Math.max(1, Number(url.searchParams.get("limit") ?? 25) || 25)), offset: Math.max(0, Number(url.searchParams.get("offset") ?? 0) || 0) }); break;
         case "admin-offerings": result = await examinationService.listOfferings({ principal }); break;
         case "admin-exams": result = await examinationService.listForOffering({ principal, courseOfferingId: route.match[1] }); break;
         case "question-list": result = await questionService.list({ principal, courseId: route.match[1], limit: Number(url.searchParams.get("limit") ?? 50), offset: Number(url.searchParams.get("offset") ?? 0) }); break;

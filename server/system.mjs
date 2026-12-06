@@ -15,6 +15,7 @@ import { createIdentityReviewService } from "./services/identity-review-service.
 import { createQuestionService } from "./services/question-service.mjs";
 import { createResultService } from "./services/result-service.mjs";
 import { createStudentPortalService } from "./services/student-portal-service.mjs";
+import { createStudentAdminService } from "./services/student-admin-service.mjs";
 import { createConfiguredServer } from "./bootstrap.mjs";
 import { createDatabaseContext } from "./db/transaction-context.mjs";
 import { createRateLimiter } from "./http/rate-limiter.mjs";
@@ -44,6 +45,7 @@ export function createElraziSystem({ pool, encryptionProvider = null, passwordHa
     authentication: createLocalAuthenticationService({ identityRepository: repositories.identityAccounts, passwordHasher, encryptionProvider }),
     eligibility: createExamEligibilityService({ studentRepository: repositories.students }),
     studentPortal: createStudentPortalService({ academicRepository: repositories.academic }),
+    studentAdmin: createStudentAdminService({ studentRepository: repositories.students }),
     attempts: null,
     examinations: createExaminationService({ examinationRepository: repositories.examinations }),
     identityReview: createIdentityReviewService({ identityRepository: repositories.identity }),
@@ -65,6 +67,7 @@ export function createElraziSystem({ pool, encryptionProvider = null, passwordHa
     examinationService: services.examinations,
     resultService: services.results,
     identityReviewService: services.identityReview,
+    studentAdminService: services.studentAdmin,
     serviceMode: "configured",
     transactionContext: databaseContext,
     rateLimiter

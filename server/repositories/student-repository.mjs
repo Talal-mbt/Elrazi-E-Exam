@@ -8,6 +8,69 @@ export function createStudentRepository(pool) {
   }
 
   return {
+    async listScopedStudents({ staffId, search = "", status = null, limit = 25, offset = 0 }) {
+      if (typeof staffId !== "string" || !staffId ||
+          typeof search !== "string" || search.length > 120 ||
+          (status !== null && !["PENDING", "ACTIVE", "SUSPENDED", "GRADUATED", "WITHDRAWN"].includes(status)) ||
+          !Number.isInteger(limit) || limit < 1 || limit > 100 ||
+          !Number.isInteger(offset) || offset < 0 || offset > 100000) {
+        throw new TypeError("Invalid scoped student directory query.");
+      }
+      const result = await pool.query(`
+        SELECT s.id AS student_id, s.student_number, s.academic_status,
+          s.current_academic_year, co.code AS cohort_code, co.name AS cohort_name,
+          p.name_en AS programme_name, d.name_en AS department_name,
+          c.name_en AS college_name, c.id AS college_id, d.id AS department_id
+        FROM students s
+        LEFT JOIN cohorts co ON co.id = s.cohort_id
+        LEFT JOIN programmes p ON p.id = co.programme_id
+        LEFT JOIN departments d ON d.id = p.department_id
+        LEFT JOIN colleges c ON c.id = d.college_id
+        WHERE EXISTS (
+          SELECT 1
+          FROM staff_role_assignments sra
+          JOIN role_permissions rp ON rp.role_id = sra.role_id
+          JOIN permissions perm ON perm.id = rp.permission_id
+          WHERE sra.staff_id = $1
+            AND sra.revoked_at IS NULL
+            AND perm.code = 'student.read'
+            AND (
+              (sra.college_id IS NULL AND sra.department_id IS NULL)
+              OR (sra.department_id IS NOT NULL AND sra.department_id = d.id
+                  AND (sra.college_id IS NULL OR sra.college_id = d.college_id))
+              OR (sra.department_id IS NULL AND sra.college_id = d.college_id)
+            )
+        )
+          AND ($2 = '' OR s.student_number ILIKE '%' || $2 || '%'
+            OR co.name ILIKE '%' || $2 || '%'
+            OR p.name_en ILIKE '%' || $2 || '%'
+            OR d.name_en ILIKE '%' || $2 || '%'
+            OR c.name_en ILIKE '%' || $2 || '%')
+          AND ($3::text IS NULL OR s.academic_status = $3)
+        ORDER BY s.student_number ASC
+        LIMIT $4 OFFSET $5
+      `, [staffId, search.trim(), status, limit + 1, offset]);
+      const rows = result.rows ?? [];
+      return {
+        items: rows.slice(0, limit).map((row) => ({
+          studentId: row.student_id,
+          studentNumber: row.student_number,
+          academicStatus: row.academic_status,
+          academicYearLevel: row.current_academic_year,
+          cohortCode: row.cohort_code,
+          cohortName: row.cohort_name,
+          programmeName: row.programme_name,
+          departmentName: row.department_name,
+          collegeName: row.college_name,
+          collegeId: row.college_id,
+          departmentId: row.department_id
+        })),
+        limit,
+        offset,
+        hasMore: rows.length > limit
+      };
+    },
+
     async getExamEligibilityRecord({ studentId, examinationId }) {
       if (!studentId || !examinationId) throw new TypeError("studentId and examinationId are required.");
 
