@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 /** Scoped staff directory reads; sensitive authentication material is never selected. */
 export function createStaffRepository(pool) {
   if (!pool || typeof pool.query !== "function") throw new TypeError("A PostgreSQL-compatible pool is required.");
@@ -227,6 +228,92 @@ export function createStaffRepository(pool) {
       `, [actorStaffId, targetRow.account_id, requestId, assignmentId, roleCode, collegeId, departmentId]);
       if (audit.rowCount !== 1) throw Object.assign(new Error("STAFF_ROLE_AUDIT_FAILED"), { code: "STAFF_ROLE_AUDIT_FAILED" });
       return { assignmentId, roleCode, collegeId, departmentId };
+    },
+
+    /** Creates the staff identity, initial scoped role and audit event atomically. */
+    async createStaffAccount({ actorStaffId, displayName, email = null, loginIdentifier,
+      passwordHash, roleCode, collegeId = null, departmentId = null, actorPermissions, requestId = null }) {
+      if (typeof actorStaffId !== "string" || !/^[0-9a-f-]{36}$/i.test(actorStaffId) ||
+          typeof displayName !== "string" || !displayName.trim() || displayName.length > 160 ||
+          (email !== null && (typeof email !== "string" || email.length > 254)) ||
+          typeof loginIdentifier !== "string" || !loginIdentifier.trim() || loginIdentifier.length > 128 ||
+          typeof passwordHash !== "string" || !passwordHash.startsWith("$argon2id$") ||
+          typeof roleCode !== "string" || !/^[A-Z][A-Z0-9_]{1,79}$/.test(roleCode) ||
+          (collegeId !== null && !/^[0-9a-f-]{36}$/i.test(collegeId)) ||
+          (departmentId !== null && !/^[0-9a-f-]{36}$/i.test(departmentId)) ||
+          (departmentId !== null && collegeId === null) ||
+          !Array.isArray(actorPermissions) || (requestId !== null && typeof requestId !== "string")) {
+        throw new TypeError("Invalid staff account provisioning request.");
+      }
+      if (collegeId !== null) {
+        const college = await pool.query("SELECT id FROM colleges WHERE id = $1 AND is_active = true", [collegeId]);
+        if (!college.rows?.length) throw Object.assign(new Error("STAFF_SCOPE_NOT_FOUND"), { code: "STAFF_SCOPE_NOT_FOUND" });
+      }
+      if (departmentId !== null) {
+        const department = await pool.query(
+          "SELECT id FROM departments WHERE id = $1 AND college_id = $2 AND is_active = true",
+          [departmentId, collegeId]
+        );
+        if (!department.rows?.length) throw Object.assign(new Error("STAFF_SCOPE_NOT_FOUND"), { code: "STAFF_SCOPE_NOT_FOUND" });
+      }
+
+      const role = await pool.query(`
+        SELECT r.id FROM roles r
+        WHERE r.code = $1
+          AND NOT EXISTS (
+            SELECT 1 FROM role_permissions rp JOIN permissions p ON p.id = rp.permission_id
+            WHERE rp.role_id = r.id AND NOT (p.code = ANY($2::text[]))
+          )
+          AND NOT EXISTS (
+            SELECT 1 FROM role_permissions rp JOIN permissions p ON p.id = rp.permission_id
+            WHERE rp.role_id = r.id AND p.code = ANY($3::text[])
+          )
+        FOR UPDATE OF r
+      `, [roleCode, actorPermissions, ["security.admin", "staff.manage", "staff.roles.manage"]]);
+      const roleId = role.rows?.[0]?.id;
+      if (!roleId) throw Object.assign(new Error("STAFF_ROLE_NOT_ASSIGNABLE"), { code: "STAFF_ROLE_NOT_ASSIGNABLE" });
+
+      const staffId = randomUUID();
+      const authSubject = "elrazi-local:" + randomUUID();
+      await pool.query(`
+        INSERT INTO staff_accounts (id, auth_subject, display_name, email, is_active, mfa_required)
+        VALUES ($1, $2, $3, $4, true, true)
+      `, [staffId, authSubject, displayName.trim(), email]);
+      const account = await pool.query(`
+        INSERT INTO identity_accounts (
+          account_type, login_identifier, login_identifier_normalized, password_hash,
+          staff_id, status, must_change_password, mfa_required, mfa_enabled
+        )
+        VALUES ('STAFF', $1, lower(btrim($1)), $2, $3, 'ACTIVE', true, true, false)
+        RETURNING id
+      `, [loginIdentifier.trim(), passwordHash, staffId]);
+      const accountId = account.rows?.[0]?.id;
+      if (!accountId) throw Object.assign(new Error("STAFF_ACCOUNT_CREATE_FAILED"), { code: "STAFF_ACCOUNT_CREATE_FAILED" });
+
+      const assignment = await pool.query(`
+        INSERT INTO staff_role_assignments (staff_id, role_id, college_id, department_id)
+        VALUES ($1, $2, $3, $4)
+        RETURNING id
+      `, [staffId, roleId, collegeId, departmentId]);
+      const assignmentId = assignment.rows?.[0]?.id;
+      if (!assignmentId) throw Object.assign(new Error("STAFF_ROLE_ASSIGNMENT_CREATE_FAILED"), { code: "STAFF_ROLE_ASSIGNMENT_CREATE_FAILED" });
+
+      const audit = await pool.query(`
+        INSERT INTO identity_audit_events (
+          actor_account_id, target_account_id, event_code, outcome, request_id, metadata
+        )
+        SELECT actor.id, target.id, 'STAFF_ACCOUNT_PROVISIONED', 'SUCCESS', $3,
+          jsonb_build_object(
+            'roleCode', $4::text, 'collegeId', $5::uuid, 'departmentId', $6::uuid,
+            'passwordChangeRequired', true, 'mfaEnrollmentRequired', true
+          )
+        FROM identity_accounts actor
+        JOIN identity_accounts target ON target.id = $2
+        WHERE actor.account_type = 'STAFF' AND actor.staff_id = $1 AND actor.status = 'ACTIVE'
+          AND target.account_type = 'STAFF'
+      `, [actorStaffId, accountId, requestId, roleCode, collegeId, departmentId]);
+      if (audit.rowCount !== 1) throw Object.assign(new Error("STAFF_ACCOUNT_AUDIT_FAILED"), { code: "STAFF_ACCOUNT_AUDIT_FAILED" });
+      return { staffId, accountId, assignmentId, roleCode, collegeId, departmentId };
     },
 
     async getScopedRoleAssignment({ targetStaffId, assignmentId }) {

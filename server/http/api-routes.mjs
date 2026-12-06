@@ -33,7 +33,7 @@ const statusFor = (code) => ({
   HOST_NOT_ALLOWED: 403,
   MFA_REQUIRED: 403, MFA_ENROLLMENT_REQUIRED: 403, MFA_ENROLLMENT_CHALLENGE_INVALID: 401, MFA_ENROLLMENT_UNAVAILABLE: 503, INVALID_ACCESS_TOKEN: 401,
   ACCOUNT_INACTIVE_OR_UNLINKED: 403,
-  STUDENT_AUTHENTICATION_REQUIRED: 401, FORBIDDEN: 403, STUDENT_ADMIN_UNAVAILABLE: 503, STAFF_DIRECTORY_UNAVAILABLE: 503, STAFF_DETAIL_UNAVAILABLE: 503, STAFF_ROLE_CATALOG_UNAVAILABLE: 503, STAFF_ROLE_MANAGEMENT_UNAVAILABLE: 503, STAFF_ROLE_AUDIT_FAILED: 503, STAFF_ACCOUNT_NOT_ASSIGNABLE: 409, STAFF_SCOPE_NOT_FOUND: 404, INVALID_STAFF_SCOPE: 400, STAFF_ROLE_NOT_FOUND: 404, STAFF_ROLE_NOT_ASSIGNABLE: 403, STAFF_ROLE_ALREADY_ASSIGNED: 409, STAFF_ROLE_ASSIGNMENT_NOT_FOUND: 404, INVALID_STAFF_ROLE: 400, INVALID_STAFF_ROLE_ASSIGNMENT: 400, SELF_ROLE_ASSIGNMENT_NOT_ALLOWED: 409, PROTECTED_STAFF_ROLE: 403, INVALID_STAFF_ID: 400, STAFF_RECORD_NOT_FOUND: 404, AUDIT_LOG_UNAVAILABLE: 503, INVALID_AUDIT_QUERY: 400,
+  STUDENT_AUTHENTICATION_REQUIRED: 401, FORBIDDEN: 403, STUDENT_ADMIN_UNAVAILABLE: 503, STAFF_DIRECTORY_UNAVAILABLE: 503, STAFF_DETAIL_UNAVAILABLE: 503, STAFF_ROLE_CATALOG_UNAVAILABLE: 503, STAFF_ROLE_MANAGEMENT_UNAVAILABLE: 503, STAFF_ROLE_AUDIT_FAILED: 503, STAFF_ACCOUNT_CREATE_UNAVAILABLE: 503, STAFF_LOGIN_IDENTIFIER_EXISTS: 409, INVALID_STAFF_ACCOUNT: 422, STAFF_ACCOUNT_CREATE_FAILED: 503, STAFF_ROLE_ASSIGNMENT_CREATE_FAILED: 503, STAFF_ACCOUNT_AUDIT_FAILED: 503, STAFF_ACCOUNT_NOT_ASSIGNABLE: 409, STAFF_SCOPE_NOT_FOUND: 404, INVALID_STAFF_SCOPE: 400, STAFF_ROLE_NOT_FOUND: 404, STAFF_ROLE_NOT_ASSIGNABLE: 403, STAFF_ROLE_ALREADY_ASSIGNED: 409, STAFF_ROLE_ASSIGNMENT_NOT_FOUND: 404, INVALID_STAFF_ROLE: 400, INVALID_STAFF_ROLE_ASSIGNMENT: 400, SELF_ROLE_ASSIGNMENT_NOT_ALLOWED: 409, PROTECTED_STAFF_ROLE: 403, INVALID_STAFF_ID: 400, STAFF_RECORD_NOT_FOUND: 404, AUDIT_LOG_UNAVAILABLE: 503, INVALID_AUDIT_QUERY: 400,
   COURSE_NOT_FOUND: 404, QUESTION_NOT_FOUND: 404, EXAM_NOT_FOUND: 404,
   COURSE_OFFERING_NOT_FOUND: 404, STUDENT_NOT_FOUND: 404,
   INVALID_JSON: 400, INVALID_PAGINATION: 400, INVALID_STUDENT_DIRECTORY_QUERY: 400, INVALID_STAFF_DIRECTORY_QUERY: 400, PAYLOAD_TOO_LARGE: 413,
@@ -70,6 +70,7 @@ export function createApiRouteHandler({ authenticationService, attemptService, s
       { method: "GET", regex: /^\/v1\/me\/results$/, key: "student-results" },
       { method: "GET", regex: /^\/v1\/admin\/students$/, key: "admin-students" },
       { method: "GET", regex: /^\/v1\/admin\/staff$/, key: "admin-staff-directory" },
+      { method: "POST", regex: /^\/v1\/admin\/staff\/accounts$/, key: "admin-staff-account-create" },
       { method: "GET", regex: /^\/v1\/admin\/staff\/roles$/, key: "admin-staff-role-catalog" },
       { method: "POST", regex: /^\/v1\/admin\/staff\/([0-9a-f-]{36})\/roles$/i, key: "admin-staff-role-assign" },
       { method: "DELETE", regex: /^\/v1\/admin\/staff\/([0-9a-f-]{36})\/roles\/([0-9a-f-]{36})$/i, key: "admin-staff-role-revoke" },
@@ -203,6 +204,14 @@ export function createApiRouteHandler({ authenticationService, attemptService, s
         case "admin-student-record":
           if (!studentAdminService) throw Object.assign(new Error("STUDENT_ADMIN_UNAVAILABLE"), { code: "STUDENT_ADMIN_UNAVAILABLE" });
           result = await studentAdminService.getRecord({ principal, studentId: route.match[1] }); break;
+        case "admin-staff-account-create":
+          if (!staffDirectoryService) throw Object.assign(new Error("STAFF_ACCOUNT_CREATE_UNAVAILABLE"), { code: "STAFF_ACCOUNT_CREATE_UNAVAILABLE" });
+          result = await staffDirectoryService.createAccount({
+            principal, displayName: data.displayName, email: data.email ?? null,
+            loginIdentifier: data.loginIdentifier, roleCode: data.roleCode,
+            collegeId: data.collegeId ?? null, departmentId: data.departmentId ?? null,
+            requestId: typeof req.headers?.["x-request-id"] === "string" ? req.headers["x-request-id"].slice(0, 128) : null
+          }); break;
         case "admin-staff-role-assign":
           if (!staffDirectoryService) throw Object.assign(new Error("STAFF_ROLE_MANAGEMENT_UNAVAILABLE"), { code: "STAFF_ROLE_MANAGEMENT_UNAVAILABLE" });
           result = await staffDirectoryService.assignRole({

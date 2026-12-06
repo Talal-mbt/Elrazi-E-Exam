@@ -92,3 +92,57 @@ test("staff role revocation is transactional, audited and denies protected role 
   assert.match(statements[1], /SET revoked_at = now\(\)/);
   assert.match(statements[2], /STAFF_ROLE_REVOKED/);
 });
+
+
+test("staff account repository atomically provisions a scoped identity and audits without storing plaintext credentials", async () => {
+  const statements = [];
+  const staffId = "11111111-1111-4111-8111-111111111111";
+  const accountId = "22222222-2222-4222-8222-222222222222";
+  const assignmentId = "33333333-3333-4333-8333-333333333333";
+  const repo = createStaffRepository({ async query(sql, values = []) {
+    statements.push({ sql, values });
+    if (sql.includes("SELECT r.id FROM roles r")) return { rows: [{ id: "role-1" }] };
+    if (sql.includes("INSERT INTO identity_accounts")) return { rows: [{ id: accountId }] };
+    if (sql.includes("INSERT INTO staff_role_assignments")) return { rows: [{ id: assignmentId }] };
+    if (sql.includes("INSERT INTO identity_audit_events")) return { rowCount: 1, rows: [] };
+    return { rowCount: 1, rows: [] };
+  }});
+  const result = await repo.createStaffAccount({
+    actorStaffId: "99999999-9999-4999-8999-999999999999",
+    displayName: "New Staff", email: "new@example.test", loginIdentifier: "NEW.STAFF",
+    passwordHash: "$argon2id$secure-test-hash", roleCode: "EXAM_REVIEWER",
+    collegeId: null, departmentId: null,
+    actorPermissions: ["staff.manage", "staff.roles.manage", "exam.read"], requestId: "request-1"
+  });
+  assert.equal(result.accountId, accountId);
+  assert.equal(result.assignmentId, assignmentId);
+  assert.equal(result.roleCode, "EXAM_REVIEWER");
+  assert.equal(statements.length, 5);
+  assert.match(statements[0].sql, /NOT EXISTS[\s\S]*ANY\(\$2::text\[\]\)/);
+  assert.match(statements[1].sql, /INSERT INTO staff_accounts/);
+  assert.equal(statements[1].values[0], result.staffId);
+  assert.match(statements[2].sql, /must_change_password, mfa_required, mfa_enabled/);
+  assert.match(statements[2].sql, /'ACTIVE', true, true, false/);
+  assert.equal(statements[2].values[1], "$argon2id$secure-test-hash");
+  assert.doesNotMatch(statements.map(item => JSON.stringify(item.values)).join(" "), /temporary-password/i);
+  assert.match(statements[3].sql, /INSERT INTO staff_role_assignments/);
+  assert.match(statements[4].sql, /STAFF_ACCOUNT_PROVISIONED/);
+  assert.match(statements[4].sql, /'roleCode', \$4::text/);
+  assert.equal(statements[4].values[0], "99999999-9999-4999-8999-999999999999");
+});
+
+test("staff account repository refuses a protected role before creating staff records", async () => {
+  let writes = 0;
+  const repo = createStaffRepository({ async query(sql) {
+    if (sql.includes("SELECT r.id FROM roles r")) return { rows: [] };
+    if (sql.includes("INSERT INTO")) writes++;
+    return { rows: [] };
+  }});
+  await assert.rejects(repo.createStaffAccount({
+    actorStaffId: "99999999-9999-4999-8999-999999999999",
+    displayName: "New Staff", email: null, loginIdentifier: "staff1",
+    passwordHash: "$argon2id$secure-test-hash", roleCode: "ELRAZI_SECURITY_ADMIN",
+    collegeId: null, departmentId: null, actorPermissions: ["security.admin"]
+  }), { code: "STAFF_ROLE_NOT_ASSIGNABLE" });
+  assert.equal(writes, 0);
+});

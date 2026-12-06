@@ -18,7 +18,8 @@
     "test:demo-workspace": "node --test server/demo/demo-workspace-check.mjs",
     "test:staff-role-db": "node server/db/staff-role-integration-check.mjs",
     "bootstrap:first-security-admin": "node server/operations/bootstrap-first-security-admin.mjs",
-    "test:security-admin-bootstrap-db": "node server/db/security-admin-bootstrap-integration-check.mjs"
+    "test:security-admin-bootstrap-db": "node server/db/security-admin-bootstrap-integration-check.mjs",
+    "test:staff-account-db": "node server/db/staff-account-provision-integration-check.mjs"
   },
   "dependencies": {
     "@vitejs/plugin-react": "^5.0.0",

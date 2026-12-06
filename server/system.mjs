@@ -52,7 +52,7 @@ export function createElraziSystem({ pool, encryptionProvider = null, passwordHa
     eligibility: createExamEligibilityService({ studentRepository: repositories.students }),
     studentPortal: createStudentPortalService({ academicRepository: repositories.academic }),
     studentAdmin: createStudentAdminService({ studentRepository: repositories.students }),
-    staffDirectory: createStaffDirectoryService({ staffRepository: repositories.staff }),
+    staffDirectory: createStaffDirectoryService({ staffRepository: repositories.staff, passwordHasher }),
     auditLog: createAuditLogService({ auditRepository: repositories.audit }),
     attempts: null,
     examinations: createExaminationService({ examinationRepository: repositories.examinations }),
