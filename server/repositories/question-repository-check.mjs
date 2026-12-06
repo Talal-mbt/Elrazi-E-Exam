@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createQuestionRepository } from "./question-repository.mjs";
+import { validateQuestionDraft } from "../domain/question-validation.mjs";
 
 test("question bank repository lists only the requested course with bounded pagination", async () => {
   let received;
@@ -146,11 +147,13 @@ test("bulk question import rejects invalid rows without exposing question text",
 
 test("bulk question import rolls back when existing question hashes collide", async () => {
   const calls = [];
+  const uniqueDraft = { ...validDraft, questionText: "A unique question about clinical care?" };
+  const existingHash = Buffer.from(validateQuestionDraft(uniqueDraft).value.contentHash, "hex");
   const client = {
     async query(sql) {
       const text = String(sql); calls.push(text);
       if (text.includes("SELECT id FROM courses")) return { rows: [{ id: "course" }] };
-      if (text.includes("SELECT id, content_hash")) return { rows: [{ id: "existing-question", content_hash: Buffer.from("existing") }] };
+      if (text.includes("SELECT id, content_hash")) return { rows: [{ id: "existing-question", content_hash: existingHash }] };
       return { rows: [] };
     },
     release() {}
@@ -160,7 +163,7 @@ test("bulk question import rolls back when existing question hashes collide", as
     courseId: "00000000-0000-0000-0000-000000000001",
     createdBy: "00000000-0000-0000-0000-000000000002",
     sourceFilename: "questions.csv",
-    drafts: [{ ...validDraft, questionText: "A unique question about clinical care?" }]
+    drafts: [uniqueDraft]
   }), { code: "QUESTION_IMPORT_DUPLICATES" });
   assert.ok(calls.includes("ROLLBACK"));
   assert.equal(calls.some(sql => sql.includes("INSERT INTO question_bank_questions")), false);
