@@ -27,11 +27,17 @@ export default function AdminStudentRecordDrawer({ studentId, onClose }: { stude
     return () => { active = false; };
   }, [studentId, refreshKey]);
 
-  const availableEvents = record?.canManage ? ({
-    PENDING: ["ADMITTED"],
-    ACTIVE: ["PROMOTED", "REPEATED", "FROZEN", "WITHDRAWN", ...(record.programmeDurationYears && record.academicYearLevel && record.academicYearLevel >= record.programmeDurationYears ? ["GRADUATED"] : [])],
-    SUSPENDED: ["REACTIVATED", "WITHDRAWN"]
-  }[record.academicStatus] ?? []) : [];
+  const availableEvents = (() => {
+    if (!record?.canManage) return [];
+    const options: Record<string, string[]> = {
+      PENDING: ["ADMITTED"],
+      ACTIVE: ["PROMOTED", "REPEATED", "FROZEN", "WITHDRAWN"],
+      SUSPENDED: ["REACTIVATED", "WITHDRAWN"]
+    };
+    if (record.programmeDurationYears && record.academicYearLevel &&
+        record.academicYearLevel >= record.programmeDurationYears) options.ACTIVE.push("GRADUATED");
+    return options[record.academicStatus] ?? [];
+  })();
 
   const submitLifecycleEvent = async (event: React.FormEvent) => {
     event.preventDefault();
