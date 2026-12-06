@@ -33,7 +33,7 @@ The student examination screen follows the supplied Elrazi University reference:
 - Question options: four or five.
 - The exam author may choose a fixed set or random selection from approved questions.
 - Question order and option order are independently configurable.
-- Students never receive results. Authorized administrators can review them only after the examination closes and grading is complete.
+- Students may view only their own graded results after an authorized university staff member formally publishes them. Unpublished results remain private; publication is allowed only after the examination is closed and all valid attempts are graded.
 - Academic records are grouped by academic year (1st–5th).
 - Attempt limits and administrative result-review permissions are configured by authorized administrators.
 
@@ -41,7 +41,7 @@ The student examination screen follows the supplied Elrazi University reference:
 
 - Student enrollment is self-service but grants no exam access until university approval.
 - Student and administrator identities are separate.
-- Student clients never receive answer keys, grades, scores, explanations or result analytics.
+- Student clients never receive answer keys, explanations, unpublished marks, other students' marks or result analytics. A student may receive only their own graded result rows after the university's explicit result-publication action.
 - The server is authoritative for identity approval, academic eligibility, attempt limits, deadlines, answer persistence and grading.
 - Mutating actions are transactional, idempotent where applicable and audited.
 - Production database access must be deny-by-default with row-level security and server-only access to sensitive records; the initial schema migration does not yet enable or define those policies.
@@ -148,8 +148,9 @@ For a fresh PostgreSQL database, review and apply the SQL files in this order:
 25. `docs/architecture/025-student-lifecycle-management-permission.sql`
 26. `docs/architecture/026-staff-directory-permission.sql`
 27. `docs/architecture/027-staff-mfa-enrollment-session.sql`
+28. `docs/architecture/028-staff-account-management-permissions.sql`
 
-All 27 repository migrations are part of the ordered schema history. They have not been applied to a live university database. Back up and test the complete sequence in a disposable PostgreSQL staging database first; verify the migration checksums and runtime-role grants before any production application. The database host, credentials, AWS KMS keys and private object storage still require protected deployment provisioning.
+All 28 repository migrations are part of the ordered schema history. They have not been applied to a live university database. Back up and test the complete sequence in a disposable PostgreSQL staging database first; verify the migration checksums and runtime-role grants before any production application. The database host, credentials, AWS KMS keys and private object storage still require protected deployment provisioning.
 
 ### Implemented service boundaries
 

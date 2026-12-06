@@ -1,7 +1,7 @@
 # Elrazi E-Exam — Completion Tracker
 
 Last reviewed: 2026-12-06
-Baseline: `main` after merged delivery phases 1–12 (including staff identity bootstrap, scoped staff directory and mandatory MFA enrollment)
+Baseline: `main` at commit `40ab2402` after merged staff-role catalog and scoped staff-role governance (PRs #33–#35). The project is still a static preview plus backend implementation scaffold, not a production deployment.
 
 This tracker records implementation evidence, not aspirations. A phase is not complete until code, automated checks and the required deployment verification exist.
 
@@ -11,6 +11,12 @@ This is an examination platform. Academic data is limited to identity linkage an
 
 
 ## Latest delivery evidence — 2026-12-06
+
+- [x] Phase 16.1 merged as PR #33: permission-bounded assignable staff-role catalog; elevated or unheld permissions are excluded from the assignable list.
+- [x] Phase 17 merged as PR #34: transactional, scoped staff-role assignment and revocation; prevents self-escalation, out-of-scope grants and granting permissions the actor does not hold; grants/revocations are audited in the same transaction.
+- [x] Phase 18 merged as PR #35: PostgreSQL integration checks verify persisted scope, effective permissions, denials, soft revocation and atomic audit rollback.
+- [x] Latest `main` commit: `40ab2402d6fe2cc4ffaf65f100f07d2fd1f84f587dfe5ba58fe1624dbd39122a`; latest CI run [47625681161](https://github.com/Talal-mbt/Elrazi-E-Exam/actions/runs/47625681161) and Pages deployment [47625681194](https://github.com/Talal-mbt/Elrazi-E-Exam/actions/runs/47625681194) both succeeded.
+- [ ] These runs validate repository checks, a disposable PostgreSQL 17 database and a static Pages artifact only; they do not verify production API hosting, live university records, production KMS or the 20,000-user capacity target.
 
 - [x] Phase 12 merged as PR #27: restricted staff MFA enrollment sessions, KMS-encrypted pending TOTP secret, short-lived hashed challenge, one-time recovery codes, atomic promotion to MFA, audit events, API routes and enrollment UI.
 - [x] CI run [47618505569](https://github.com/Talal-mbt/Elrazi-E-Exam/actions/runs/47618505569) passed typecheck, unit/API tests, frontend build, GitHub Pages build verification, PostgreSQL migrations, synthetic seed, 12,000-student database checks and actor-scoped RLS integration.
@@ -250,7 +256,7 @@ The repository currently contains demo/preview UI and service foundations. It is
 - [x] Phase 5 merged: audited exam closure, bounded batch grading, gated result publication and student-owned published-result reads (PR #20).
 - [x] Phase 6 merged: atomic CSV question-bank import with validation, duplicate detection, provenance, immutable versions and draft-only imports (PR #21). Current batch limit is 500 rows; native XLSX/PDF import remains open.
 - [x] Phase 7 merged: permission-gated, audited student academic lifecycle commands (PR #22). Transfer remains limited to the same programme/curriculum; graduation checks remain intentionally limited as described in PR #22.
-- [x] Migration history now contains `001` through `025`; this tracker and README must use the repository tree as the source of truth for migration order.
+- [x] Migration history now contains `001` through `028`; this tracker and README must use the repository tree as the source of truth for migration order.
 - [ ] Staff account provisioning, initial-super-administrator bootstrap, MFA enrollment/recovery and authenticated Staff & Roles UI remain release blockers.
 - [ ] Full protected-table PostgreSQL RLS, real KMS verification, unauthenticated login/MFA throttling, API deployment, private storage/retention, backups/monitoring, independent security review and 20,000-concurrent-user load tests remain release blockers.
 - [ ] GitHub Pages is a static preview only. A successful Pages build is not a live API/database deployment and must not be described as production readiness.
