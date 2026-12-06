@@ -8,6 +8,57 @@ export function createIdentityRepository(pool) {
   if (!pool || typeof pool.connect !== "function") throw new TypeError("A PostgreSQL pool with connect() is required.");
 
   return {
+    async listReviewQueue({ staffId, limit = 25, offset = 0 }) {
+      if (typeof staffId !== "string" || !staffId || !Number.isInteger(limit) || limit < 1 || limit > 100 ||
+          !Number.isInteger(offset) || offset < 0 || offset > 100000) {
+        throw new TypeError("Invalid identity review queue query.");
+      }
+      const result = await pool.query(`
+        SELECT ic.id AS case_id,
+          COALESCE(s.student_number, ic.submitted_student_number) AS student_number,
+          ic.status, ic.submitted_at,
+          d.college_id, d.id AS department_id
+        FROM identity_enrollment_cases ic
+        LEFT JOIN students s ON s.id = ic.student_id
+          OR (ic.student_id IS NULL AND s.student_number = ic.submitted_student_number)
+        LEFT JOIN cohorts co ON co.id = s.cohort_id
+        LEFT JOIN programmes p ON p.id = co.programme_id
+        LEFT JOIN departments d ON d.id = p.department_id
+        WHERE ic.status IN ('PENDING','IN_REVIEW','NEEDS_RESUBMISSION')
+          AND EXISTS (
+            SELECT 1
+            FROM staff_role_assignments sra
+            JOIN role_permissions rp ON rp.role_id = sra.role_id
+            JOIN permissions perm ON perm.id = rp.permission_id
+            WHERE sra.staff_id = $1
+              AND sra.revoked_at IS NULL
+              AND perm.code = 'identity.case.review'
+              AND (
+                (sra.college_id IS NULL AND sra.department_id IS NULL)
+                OR (sra.department_id IS NOT NULL AND sra.department_id = d.id
+                    AND (sra.college_id IS NULL OR sra.college_id = d.college_id))
+                OR (sra.department_id IS NULL AND sra.college_id = d.college_id)
+              )
+          )
+        ORDER BY ic.submitted_at ASC, ic.id ASC
+        LIMIT $2 OFFSET $3
+      `, [staffId, limit + 1, offset]);
+      const rows = result.rows ?? [];
+      return {
+        items: rows.slice(0, limit).map(({ case_id, student_number, status, submitted_at, college_id, department_id }) => ({
+          caseId: case_id,
+          studentNumber: student_number ?? null,
+          status,
+          submittedAt: submitted_at,
+          collegeId: college_id ?? null,
+          departmentId: department_id ?? null
+        })),
+        limit,
+        offset,
+        hasMore: rows.length > limit
+      };
+    },
+
     async getCaseScope({ caseId }) {
       const result = await pool.query(`
         SELECT d.college_id, d.id AS department_id
