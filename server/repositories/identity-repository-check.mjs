@@ -7,7 +7,7 @@ function poolFor({ status = "IN_REVIEW", studentId = "s-1", caseExists = true } 
   const client = {
     async query(sql, params = []) {
       calls.push({ sql, params });
-      if (sql.includes("SELECT id, student_id, status")) {
+      if (sql.includes("SELECT ic.id, COALESCE(ic.student_id, s.id) AS student_id, ic.status")) {
         return { rows: caseExists ? [{ id: "case-1", student_id: studentId, status }] : [] };
       }
       if (sql.includes("UPDATE identity_enrollment_cases")) {
