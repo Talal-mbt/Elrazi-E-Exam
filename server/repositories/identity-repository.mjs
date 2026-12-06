@@ -79,13 +79,12 @@ export function createIdentityRepository(pool) {
       const client = await pool.connect();
       try {
         await client.query("BEGIN");
-        const current = await client.query(
-          "SELECT ic.id, COALESCE(ic.student_id, s.id) AS student_id, ic.status
+        const current = await client.query(`
+          SELECT ic.id, COALESCE(ic.student_id, s.id) AS student_id, ic.status
           FROM identity_enrollment_cases ic
           LEFT JOIN students s ON ic.student_id IS NULL AND s.student_number = ic.submitted_student_number
-          WHERE ic.id = $1 FOR UPDATE OF ic",
-          [caseId]
-        );
+          WHERE ic.id = $1 FOR UPDATE OF ic
+        `, [caseId]);
         if (!current.rows?.length) {
           const error = new Error("IDENTITY_CASE_NOT_FOUND");
           error.code = "IDENTITY_CASE_NOT_FOUND";
