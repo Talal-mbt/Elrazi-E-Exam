@@ -15,7 +15,8 @@
     "db:seed:demo": "node server/db/seed-demo.mjs",
     "test:demo-db": "node server/db/demo-seed-integration-check.mjs",
     "test:rls-db": "node server/db/rls-integration-check.mjs",
-    "test:demo-workspace": "node --test server/demo/demo-workspace-check.mjs"
+    "test:demo-workspace": "node --test server/demo/demo-workspace-check.mjs",
+    "test:staff-role-db": "node server/db/staff-role-integration-check.mjs"
   },
   "dependencies": {
     "@vitejs/plugin-react": "^5.0.0",
