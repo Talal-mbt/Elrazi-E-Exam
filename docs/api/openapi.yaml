@@ -37,16 +37,34 @@ paths:
                 password: { type: string, minLength: 1, maxLength: 256, format: password }
       responses:
         '200':
-          description: Authenticated approved student
+          description: Local identity session created; opaque session and CSRF cookies are set
+          headers:
+            Set-Cookie:
+              description: HttpOnly session cookie and readable CSRF cookie
+              schema: { type: string }
           content:
             application/json:
               schema:
                 type: object
-                required: [accessToken, expiresIn, student]
+                required: [data]
                 properties:
-                  accessToken: { type: string }
-                  expiresIn: { type: integer }
-                  student: { $ref: '#/components/schemas/StudentSummary' }
+                  data:
+                    type: object
+                    required: [principal, authLevel, mustChangePassword, idleExpiresAt, absoluteExpiresAt]
+                    properties:
+                      principal:
+                        type: object
+                        required: [type]
+                        properties:
+                          type: { type: string, enum: [STUDENT, STAFF] }
+                          studentId: { type: string, format: uuid }
+                          studentNumber: { type: string, nullable: true }
+                          staffId: { type: string, format: uuid }
+                          displayName: { type: string }
+                      authLevel: { type: string, enum: [PASSWORD, MFA, ENROLLMENT] }
+                      mustChangePassword: { type: boolean }
+                      idleExpiresAt: { type: string, format: date-time }
+                      absoluteExpiresAt: { type: string, format: date-time }
         '401': { description: Invalid credentials }
         '403': { description: Account not approved or not eligible for student access }
         '429': { description: Rate limit exceeded }
@@ -136,7 +154,33 @@ paths:
         to an active result publication. Unpublished results, answer keys, explanations,
         and other students' results are never returned by this endpoint.
       responses:
-        '200': { description: The student's own published results, possibly an empty list }
+        '200':
+          description: The student's own published results, possibly an empty list
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      required: [attemptId, attemptNumber, score, grade, examinationId, examinationTitle, publishedAt]
+                      properties:
+                        attemptId: { type: string, format: uuid }
+                        attemptNumber: { type: integer, minimum: 1 }
+                        score: { type: number, minimum: 0 }
+                        grade: { type: string, enum: [A, B, C, D, F] }
+                        submittedAt: { type: string, format: date-time, nullable: true }
+                        gradedAt: { type: string, format: date-time, nullable: true }
+                        examinationId: { type: string, format: uuid }
+                        examinationTitle: { type: string }
+                        courseCode: { type: string }
+                        courseName: { type: string }
+                        academicYear: { type: string }
+                        semesterName: { type: string }
+                        publishedAt: { type: string, format: date-time }
         '401': { description: Student authentication is required }
         '403': { description: The account is not an active student account }
   /me/examinations:
@@ -255,6 +299,9 @@ paths:
   /admin/examinations/{examId}/publish-results:
     post:
       tags: [Administration, Examinations]
+      security:
+        - sessionCookie: []
+          csrfHeader: []
       summary: Formally publish completed results to each student's own portal
       description: >
         Requires scoped result.publish permission and an authenticated staff session.
