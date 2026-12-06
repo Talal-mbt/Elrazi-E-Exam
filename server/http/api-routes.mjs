@@ -31,7 +31,7 @@ const statusFor = (code) => ({
   AUTHENTICATION_REQUIRED: 401, INVALID_CREDENTIALS: 401, PASSWORD_POLICY_VIOLATION: 422, PASSWORD_INVALID: 422, PASSWORD_CHANGE_FAILED: 409, PASSWORD_CHANGE_REQUIRED: 403, CSRF_VALIDATION_FAILED: 403, STAFF_MFA_ENROLLMENT_REQUIRED: 403, STAFF_MFA_UNAVAILABLE: 503, MFA_REQUIRED: 401, MFA_INVALID_OR_REPLAYED: 401,
   ORIGIN_NOT_ALLOWED: 403,
   HOST_NOT_ALLOWED: 403,
-  MFA_REQUIRED: 403, INVALID_ACCESS_TOKEN: 401,
+  MFA_REQUIRED: 403, MFA_ENROLLMENT_REQUIRED: 403, MFA_ENROLLMENT_CHALLENGE_INVALID: 401, INVALID_ACCESS_TOKEN: 401,
   ACCOUNT_INACTIVE_OR_UNLINKED: 403,
   STUDENT_AUTHENTICATION_REQUIRED: 401, FORBIDDEN: 403, STUDENT_ADMIN_UNAVAILABLE: 503, STAFF_DIRECTORY_UNAVAILABLE: 503,
   COURSE_NOT_FOUND: 404, QUESTION_NOT_FOUND: 404, EXAM_NOT_FOUND: 404,
@@ -63,6 +63,8 @@ export function createApiRouteHandler({ authenticationService, attemptService, s
       { method: "GET", regex: /^\/v1\/auth\/session$/, key: "auth-session" },
       { method: "POST", regex: /^\/v1\/auth\/logout$/, key: "auth-logout" },
       { method: "POST", regex: /^\/v1\/auth\/password$/, key: "auth-password" },
+      { method: "POST", regex: /^\/v1\/auth\/mfa\/enroll\/start$/, key: "auth-mfa-enroll-start" },
+      { method: "POST", regex: /^\/v1\/auth\/mfa\/enroll\/verify$/, key: "auth-mfa-enroll-verify" },
       { method: "GET", regex: /^\/v1\/me\/academic-profile$/, key: "profile" },
       { method: "GET", regex: /^\/v1\/me\/examinations$/, key: "examinations" },
       { method: "GET", regex: /^\/v1\/me\/results$/, key: "student-results" },
@@ -150,7 +152,7 @@ export function createApiRouteHandler({ authenticationService, attemptService, s
         ? await authenticationService.authenticateRequest(req)
         : { principal: await authenticationService.authenticateAuthorizationHeader(req.headers?.authorization) };
       const principal = authenticated.principal;
-      if (authenticated.mustChangePassword && !["auth-session", "auth-logout", "auth-password"].includes(route.key)) {
+      if (authenticated.authLevel === "ENROLLMENT" && !["auth-session", "auth-logout", "auth-password", "auth-mfa-enroll-start", "auth-mfa-enroll-verify"].includes(route.key)) {\n        send(res, 403, { error: "MFA_ENROLLMENT_REQUIRED" });\n        return true;\n      }\n      if (authenticated.mustChangePassword && !["auth-session", "auth-logout", "auth-password"].includes(route.key)) {
         send(res, 403, { error: "PASSWORD_CHANGE_REQUIRED" });
         return true;
       }
