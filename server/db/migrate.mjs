@@ -30,7 +30,8 @@ export const MIGRATIONS = [
   ["026-staff-directory-permission", "../../docs/architecture/026-staff-directory-permission.sql"],
   ["027-staff-mfa-enrollment-session", "../../docs/architecture/027-staff-mfa-enrollment-session.sql"],
   ["028-staff-account-management-permissions", "../../docs/architecture/028-staff-account-management-permissions.sql"],
-  ["029-security-admin-bootstrap", "../../docs/architecture/029-security-admin-bootstrap.sql"]
+  ["029-security-admin-bootstrap", "../../docs/architecture/029-security-admin-bootstrap.sql"],
+  ["030-default-exam-staff-roles", "../../docs/architecture/030-default-exam-staff-roles.sql"]
 ];
 
 const checksum = (content) => createHash("sha256").update(content).digest("hex");
