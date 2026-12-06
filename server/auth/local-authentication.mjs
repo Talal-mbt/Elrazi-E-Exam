@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { createSessionCredentials, hashSessionToken, readCookie, verifyCsrfRequest } from "./local-session.mjs";
-import { generateTotpCode, verifyRecoveryCode } from "./totp.mjs";
+import { generateTotpCode, findTotpStep, verifyRecoveryCode, generateTotpSecret, createTotpProvisioningUri, generateRecoveryCodes } from "./totp.mjs";
 
 const fail = (code) => Object.assign(new Error(code), { code });
 const SESSION_IDLE_SECONDS = 30 * 60;
@@ -92,18 +92,18 @@ export function createLocalAuthenticationService({
 
     let authLevel = "PASSWORD";
     if (account.accountType === "STAFF") {
-      if (!account.mfaEnabled || !account.mfaSecretCiphertext || !account.mfaSecretNonce || !account.mfaSecretKeyVersion) {
-        throw fail("STAFF_MFA_ENROLLMENT_REQUIRED");
-      }
-      if (!encryptionProvider || typeof encryptionProvider.decrypt !== "function") {
-        throw fail("STAFF_MFA_UNAVAILABLE");
-      }
-      const context = {
+      if (!account.mfaEnabled) {
+        if (!encryptionProvider || typeof encryptionProvider.encrypt !== "function") throw fail("STAFF_MFA_UNAVAILABLE");
+        authLevel = "ENROLLMENT";
+      } else {
+        if (!account.mfaSecretCiphertext || !account.mfaSecretNonce || !account.mfaSecretKeyVersion) throw fail("STAFF_MFA_UNAVAILABLE");
+        if (!encryptionProvider || typeof encryptionProvider.decrypt !== "function") throw fail("STAFF_MFA_UNAVAILABLE");
+        const context = {
         purpose: "elrazi-identity-totp",
         entityType: "IDENTITY_ACCOUNT",
         mappingVersion: "account:" + account.id
       };
-      const secret = await encryptionProvider.decrypt({
+        const secret = await encryptionProvider.decrypt({
         ciphertext: account.mfaSecretCiphertext,
         nonce: account.mfaSecretNonce,
         keyVersion: account.mfaSecretKeyVersion
@@ -150,7 +150,7 @@ export function createLocalAuthenticationService({
       sessionToken: credentials.sessionToken,
       csrfToken: credentials.csrfToken,
       authLevel,
-      principal: accountPrincipal(account),
+      principal: authLevel === "ENROLLMENT"\n        ? Object.freeze({ type: "STAFF", staffId: account.staffId, displayName: account.displayName ?? "", mfaRequired: true, assignments: [] })\n        : accountPrincipal(account),
       mustChangePassword: account.mustChangePassword === true,
       idleExpiresAt: idleExpiresAt.toISOString(),
       absoluteExpiresAt: absoluteExpiresAt.toISOString()
@@ -202,11 +202,69 @@ export function createLocalAuthenticationService({
     return Object.freeze({ changed: true, mustChangePassword: false });
   }
 
+
+  async function startMfaEnrollment({ sessionId, accountId, principal, authLevel }) {
+    if (authLevel !== "ENROLLMENT" || typeof sessionId !== "string" || typeof accountId !== "string" ||
+        principal?.type !== "STAFF" || typeof principal.staffId !== "string") throw fail("MFA_ENROLLMENT_REQUIRED");
+    if (!encryptionProvider || typeof encryptionProvider.encrypt !== "function") throw fail("STAFF_MFA_UNAVAILABLE");
+    const secret = generateTotpSecret({ random });
+    const context = { purpose: "elrazi-identity-totp", entityType: "IDENTITY_ACCOUNT", mappingVersion: "account:" + accountId };
+    const envelope = await encryptionProvider.encrypt(secret, context);
+    if (!Buffer.isBuffer(envelope?.ciphertext) || !Buffer.isBuffer(envelope?.nonce) || envelope.nonce.length !== 12 ||
+        typeof envelope?.keyVersion !== "string" || !envelope.keyVersion) throw fail("STAFF_MFA_UNAVAILABLE");
+    const challengeToken = random(32).toString("base64url");
+    const challengeHash = hashSessionToken(challengeToken);
+    if (!challengeHash) throw fail("MFA_ENROLLMENT_UNAVAILABLE");
+    const expiresAt = new Date(clock() + 10 * 60 * 1000);
+    await identityRepository.createMfaEnrollmentChallenge({
+      accountId, challengeHash, pendingSecretCiphertext: envelope.ciphertext,
+      pendingSecretNonce: envelope.nonce, pendingSecretKeyVersion: envelope.keyVersion, expiresAt
+    });
+    return Object.freeze({
+      challengeToken,
+      secret,
+      provisioningUri: createTotpProvisioningUri({
+        secret,
+        accountLabel: principal.displayName || principal.staffId,
+        issuer: "Elrazi University"
+      }),
+      expiresAt: expiresAt.toISOString()
+    });
+  }
+
+  async function verifyMfaEnrollment({ sessionId, accountId, principal, authLevel, challengeToken, code, requestId = null }) {
+    if (authLevel !== "ENROLLMENT" || typeof sessionId !== "string" || typeof accountId !== "string" ||
+        principal?.type !== "STAFF" || typeof principal.staffId !== "string") throw fail("MFA_ENROLLMENT_REQUIRED");
+    const challengeHash = hashSessionToken(challengeToken);
+    if (!challengeHash) throw fail("MFA_ENROLLMENT_CHALLENGE_INVALID");
+    const challenge = await identityRepository.findMfaEnrollmentChallenge({ accountId, challengeHash });
+    if (!challenge) throw fail("MFA_ENROLLMENT_CHALLENGE_INVALID");
+    if (!encryptionProvider || typeof encryptionProvider.decrypt !== "function") throw fail("STAFF_MFA_UNAVAILABLE");
+    const context = { purpose: "elrazi-identity-totp", entityType: "IDENTITY_ACCOUNT", mappingVersion: "account:" + accountId };
+    const secret = await encryptionProvider.decrypt({
+      ciphertext: challenge.pendingSecretCiphertext,
+      nonce: challenge.pendingSecretNonce,
+      keyVersion: challenge.pendingSecretKeyVersion
+    }, context);
+    const step = findTotpStep(secret, code, { timestamp: clock(), lastAcceptedStep: null });
+    if (step === null) {
+      await identityRepository.recordMfaEnrollmentFailure({ accountId, challengeHash });
+      await identityRepository.recordFailedLogin(accountId);
+      throw fail("MFA_INVALID_OR_REPLAYED");
+    }
+    const { recoveryCodes, recoveryHashes } = generateRecoveryCodes({ random });
+    const completed = await identityRepository.completeMfaEnrollment({
+      accountId, sessionId, challengeHash, step, recoveryHashes, requestId
+    });
+    if (!completed) throw fail("MFA_ENROLLMENT_CHALLENGE_INVALID");
+    return Object.freeze({ enrolled: true, recoveryCodes });
+  }
+
   async function logout(sessionToken) {
     const tokenHash = hashSessionToken(sessionToken);
     if (!tokenHash) return false;
     return identityRepository.revokeSession(tokenHash, "USER_LOGOUT");
   }
 
-  return Object.freeze({ login, authenticateSession, authenticateRequest, changePassword, logout });
+  return Object.freeze({ login, authenticateSession, authenticateRequest, changePassword, startMfaEnrollment, verifyMfaEnrollment, logout });
 }
