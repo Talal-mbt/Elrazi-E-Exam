@@ -34,3 +34,16 @@ test("the documented production authentication matches the local cookie-session 
   assert.ok(contract.includes("name: X-CSRF-Token"));
   assert.doesNotMatch(contract, /bearerAuth/);
 });
+
+
+test("staff account provisioning is documented with scope and one-time credential safeguards", () => {
+  assert.ok(routes.includes('key: "admin-staff-account-create"'));
+  assert.ok(routes.includes("staff/accounts"));
+  assert.ok(contract.includes("  /admin/staff/accounts:"));
+  assert.match(contract, /staff\.manage and staff\.roles\.manage/i);
+  assert.match(contract, /same scope/i);
+  assert.match(contract, /temporaryPassword/);
+  assert.match(contract, /x-one-time-secret: true/);
+  assert.match(contract, /must change its password and complete mandatory TOTP MFA/i);
+  assert.match(contract, /does not send email/i);
+});
