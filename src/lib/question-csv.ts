@@ -38,12 +38,13 @@ function parseCsvRecords(source: string): string[][] {
 export function parseQuestionImportCsv(source: string): QuestionCsvDraft[] {
   if (typeof source !== "string" || source.length > 4_000_000) throw new Error("CSV_FILE_SIZE_INVALID");
   const rows = parseCsvRecords(source);
-  if (rows.length < 2) throw new Error("CSV_NO_QUESTION_ROWS");
+  if (rows.length < 1) throw new Error("CSV_NO_QUESTION_ROWS");
   const headers = rows[0].map(value => value.trim().toLowerCase().replace(/^\uFEFF/, ""));
   if (new Set(headers).size !== headers.length) throw new Error("CSV_DUPLICATE_HEADERS");
   const required = ["question_text", "option_a", "option_b", "option_c", "option_d", "correct_option_key", "source_reference"];
   const missing = required.filter(name => !headers.includes(name));
   if (missing.length) throw new Error("CSV_MISSING_COLUMNS: " + missing.join(", "));
+  if (rows.length < 2) throw new Error("CSV_NO_QUESTION_ROWS");
   const index = new Map(headers.map((name, position) => [name, position]));
   const drafts = rows.slice(1).map((values, rowIndex) => {
     if (values.length > headers.length) throw new Error("CSV_EXTRA_COLUMNS_AT_ROW_" + (rowIndex + 2));
