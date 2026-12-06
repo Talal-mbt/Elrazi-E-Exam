@@ -68,6 +68,44 @@ paths:
         '401': { description: Invalid credentials }
         '403': { description: Account not approved or not eligible for student access }
         '429': { description: Rate limit exceeded }
+
+  /admin/staff/{staffId}/access:
+    post:
+      tags: [Administration]
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      summary: Enable or disable an existing staff identity account
+      description: >
+        Requires a full MFA-authenticated staff principal with global staff.manage permission.
+        Disabling atomically revokes every active session. A transaction-scoped advisory lock
+        serializes account-state changes, and the operation refuses to disable the last effective
+        global security administrator: an active staff record and account with enrolled MFA,
+        no active login lock, and an unrevoked university-wide security.admin role.
+        Re-enable is permitted only from DISABLED, is audited, and does not restore previously
+        revoked sessions. The actor cannot disable their own account.
+      parameters:
+        - name: staffId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action]
+              properties:
+                action: { type: string, enum: [ENABLE, DISABLE] }
+      responses:
+        '200': { description: Account access updated and audit event committed; active sessions were revoked on disable }
+        '400': { description: Invalid account action }
+        '403': { description: Full MFA and global staff.manage permission are required }
+        '404': { description: Active staff record or identity account not found }
+        '409': { description: Invalid transition, self-disable, or the last effective global security administrator cannot be disabled }
+        '429': { description: Rate limit exceeded }
+        '503': { description: Account access service or audit persistence unavailable }
   /identity/enrollments:
     post:
       tags: [Identity enrollment]
