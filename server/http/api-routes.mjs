@@ -24,7 +24,7 @@ const statusFor = (code) => ({
   HOST_NOT_ALLOWED: 403,
   MFA_REQUIRED: 403, INVALID_ACCESS_TOKEN: 401,
   ACCOUNT_INACTIVE_OR_UNLINKED: 403,
-  STUDENT_AUTHENTICATION_REQUIRED: 401, FORBIDDEN: 403,
+  STUDENT_AUTHENTICATION_REQUIRED: 401, FORBIDDEN: 403, STUDENT_ADMIN_UNAVAILABLE: 503,
   COURSE_NOT_FOUND: 404, QUESTION_NOT_FOUND: 404, EXAM_NOT_FOUND: 404,
   COURSE_OFFERING_NOT_FOUND: 404, STUDENT_NOT_FOUND: 404,
   INVALID_JSON: 400, INVALID_PAGINATION: 400, INVALID_STUDENT_DIRECTORY_QUERY: 400, PAYLOAD_TOO_LARGE: 413,
@@ -156,7 +156,10 @@ export function createApiRouteHandler({ authenticationService, attemptService, s
       switch (route.key) {
         case "profile": result = await studentPortalService.profile({ principal }); break;
         case "examinations": result = await studentPortalService.examinations({ principal }); break;
-        case "admin-students":\n          if (!studentAdminService) throw Object.assign(new Error("STUDENT_ADMIN_UNAVAILABLE"), { code: "STUDENT_ADMIN_UNAVAILABLE" });\n          result = await studentAdminService.list({ principal, search: url.searchParams.get("search") ?? "", status: url.searchParams.get("status") || null, limit: Math.min(100, Math.max(1, Number(url.searchParams.get("limit") ?? 25) || 25)), offset: Math.max(0, Number(url.searchParams.get("offset") ?? 0) || 0) }); break;\n        case "admin-offerings": result = await examinationService.listOfferings({ principal }); break;
+        case "admin-students":
+          if (!studentAdminService) throw Object.assign(new Error("STUDENT_ADMIN_UNAVAILABLE"), { code: "STUDENT_ADMIN_UNAVAILABLE" });
+          result = await studentAdminService.list({ principal, search: url.searchParams.get("search") ?? "", status: url.searchParams.get("status") || null, limit: Math.min(100, Math.max(1, Number(url.searchParams.get("limit") ?? 25) || 25)), offset: Math.max(0, Number(url.searchParams.get("offset") ?? 0) || 0) }); break;
+        case "admin-offerings": result = await examinationService.listOfferings({ principal }); break;
         case "admin-exams": result = await examinationService.listForOffering({ principal, courseOfferingId: route.match[1] }); break;
         case "question-list": result = await questionService.list({ principal, courseId: route.match[1], limit: Number(url.searchParams.get("limit") ?? 50), offset: Number(url.searchParams.get("offset") ?? 0) }); break;
         case "question-create": result = await questionService.create({ principal, courseId: route.match[1], draft: data }); break;
