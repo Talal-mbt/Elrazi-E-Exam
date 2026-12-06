@@ -61,3 +61,30 @@ test("returns not found for an unknown identity case", async () => {
     reviewerId: "staff-1", studentId: "s-1"
   }), error => error.code === "IDENTITY_CASE_NOT_FOUND");
 });
+
+
+test("identity review queue is permission-scoped and returns metadata only", async () => {
+  let querySeen;
+  const pool = { async query(sql, params) {
+    querySeen = { sql, params };
+    return { rows: [
+      { case_id: "case-1", student_number: "ELZ-001", status: "PENDING", submitted_at: new Date("2026-12-01T10:00:00Z"), college_id: "college-1", department_id: "department-1" },
+      { case_id: "case-2", student_number: "ELZ-002", status: "IN_REVIEW", submitted_at: new Date("2026-12-02T10:00:00Z"), college_id: "college-1", department_id: "department-1" }
+    ] };
+  }};
+  const repository = createIdentityRepository(pool);
+  const result = await repository.listReviewQueue({ staffId: "staff-1", limit: 1, offset: 0 });
+  assert.match(querySeen.sql, /perm.code = 'identity\\.case\\.review'/);
+  assert.match(querySeen.sql, /sra\\.revoked_at IS NULL/);
+  assert.deepEqual(querySeen.params, ["staff-1", 2, 0]);
+  assert.equal(result.items.length, 1);
+  assert.equal(result.items[0].caseId, "case-1");
+  assert.equal(result.hasMore, true);
+  assert.equal("private_object_key" in result.items[0], false);
+});
+
+test("identity review queue rejects invalid pagination and staff identifiers", async () => {
+  const repository = createIdentityRepository({ query: async () => ({ rows: [] }) });
+  await assert.rejects(repository.listReviewQueue({ staffId: "", limit: 25, offset: 0 }), /Invalid identity review queue query/);
+  await assert.rejects(repository.listReviewQueue({ staffId: "staff-1", limit: 500, offset: 0 }), /Invalid identity review queue query/);
+});
