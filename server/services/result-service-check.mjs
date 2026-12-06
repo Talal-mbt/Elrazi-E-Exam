@@ -58,8 +58,9 @@ test("bulk grading is scoped, bounded and records the staff grader", async () =>
     resultRepository: repository(),
     attemptRepository: {
       async listPendingForExamination({ limit }) {
+        if (limit === 1) return { attemptIds: [], remaining: 0 };
         assert.equal(limit, 250);
-        return graded.length ? { attemptIds: [], remaining: 0 } : { attemptIds: ["attempt-1", "attempt-2"], remaining: 2 };
+        return { attemptIds: ["attempt-1", "attempt-2"], remaining: 2 };
       },
       async gradeSubmittedAttempt(input) { graded.push(input); }
     }
