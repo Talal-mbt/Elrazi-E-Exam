@@ -29,8 +29,8 @@ test("migration runner applies migrations in order and records checksums", async
     loadMigration: async (path) => { loaded.push(path); return "-- " + path + "\nBEGIN;\nCOMMIT;"; }
   });
   assert.deepEqual(result.applied, MIGRATIONS.map(([id]) => id));
-  assert.equal(result.count, 29);
-  assert.equal(fake.applied.size, 29);
+  assert.equal(result.count, 30);
+  assert.equal(fake.applied.size, 30);
   assert.deepEqual(loaded, MIGRATIONS.map(([, path]) => path));
   assert.ok(fake.calls.some(c => c.sql.includes("pg_advisory_lock")));
 });
@@ -64,9 +64,9 @@ test("migration runner rejects unsafe schema owner identifiers", async () => {
 });
 
 
-test("one-time security administrator bootstrap migration is registered last", () => {
+test("default exam staff roles migration is registered last", () => {
   assert.deepEqual(MIGRATIONS.at(-1), [
-    "029-security-admin-bootstrap",
-    "../../docs/architecture/029-security-admin-bootstrap.sql"
+    "030-default-exam-staff-roles",
+    "../../docs/architecture/030-default-exam-staff-roles.sql"
   ]);
 });
