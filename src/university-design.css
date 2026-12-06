@@ -186,3 +186,317 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
  .exam-preview { background-attachment:scroll; }
  .exam-preview-head { flex-wrap:wrap; }
 }
+
+
+/* ─────────────────────────────────────────────────────────────────────────
+   ELRAZI SIGNATURE IDENTITY · premium institutional interface system
+   Built around the university's real campus photograph and official crest.
+   ───────────────────────────────────────────────────────────────────────── */
+:root {
+  --elrazi-midnight:#071f3c;
+  --elrazi-deep:#0b3159;
+  --elrazi-royal:#145b98;
+  --elrazi-sky:#eaf3fb;
+  --elrazi-champagne:#d6b77b;
+  --elrazi-crimson:#a83c4a;
+  --elrazi-ink:#142f4d;
+  --elrazi-paper:#f4f7fb;
+  --elrazi-border:#dce6ef;
+  --elrazi-elevation:0 18px 48px rgba(8,35,63,.085);
+}
+body { background:#eaf0f6; }
+.workspace { background:transparent; }
+.workspace-top {
+  min-height:76px;
+  display:grid;
+  grid-template-columns:auto minmax(220px,520px) auto;
+  align-items:center;
+  gap:clamp(14px,2.5vw,36px);
+  padding:10px clamp(18px,3vw,48px);
+  background:rgba(255,255,255,.96);
+  border-bottom:1px solid rgba(202,217,231,.8);
+  box-shadow:0 5px 22px rgba(9,37,66,.055);
+}
+.workspace-top>.brand-lockup { min-width:190px; }
+.workspace-search {
+  display:flex; align-items:center; gap:11px; height:43px;
+  padding:0 15px; border:1px solid #dbe6ef; border-radius:12px;
+  color:#5480a6; background:#f5f8fb; transition:border-color .2s,box-shadow .2s,background .2s;
+}
+.workspace-search:focus-within { border-color:#78a8d0; background:#fff; box-shadow:0 0 0 4px rgba(33,112,177,.09); }
+.workspace-search>span { font-size:24px; line-height:1; }
+.workspace-search input { width:100%; min-width:0; border:0; outline:0; color:#183d61; background:transparent; font-size:12px; }
+.workspace-search input::placeholder { color:#9aaaba; }
+.workspace-top .top-actions { justify-content:flex-end; gap:9px; }
+.workspace-top .secure-label { padding:9px 12px; color:#315b7e; background:#eef5fa; font-size:10px; }
+.workspace-top .outline-btn { min-height:39px; border-radius:10px; }
+.workspace-top .user-chip { border:0; border-left:1px solid #e1e8ef; border-radius:0; padding-left:14px; }
+.workspace-top .user-chip>span { width:37px; height:37px; background:linear-gradient(145deg,#1b679e,#092b4d); box-shadow:0 3px 9px #0b315927; }
+.workspace-layout { max-width:none; min-height:calc(100vh - 76px); grid-template-columns:270px minmax(0,1fr); }
+.side-nav {
+  top:76px; min-height:calc(100vh - 76px); padding:0 17px 20px;
+  gap:5px; background:linear-gradient(180deg,#0b2e52 0%,#082541 72%,#061d35 100%);
+  box-shadow:12px 0 32px rgba(6,29,52,.13);
+}
+.side-brand {
+  display:flex; flex-direction:column; align-items:flex-start; gap:11px;
+  min-height:180px; margin:0 -17px 14px; padding:25px 25px 20px;
+  border-bottom:1px solid rgba(255,255,255,.13);
+  background:radial-gradient(ellipse at 20% 0%,rgba(49,119,173,.27),transparent 72%);
+}
+.side-brand .brand-lockup { align-items:center; gap:12px; }
+.side-brand .brand-lockup img { width:62px; height:68px; padding:5px; border-radius:13px; background:rgba(255,255,255,.96); }
+.side-brand .brand-lockup strong { color:#fff; font-size:19px; }
+.side-brand .brand-lockup span { color:#b8cde0; font-size:8px; letter-spacing:.15em; }
+.side-brand>span { padding-left:4px; color:#d8c08d; font-size:8px; font-weight:900; letter-spacing:.2em; }
+.nav-caption { padding:7px 12px 9px; color:#82a6c4; font-size:8px; letter-spacing:.19em; }
+.side-nav>button {
+  position:relative; min-height:46px; border-radius:10px; padding:0 13px;
+  color:#d0dfec; font-size:11px; letter-spacing:.005em;
+}
+.side-nav>button span {
+  display:grid; place-items:center; width:28px; height:28px; flex:0 0 28px;
+  border:1px solid rgba(255,255,255,.09); border-radius:8px;
+  color:#a9c8e2; background:rgba(255,255,255,.055); font-size:15px;
+}
+.side-nav>button:hover { background:rgba(255,255,255,.075); }
+.side-nav>button.selected {
+  border-color:rgba(194,220,241,.18);
+  background:linear-gradient(100deg,rgba(35,112,174,.82),rgba(18,75,126,.74));
+  box-shadow:inset 3px 0 var(--elrazi-champagne),0 7px 18px rgba(0,0,0,.12);
+}
+.side-nav>button.selected span { color:#fff; border-color:rgba(255,255,255,.22); background:rgba(255,255,255,.13); }
+.side-foot {
+  margin:22px 3px 0; padding:17px 10px 3px; border-top:1px solid rgba(211,230,247,.14);
+  color:#88a6c0; font-size:8px; letter-spacing:.12em; line-height:2;
+}
+.workspace-content {
+  min-height:calc(100vh - 76px);
+  padding:clamp(22px,3vw,42px);
+  background:linear-gradient(135deg,rgba(238,244,249,.84),rgba(244,247,251,.94));
+}
+.workspace-content .page-heading {
+  position:relative; min-height:210px; align-items:flex-end;
+  margin:0 0 22px; padding:28px clamp(24px,3vw,42px);
+  overflow:hidden; border:1px solid rgba(255,255,255,.58); border-radius:18px;
+  background:
+    linear-gradient(90deg,rgba(5,30,55,.94) 0%,rgba(7,43,75,.83) 48%,rgba(8,42,72,.26) 100%),
+    url("/Elrazi-E-Exam/assets/elrazi-campus.webp") center 43%/cover;
+  box-shadow:0 18px 42px rgba(8,37,65,.16);
+}
+.workspace-content .page-heading:after {
+  content:""; position:absolute; right:7%; top:-95px; width:300px; height:300px;
+  border:1px solid rgba(226,197,137,.35); border-radius:50%;
+  box-shadow:0 0 0 22px rgba(226,197,137,.07),0 0 0 48px rgba(226,197,137,.045);
+  pointer-events:none;
+}
+.workspace-content .page-heading>div { position:relative; z-index:1; }
+.workspace-content .page-heading .eyebrow { color:#e0c58f; font-size:9px; letter-spacing:.22em; }
+.workspace-content .page-heading h1 { color:#fff; font-size:clamp(29px,3vw,39px); letter-spacing:-.035em; }
+.workspace-content .page-heading p { color:#e1ebf4; font-size:13px; }
+.workspace-content .heading-date {
+  position:relative; z-index:1; padding:10px 13px; border:1px solid rgba(255,255,255,.38);
+  border-radius:10px; color:#fff; background:rgba(255,255,255,.12); backdrop-filter:blur(8px);
+  font-size:9px; letter-spacing:.1em;
+}
+.metric-grid { gap:15px; margin-bottom:19px; }
+.metric-card {
+  min-height:132px; display:grid; grid-template-columns:54px minmax(0,1fr);
+  align-items:center; gap:15px; padding:19px 20px;
+  border:1px solid rgba(255,255,255,.96); border-radius:16px;
+  background:linear-gradient(145deg,#fff,#f9fbfd);
+  box-shadow:0 9px 28px rgba(12,43,72,.07);
+  transition:transform .2s ease,box-shadow .2s ease;
+}
+.metric-card:hover { transform:translateY(-3px); box-shadow:0 16px 34px rgba(12,43,72,.11); }
+.metric-card:after { right:-25px; bottom:-38px; }
+.metric-icon {
+  display:grid; place-items:center; width:52px; height:52px; border-radius:15px;
+  color:#fff!important; background:linear-gradient(145deg,#2c8bd0,#12558f);
+  box-shadow:0 7px 16px rgba(19,92,151,.2); font-size:23px!important;
+}
+.metric-gold .metric-icon { background:linear-gradient(145deg,#d8b66f,#a77c36); box-shadow:0 7px 16px rgba(167,124,54,.18); }
+.metric-teal .metric-icon { background:linear-gradient(145deg,#35a99b,#147a73); box-shadow:0 7px 16px rgba(20,122,115,.18); }
+.metric-rose .metric-icon { background:linear-gradient(145deg,#c96a7a,#9f3e55); box-shadow:0 7px 16px rgba(159,62,85,.17); }
+.metric-copy { display:grid; gap:5px; min-width:0; }
+.metric-copy>span { color:#6e8195; font-size:10px; font-weight:800; }
+.metric-copy>b { color:#103c68; font-size:31px; line-height:1.05; font-weight:900; letter-spacing:-.04em; }
+.metric-copy>small { color:#91a0af; font-size:9px; }
+.metric-spark { display:none; }
+.dashboard-grid { gap:18px; margin-bottom:18px; }
+.panel {
+  padding:22px 23px; border:1px solid rgba(255,255,255,.98); border-radius:16px;
+  background:rgba(255,255,255,.97); box-shadow:0 10px 30px rgba(12,43,72,.065);
+}
+.panel-toolbar { margin-bottom:15px; padding-bottom:13px; border-bottom:1px solid #edf1f5; }
+.panel-toolbar h2,.panel h2 { color:#173e63; font-size:15px; }
+.panel-toolbar p { color:#8797a7; font-size:10px; }
+.list-row { min-height:64px; border-top:1px solid #eef2f6; }
+.list-icon { border-radius:10px; color:#155e99; background:#edf5fb; }
+.status-pill { padding:6px 11px; border-radius:8px; font-size:9px; letter-spacing:.02em; }
+.quick-panel { padding:21px 23px 23px; }
+.quick-panel>h2 { margin-bottom:16px; }
+.quick-grid { gap:12px; }
+.quick-grid button {
+  min-height:88px; padding:15px; border-radius:12px; border-color:#e5ecf2;
+  background:linear-gradient(145deg,#fff,#f8fafc);
+}
+.quick-grid button>span { width:38px; height:38px; border-radius:11px; color:#145b96; background:#e9f3fa; font-size:20px; }
+.quick-grid button b { color:#234663; font-size:11px; }
+.quick-grid button small { color:#8c9aa8; font-size:9px; }
+.student-app { max-width:none; }
+.student-top {
+  min-height:76px; padding:10px clamp(16px,3vw,44px);
+  background:rgba(255,255,255,.97); box-shadow:0 5px 22px rgba(9,37,66,.055);
+}
+.student-welcome {
+  min-height:230px; align-items:flex-end; margin:22px clamp(16px,3vw,44px);
+  padding:32px clamp(22px,4vw,52px); border-radius:18px;
+  background:
+    linear-gradient(90deg,rgba(5,31,57,.94),rgba(7,49,85,.76) 52%,rgba(7,45,78,.16)),
+    url("/Elrazi-E-Exam/assets/elrazi-campus.webp") center 46%/cover;
+  box-shadow:0 17px 42px rgba(8,37,65,.16);
+}
+.student-welcome .eyebrow { color:#e4c78c; letter-spacing:.2em; }
+.student-welcome h1 { max-width:720px; font-size:clamp(26px,3.4vw,40px); line-height:1.2; }
+.student-welcome p { color:#dbe7f2; font-size:13px; }
+.student-id { min-width:245px; border:1px solid rgba(255,255,255,.45); border-radius:12px; background:rgba(255,255,255,.16); box-shadow:0 8px 24px rgba(0,0,0,.08); }
+.student-layout { grid-template-columns:250px minmax(0,1fr); gap:19px; margin:0 clamp(16px,3vw,44px); }
+.student-nav { padding:22px 16px; border-radius:16px; box-shadow:0 10px 30px rgba(12,43,72,.065); }
+.student-avatar { width:58px; height:58px; border:3px solid #e8f1f8; box-shadow:0 5px 14px rgba(15,68,109,.15); }
+.student-nav>button { min-height:45px; border:1px solid transparent; border-radius:9px; }
+.student-nav>button.active { background:linear-gradient(100deg,#155f9c,#0b3c68); box-shadow:inset 3px 0 #d6b77b; }
+.student-metrics>div { min-height:100px; border-radius:13px; box-shadow:0 8px 24px rgba(12,43,72,.055); }
+.student-panels { gap:16px; }
+.student-panels .panel { min-height:210px; }
+.student-live-portal { max-width:none; padding-bottom:40px; }
+.student-live-portal>header {
+  min-height:76px; padding:10px clamp(16px,3vw,44px);
+  background:rgba(255,255,255,.97); box-shadow:0 5px 22px rgba(9,37,66,.055);
+}
+.student-live-profile {
+  margin:22px clamp(16px,3vw,44px); gap:0; border:1px solid #e0e8ef;
+  border-radius:15px; background:#fff; box-shadow:0 9px 26px rgba(12,43,72,.06);
+}
+.student-live-profile>div { padding:21px; border-right:1px solid #edf1f5; }
+.student-live-profile>div:last-child { border-right:0; }
+.student-live-exams {
+  margin:0 clamp(16px,3vw,44px); padding:24px; border:1px solid #fff;
+  border-radius:16px; background:#fff; box-shadow:0 10px 30px rgba(12,43,72,.065);
+}
+.student-live-exams article { padding:19px 0; border-top:1px solid #edf1f5; }
+.student-live-exams article h3 { color:#173e63; font-size:15px; }
+.student-live-exams article p { color:#647b91; }
+.student-live-exam-action button { border-radius:9px; background:linear-gradient(110deg,#176aa8,#0b3e6c); }
+.student-live-privacy { margin:18px clamp(16px,3vw,44px); color:#8392a2; font-size:10px; }
+.exam-preview {
+  padding:clamp(10px,2vw,25px);
+  background:linear-gradient(180deg,rgba(239,246,252,.82),rgba(246,249,252,.95)),url("/Elrazi-E-Exam/assets/elrazi-campus.webp") center top/cover fixed;
+}
+.exam-preview-head {
+  min-height:142px; padding:16px 22px; border:1px solid #c5d8e9;
+  border-radius:15px; box-shadow:0 10px 30px rgba(9,42,72,.08);
+}
+.exam-preview-head .brand-lockup img { width:84px; height:96px; }
+.exam-preview-head>div:nth-child(2) { display:grid; gap:6px; min-width:200px; }
+.exam-preview-head>div:nth-child(2) b { color:#143f68; font-size:13px; }
+.exam-preview-head>div:nth-child(2) small { color:#72879a; font-size:10px; }
+.exam-preview-head>div:nth-child(2) strong {
+  color:#b73548; font-size:28px; font-variant-numeric:tabular-nums; letter-spacing:.035em;
+}
+.exam-preview-meta {
+  display:flex; align-items:center; gap:clamp(14px,3vw,38px);
+  margin:12px 0; padding:13px 18px; border:1px solid #d3e1ed; border-radius:11px;
+  background:rgba(255,255,255,.94); box-shadow:0 4px 14px rgba(12,52,88,.04);
+}
+.exam-question-panel {
+  min-height:500px; padding:clamp(22px,3vw,38px); border:1px solid #bfd3e5;
+  border-radius:15px; background:rgba(255,255,255,.97); box-shadow:0 12px 32px rgba(12,52,88,.075);
+}
+.exam-question-panel:after {
+  content:""; position:absolute; right:3%; bottom:8px; width:270px; height:340px;
+  opacity:.055; background:url("/Elrazi-E-Exam/assets/elrazi-logo.webp") center/contain no-repeat;
+}
+.exam-q-top,.exam-question-panel h1,.exam-options { position:relative; z-index:1; }
+.exam-q-top>span {
+  display:inline-flex; padding:8px 15px; border-radius:8px;
+  color:#fff; background:#124f86; font-size:12px; font-weight:900; letter-spacing:.08em;
+}
+.exam-question-panel h1 { max-width:1000px; margin:25px 0; color:#142e50; font-size:clamp(19px,2.2vw,26px); line-height:1.65; }
+.exam-options { display:grid; gap:10px; max-width:1050px; }
+.exam-options label {
+  min-height:56px; padding:12px 16px; border:1px solid #c8d7e5;
+  border-radius:10px; background:rgba(255,255,255,.96); color:#183a5d; font-size:15px;
+  transition:border-color .16s,background .16s,box-shadow .16s;
+}
+.exam-options label.chosen { border:2px solid #1d79b8; padding:11px 15px; background:#eaf5fd; box-shadow:0 3px 12px rgba(25,111,174,.08); }
+.exam-preview-actions { gap:16px; margin-top:17px; }
+.exam-preview-actions .primary-btn { min-height:48px; border-radius:10px; background:linear-gradient(110deg,#176aa8,#0b3e6c); }
+.exam-preview-actions .outline-btn { min-height:48px; border-radius:10px; }
+@media(max-width:1150px) {
+  .workspace-top { grid-template-columns:auto minmax(170px,1fr); }
+  .workspace-search { display:none; }
+}
+@media(max-width:760px) {
+  .workspace-top { grid-template-columns:minmax(0,1fr) auto; min-height:66px; padding:8px 12px; }
+  .workspace-top>.brand-lockup { min-width:0; }
+  .workspace-top .top-actions { gap:5px; }
+  .workspace-top .secure-label { display:none; }
+  .workspace-top .user-chip { padding-left:8px; }
+  .workspace-top .user-chip>div { display:none; }
+  .workspace-top .outline-btn { padding:8px 10px; font-size:9px; }
+  .workspace-layout { grid-template-columns:1fr; }
+  .side-nav { position:relative; top:auto; min-height:0; padding:0 9px 10px; flex-direction:row; align-items:stretch; overflow-x:auto; }
+  .side-brand { flex:0 0 160px; min-height:unset; margin:0 6px 0 0; padding:8px 7px; border:0; border-right:1px solid rgba(255,255,255,.14); justify-content:center; }
+  .side-brand .brand-lockup img { width:34px; height:38px; }
+  .side-brand .brand-lockup { gap:6px; }
+  .side-brand .brand-lockup strong { font-size:12px; }
+  .side-brand .brand-lockup span { font-size:6px; }
+  .side-brand>span { display:none; }
+  .nav-caption,.side-foot { display:none; }
+  .side-nav>button { flex:0 0 auto; width:auto; min-height:46px; padding:0 10px; font-size:9px; }
+  .side-nav>button span { width:23px; height:23px; flex-basis:23px; }
+  .workspace-content { padding:14px 11px 26px; }
+  .workspace-content .page-heading { min-height:170px; margin:0 0 14px; padding:18px 17px; border-radius:13px; background-position:center; }
+  .workspace-content .page-heading h1 { font-size:26px; }
+  .workspace-content .page-heading p { max-width:230px; font-size:10px; }
+  .workspace-content .heading-date { display:none; }
+  .metric-grid { gap:8px; grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .metric-card { min-height:104px; grid-template-columns:37px minmax(0,1fr); gap:9px; padding:12px 10px; border-radius:12px; }
+  .metric-icon { width:36px; height:36px; border-radius:10px; font-size:16px!important; }
+  .metric-copy>span { font-size:8px; }.metric-copy>b { font-size:23px; }.metric-copy>small { font-size:8px; }
+  .dashboard-grid { grid-template-columns:1fr; gap:10px; }
+  .panel { padding:15px; border-radius:13px; }
+  .quick-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+  .quick-grid button { min-height:76px; padding:10px; }
+  .student-welcome { min-height:200px; margin:12px; padding:21px 17px; background-position:center; }
+  .student-welcome h1 { font-size:26px; }
+  .student-layout { grid-template-columns:1fr; margin:0 12px; }
+  .student-nav { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px; padding:10px; }
+  .student-avatar,.student-nav>b,.student-nav>small { display:none; }
+  .student-nav>button { min-height:40px; padding:6px; font-size:9px; text-align:center; }
+  .student-nav>button span { display:block; width:auto; margin:0 auto 3px; }
+  .student-metrics { gap:8px; }.student-metrics>div { min-height:82px; padding:12px; }
+  .student-live-profile { grid-template-columns:repeat(2,minmax(0,1fr)); margin:12px; }
+  .student-live-profile>div { padding:13px; border-bottom:1px solid #edf1f5; }
+  .student-live-exams { margin:0 12px; padding:15px; }
+  .student-live-exams article { gap:12px; flex-wrap:wrap; }
+  .student-live-privacy { margin:15px 12px; }
+  .exam-preview { padding:8px; background-attachment:scroll; }
+  .exam-preview-head { min-height:0; padding:12px; flex-wrap:wrap; gap:10px; }
+  .exam-preview-head .brand-lockup img { width:48px; height:56px; }
+  .exam-preview-head .brand-lockup strong { font-size:15px; }
+  .exam-preview-head .brand-lockup span { font-size:6px; }
+  .exam-preview-head>div:nth-child(2) { min-width:0; flex:1; }
+  .exam-preview-head>div:nth-child(2) strong { font-size:22px; }
+  .exam-preview-meta { flex-wrap:wrap; gap:9px 16px; padding:11px; font-size:10px; }
+  .exam-question-panel { min-height:unset; padding:17px 14px; }
+  .exam-question-panel h1 { margin:17px 0; font-size:18px; line-height:1.55; }
+  .exam-options label { min-height:51px; padding:10px; font-size:12px; }
+  .exam-options label.chosen { padding:9px; }
+  .exam-preview-actions { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .exam-mini-nav { grid-column:1/-1; grid-row:1; overflow:auto; }
+}
+@media(prefers-reduced-motion:reduce) {
+  *,*::before,*::after { scroll-behavior:auto!important; transition:none!important; animation:none!important; }
+}
