@@ -50,9 +50,11 @@ The student examination screen follows the supplied Elrazi University reference:
 
 ## Project status
 
-This repository is being built in staged, verifiable increments. The current student exam screen and Control Center are **interface previews only**. They do not authenticate real students, verify identities, connect academic records, persist official attempts or publish official results.
+This repository contains both a static GitHub Pages demonstration and API-backed authenticated application components. The static public preview uses synthetic presentation data only. The authenticated student route is wired to the server-backed academic profile, eligible-exam and `RealExam` flows; the authenticated Control Center mounts the API-backed question bank, exam manager and private results panel. These integrations are implemented in code but are **not live services on GitHub Pages**.
 
-Production activation requires the server API, database migrations, administrator authentication/MFA, private evidence storage, verified evidence deletion, deployment secrets, backup/restore verification and load testing.
+No production API origin, university PostgreSQL database, official student accounts, KMS keys, private evidence store or operational deployment has been provisioned and verified. Consequently, the public Pages site cannot authenticate real users, persist official attempts or process official results. Do not use it for real student identity data or live examinations.
+
+Production activation requires a deployed protected API and PostgreSQL, controlled administrator provisioning and staff MFA enrollment, complete RLS and login-abuse controls, private evidence storage and deletion policy if identity documents are retained, deployment secrets, backup/restore verification, independent security review and a verified 20,000-concurrent-user load test.
 
 ## Development
 

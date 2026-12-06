@@ -214,3 +214,18 @@ The repository currently contains demo/preview UI and service foundations. It is
 - [x] GitHub Pages Preview run [47573077451](https://github.com/Talal-mbt/Elrazi-E-Exam/actions/runs/47573077451) passed for the same head. Pages remains static-only; this does not validate API/KMS/production auth.
 - [ ] Browser-based visual review of the desktop sign-in, password-change and authenticated portal layouts remains pending.
 - [ ] GitHub Pages is a static preview only; the API, database, KMS and verified university identity records are not deployed there.
+
+
+## Operational usability pass — 2026-12-06
+
+- [x] Added recoverable student-portal loading failures, an explicit refresh action, and a retry path for the academic profile and eligible-exam list.
+- [x] Added refresh/retry behavior to authenticated administration operations; stale errors clear on course changes, examination-list loading is explicit, and unavailable selectors are disabled while loading.
+- [x] Verified the current application composition: authenticated staff routes mount the API-backed question bank, exam manager and private results panel; authenticated student sessions mount the server-backed RealExam component. These are code integrations, not proof of a reachable production API.
+- [x] Kept the unauthenticated GitHub Pages preview separate from authenticated data. It does not receive a demo staff token, demo student token, or a trusted demo API actor.
+- [ ] Configure a real API origin or same-origin reverse proxy. GitHub Pages serves only static assets and cannot host the API, PostgreSQL, session cookies or KMS.
+- [ ] Add visible operational status and complete page workflows for Students, Academic Structure, Identity Review, Staff & Roles, Audit Log and Settings in the authenticated Control Center. These currently remain unavailable rather than being filled with fake records.
+- [ ] Implement staff MFA enrollment and secure initial administrator provisioning; current staff login deliberately fails closed until MFA has been enrolled.
+- [ ] Complete unauthenticated login/MFA throttling, remaining protected-table RLS, production storage/backup/monitoring, independent security review and 20,000-concurrent-user load tests.
+- [ ] Verify the full end-to-end flows against a protected staging API and database on desktop and real mobile browsers. GitHub Actions builds and synthetic database checks are not a substitute for this acceptance test.
+
+**Release decision:** The current public Pages site is a static demonstration/preview. Do not use it for official student identity, live examinations or result processing. Production readiness remains blocked until the deployment and security gates above are completed.
