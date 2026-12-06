@@ -80,6 +80,23 @@ test("staff login requires an encrypted TOTP secret and rejects replayed steps",
   await assert.rejects(service.login({ identifier: "staff", password: "correct-password", totpCode: code }), { code: "MFA_INVALID_OR_REPLAYED" });
 });
 
+test("invalid staff TOTP and recovery attempts increment the persistent account lockout counter", async () => {
+  const secret = "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP";
+  const account = {
+    ...baseAccount, accountType: "STAFF", studentId: null, studentNumber: null, staffId: "staff-1", staffActive: true,
+    mfaEnabled: true, mfaSecretCiphertext: Buffer.from("cipher"), mfaSecretNonce: Buffer.alloc(12),
+    mfaSecretKeyVersion: "kms-v1", mfaLastAcceptedStep: null, mfaRecoveryHashes: []
+  };
+  const repo = repository(account);
+  const encryptionProvider = { async decrypt() { return secret; } };
+  const service = createLocalAuthenticationService({ identityRepository: repo, passwordHasher, encryptionProvider, clock: () => 1_800_000_000_000 });
+  await assert.rejects(service.login({ identifier: "staff", password: "correct-password", totpCode: "000000" }), { code: "MFA_INVALID_OR_REPLAYED" });
+  assert.equal(repo.calls.filter(([name]) => name === "failed").length, 1);
+
+  await assert.rejects(service.login({ identifier: "staff", password: "correct-password", recoveryCode: "NOT-A-RECOVERY-CODE" }), { code: "MFA_INVALID_OR_REPLAYED" });
+  assert.equal(repo.calls.filter(([name]) => name === "failed").length, 2);
+});
+
 test("staff recovery codes are verified and consumed once", async () => {
   const { recoveryCodes, recoveryHashes } = generateRecoveryCodes();
   const account = {

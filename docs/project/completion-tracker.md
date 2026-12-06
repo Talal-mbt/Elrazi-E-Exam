@@ -240,3 +240,10 @@ The repository currently contains demo/preview UI and service foundations. It is
 - [ ] Staff account provisioning, initial-super-administrator bootstrap, MFA enrollment/recovery and authenticated Staff & Roles UI remain release blockers.
 - [ ] Full protected-table PostgreSQL RLS, real KMS verification, unauthenticated login/MFA throttling, API deployment, private storage/retention, backups/monitoring, independent security review and 20,000-concurrent-user load tests remain release blockers.
 - [ ] GitHub Pages is a static preview only. A successful Pages build is not a live API/database deployment and must not be described as production readiness.
+
+
+## Security hardening — 2026-12-06
+
+- [x] Failed staff TOTP codes, replayed TOTP steps, and invalid/already-consumed recovery codes now increment the same persistent account failure counter used for incorrect passwords. The existing database lockout policy (five failures, 15-minute lock) therefore covers both authentication factors.
+- [ ] Add authenticated MFA enrollment/rotation endpoints with one-time challenges, KMS-backed pending-secret encryption, and recovery-code reveal-once semantics.
+- [ ] Add shared pre-authentication network throttling and production proxy/IP trust configuration; do not treat the account lockout as a substitute for IP/network abuse controls.
