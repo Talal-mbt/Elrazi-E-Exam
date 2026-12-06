@@ -7,6 +7,7 @@ import {
   generateRecoveryCodes,
   generateTotpCode,
   generateTotpSecret,
+  findTotpStep,
   verifyRecoveryCode,
   verifyTotpCode
 } from "./totp.mjs";
