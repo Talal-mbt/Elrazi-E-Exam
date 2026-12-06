@@ -15,6 +15,7 @@ test("system composition wires repositories and protected services", () => {
   assert.equal(typeof system.services.attempts.start, "function");
   assert.equal(typeof system.services.identityReview.decide, "function");
   assert.equal(typeof system.services.studentAdmin.list, "function");
+  assert.equal(typeof system.services.staffDirectory.list, "function");
   assert.equal(typeof system.services.results.adminResults, "function");
   assert.equal(typeof system.services.results.publish, "function");
   assert.equal(typeof system.services.results.gradePending, "function");
