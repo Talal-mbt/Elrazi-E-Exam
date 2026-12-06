@@ -11,6 +11,7 @@ export function createIdentityAccountRepository(pool) {
       COALESCE((
         SELECT jsonb_agg(DISTINCT jsonb_build_object(
           'roleCode', r.code,
+          'isActive', true,
           'collegeId', sra.college_id,
           'departmentId', sra.department_id,
           'permissions', COALESCE((
@@ -142,7 +143,7 @@ export function createIdentityAccountRepository(pool) {
           ia.account_type, ia.student_id, s.student_number, s.academic_status, ia.staff_id, st.display_name, st.is_active AS staff_is_active,
           COALESCE((
             SELECT jsonb_agg(DISTINCT jsonb_build_object(
-              'roleCode', r.code, 'collegeId', sra.college_id, 'departmentId', sra.department_id,
+              'roleCode', r.code, 'isActive', true, 'collegeId', sra.college_id, 'departmentId', sra.department_id,
               'permissions', COALESCE((
                 SELECT jsonb_agg(p.code) FROM role_permissions rp
                 JOIN permissions p ON p.id = rp.permission_id WHERE rp.role_id = r.id
