@@ -183,7 +183,8 @@ export default function AdminQuestionBank({ courseId }: Props) {
     if (file.size > 4_000_000) {
       setImportFailure("CSV file is too large. Maximum size is 4 MB per import.");
       return;
-    }\n    if (!file.name.toLowerCase().endsWith(".csv")) {
+    }
+    if (!file.name.toLowerCase().endsWith(".csv")) {
       setImportFailure("Please choose a UTF-8 CSV file. Excel workbooks must be exported as CSV first.");
       return;
     }
