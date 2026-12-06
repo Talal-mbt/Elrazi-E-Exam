@@ -1,7 +1,7 @@
 # Elrazi E-Exam — Completion Tracker
 
 Last reviewed: 2026-12-06
-Baseline: `main` at commit `3dbe4f95` after PR #36 reconciled the result-publication and cookie-session API contract. The project remains a static preview plus backend implementation scaffold, not a production deployment.
+Baseline: `main` at commit `a23bc7fa` after PR #37 added the operator-controlled initial security administrator bootstrap. The project remains a static preview plus backend implementation scaffold, not a production deployment.
 
 This tracker records implementation evidence, not aspirations. A phase is not complete until code, automated checks and the required deployment verification exist.
 
@@ -17,6 +17,8 @@ This is an examination platform. Academic data is limited to identity linkage an
 - [x] Phase 18 merged as PR #35: PostgreSQL integration checks verify persisted scope, effective permissions, denials, soft revocation and atomic audit rollback.
 - [x] Latest `main` commit: `40ab2402d6fe2cc4ffaf65f100f07d2fd1f84f587dfe5ba58fe1624dbd39122a`; latest CI run [47625681161](https://github.com/Talal-mbt/Elrazi-E-Exam/actions/runs/47625681161) and Pages deployment [47625681194](https://github.com/Talal-mbt/Elrazi-E-Exam/actions/runs/47625681194) both succeeded.
 - [ ] These runs validate repository checks, a disposable PostgreSQL 17 database and a static Pages artifact only; they do not verify production API hosting, live university records, production KMS or the 20,000-user capacity target.
+- [x] PR #37 merged: migration 029 adds the protected global security-administrator role and immutable bootstrap state; the interactive operator-only bootstrap command enforces single use, forced password change, mandatory TOTP and atomic audit. Its corrected CI run [47627027889](https://github.com/Talal-mbt/Elrazi-E-Exam/actions/runs/47627027889), main CI [47627110505](https://github.com/Talal-mbt/Elrazi-E-Exam/actions/runs/47627110505), and Pages deployment [47627110495](https://github.com/Talal-mbt/Elrazi-E-Exam/actions/runs/47627110495) passed.
+- [ ] PR #38 proposes migration 030 with nine non-privileged default exam roles and adds scoped staff account provisioning, a one-time temporary credential UI and PostgreSQL rollback tests; do not treat it as merged until all checks pass.
 - [x] PR #36 aligned student results to formal publication, corrected the cookie-session/CSRF API contract and added automated contract-drift regression checks. Its CI run [47626451588](https://github.com/Talal-mbt/Elrazi-E-Exam/actions/runs/47626451588) passed; merge commit `3dbe4f95` deployed to Pages in run [47626532046](https://github.com/Talal-mbt/Elrazi-E-Exam/actions/runs/47626532046).
 
 - [x] Phase 12 merged as PR #27: restricted staff MFA enrollment sessions, KMS-encrypted pending TOTP secret, short-lived hashed challenge, one-time recovery codes, atomic promotion to MFA, audit events, API routes and enrollment UI.
@@ -257,8 +259,8 @@ The repository currently contains demo/preview UI and service foundations. It is
 - [x] Phase 5 merged: audited exam closure, bounded batch grading, gated result publication and student-owned published-result reads (PR #20).
 - [x] Phase 6 merged: atomic CSV question-bank import with validation, duplicate detection, provenance, immutable versions and draft-only imports (PR #21). Current batch limit is 500 rows; native XLSX/PDF import remains open.
 - [x] Phase 7 merged: permission-gated, audited student academic lifecycle commands (PR #22). Transfer remains limited to the same programme/curriculum; graduation checks remain intentionally limited as described in PR #22.
-- [x] Migration history now contains `001` through `029`; this tracker and README must use the repository tree as the source of truth for migration order.
-- [ ] Staff account provisioning, initial-super-administrator bootstrap, MFA enrollment/recovery and authenticated Staff & Roles UI remain release blockers.
+- [x] Main migration history currently contains `001` through `029`; PR #38 adds `030-default-exam-staff-roles.sql` pending CI; this tracker and README must use the repository tree as the source of truth for migration order.
+- [ ] Regular staff account creation is proposed in PR #38 and awaits validation; account suspension/deactivation, session revocation on deactivation, credential reissue/recovery-code rotation and a full staff lifecycle UI remain open. Initial security administrator bootstrap is merged as an operator-only workflow.
 - [ ] Full protected-table PostgreSQL RLS, real KMS verification, unauthenticated login/MFA throttling, API deployment, private storage/retention, backups/monitoring, independent security review and 20,000-concurrent-user load tests remain release blockers.
 - [ ] GitHub Pages is a static preview only. A successful Pages build is not a live API/database deployment and must not be described as production readiness.
 
