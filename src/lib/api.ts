@@ -180,18 +180,23 @@ export type AdminCourseOffering = { course_offering_id: string; course_id: strin
 
 export type AdminStudentRecord = { studentId: string; studentNumber: string; academicStatus: string; academicYearLevel: number | null; cohortCode: string | null; cohortName: string | null; programmeName: string | null; departmentName: string | null; collegeName: string | null };
 
-export type AdminStudentDetail = AdminStudentRecord & {
+export type AdminStudentDetail = AdminStudentRecord & {\n  cohortId: string | null;\n  programmeDurationYears: number | null;\n  canManage: boolean;
   admittedOn: string | null;
   registrationMethod: string;
   identityStatus: string;
   registrations: Array<{ courseCode: string; courseName: string; academicYearLevel: number | null; semesterName: string; academicYear: string; status: string; registeredAt: string }>;
-  events: Array<{ eventType: string; effectiveOn: string; previousYearLevel: number | null; newYearLevel: number | null; previousStatus: string | null; newStatus: string | null; reasonCode: string | null; recordedAt: string }>;
+  events: Array<{ eventType: string; effectiveOn: string; previousYearLevel: number | null; newYearLevel: number | null; previousStatus: string | null; newStatus: string | null; reasonCode: string | null; reason: string | null; recordedAt: string }>;
 };
 
 export type IdentityReviewCase = { caseId: string; studentNumber: string | null; status: "PENDING" | "IN_REVIEW" | "NEEDS_RESUBMISSION"; submittedAt: string };
 
 export const adminApi = {
   getStudent: (studentId: string) => request<AdminStudentDetail>(`/v1/admin/students/${encodeURIComponent(studentId)}`),
+  recordStudentLifecycle: (studentId: string, event: { eventType: string; effectiveOn: string; reasonCode: string; reason: string; targetCohortId?: string }) =>
+    request<{ id: string; event_type: string; academicStatus: string; academicYearLevel: number | null }>(
+      "/v1/admin/students/" + encodeURIComponent(studentId) + "/lifecycle",
+      { method: "POST", body: JSON.stringify(event) }
+    ),
   listStudents: (input: { search?: string; status?: string; page?: number } = {}) => {
     const params = new URLSearchParams({ limit: "25", offset: String(Math.max(0, input.page ?? 0) * 25) });
     if (input.search?.trim()) params.set("search", input.search.trim());
