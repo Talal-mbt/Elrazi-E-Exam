@@ -56,7 +56,6 @@ export default function AdminResultsPanel({ examinationId, onBack }: Props) {
           }}>{busy ? "Publishing…" : "Approve and publish results"}</button>}
       </div>
       {notice && <div className="admin-results-notice" role="status">{notice}</div>}
-      {error && !loading && <div className="admin-results-error" role="alert">{error}</div>}
       <div className="admin-results-metrics">
         <article><span>In progress</span><strong>{data.readiness.inProgress}</strong></article>
         <article><span>Awaiting grading</span><strong>{data.readiness.awaitingGrading}</strong></article>
