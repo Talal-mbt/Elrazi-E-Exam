@@ -13,6 +13,7 @@ const policies = Object.freeze({
   "identity-decision": { limit: 30, windowSeconds: 60 },
   "identity-queue": { limit: 60, windowSeconds: 60 },
   "admin-students": { limit: 60, windowSeconds: 60 },
+  "staff-account-create": { limit: 8, windowSeconds: 60 },
   "admin-results": { limit: 60, windowSeconds: 60 },
   "question-list": { limit: 120, windowSeconds: 60 },
   profile: { limit: 60, windowSeconds: 60 },
