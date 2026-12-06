@@ -143,6 +143,7 @@ export const authApi = {
 export const studentApi = {
   academicProfile: () => request<AcademicProfile>("/v1/me/academic-profile"),
   examinations: () => request<AvailableExamination[]>("/v1/me/examinations"),
+  results: () => request<PublishedStudentResult[]>("/v1/me/results"),
   startOrResumeAttempt: (examinationId: string) =>
     request<StartedAttempt>(`/v1/examinations/${encodeURIComponent(examinationId)}/attempts`, {
       method: "POST",
@@ -166,6 +167,13 @@ export const studentApi = {
       `/v1/attempts/${encodeURIComponent(attemptId)}/submit`,
       { method: "POST", body: "{}" }
     )
+};
+
+export type PublishedStudentResult = {
+  attemptId: string; attemptNumber: number; score: number; grade: string;
+  submittedAt: string | null; gradedAt: string | null; examinationId: string;
+  examinationTitle: string; courseCode: string; courseName: string;
+  academicYear: string; semesterName: string; publishedAt: string;
 };
 
 export type AdminCourseOffering = { course_offering_id: string; course_id: string; course_code: string; course_name_ar: string; course_name_en: string; academic_year_level: number | null; semester_code: string; semester_name: string; academic_year: string; cohort_code: string; cohort_name: string; department_name_ar: string; department_name_en: string; college_name_ar: string; college_name_en: string };
@@ -209,8 +217,14 @@ export const adminApi = {
     request<{ id: string }>("/v1/admin/examinations", { method: "POST", body: JSON.stringify(draft) }),
   activateExamination: (examId: string) =>
     request(`/v1/admin/examinations/${encodeURIComponent(examId)}/activate`, { method: "POST", body: "{}" }),
+  closeExamination: (examId: string) =>
+    request("/v1/admin/examinations/" + encodeURIComponent(examId) + "/close", { method: "POST", body: "{}" }),
+  gradePendingAttempts: (examId: string) =>
+    request<{ graded: number; remaining: number }>("/v1/admin/examinations/" + encodeURIComponent(examId) + "/grade-pending", { method: "POST", body: "{}" }),
+  publishExaminationResults: (examId: string) =>
+    request<{ id: string; examinationId: string; publishedAt: string; alreadyPublished: boolean }>("/v1/admin/examinations/" + encodeURIComponent(examId) + "/publish-results", { method: "POST", body: "{}" }),
   examinationResults: (examId: string) =>
-    request<{ examination: { id: string; title: string; status: string }; readiness: { inProgress: number; awaitingGrading: number; graded: number }; results: Array<{ attempt_id: string; student_number: string; attempt_number: number; status: string; score: number; grade: string; submitted_at: string | null; graded_at: string | null }> }>(`/v1/admin/examinations/${encodeURIComponent(examId)}/results`),
+    request<{ examination: { id: string; title: string; status: string }; readiness: { inProgress: number; awaitingGrading: number; graded: number }; publication: { isPublished: boolean; publishedAt: string | null; publishedBy: string | null }; results: Array<{ attempt_id: string; student_number: string; attempt_number: number; status: string; score: number; grade: string; submitted_at: string | null; graded_at: string | null }> }>(`/v1/admin/examinations/${encodeURIComponent(examId)}/results`),
   decideIdentityCase: (caseId: string, decision: { expectedStatus: string; nextStatus: string; studentId?: string; reason?: string }) =>
     request(`/v1/admin/identity-cases/${encodeURIComponent(caseId)}/decision`, { method: "POST", body: JSON.stringify(decision) })
 };
