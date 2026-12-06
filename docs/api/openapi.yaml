@@ -3,13 +3,14 @@ info:
   title: Elrazi E-Exam API
   version: 0.1.0
   description: >
-    Provider-neutral API contract for the Elrazi University examination platform.
-    This is a design contract, not a statement that these endpoints are deployed.
+    API contract for the Elrazi University examination platform. Production authentication
+    uses the first-party HttpOnly session cookie; mutating authenticated requests also require
+    the X-CSRF-Token header. This is a contract, not proof that the API is deployed.
 servers:
   - url: https://exam-api.example.invalid/v1
     description: Placeholder only; replace after choosing and securing production hosting.
 security:
-  - bearerAuth: []
+  - sessionCookie: []
 tags:
   - name: Authentication
   - name: Identity enrollment
@@ -18,21 +19,21 @@ tags:
   - name: Attempts
   - name: Administration
 paths:
-  /auth/student/login:
+  /auth/login:
     post:
       tags: [Authentication]
       security: []
-      summary: Legacy login contract; authentication is delegated to the approved identity provider
-      description: This password endpoint is not implemented by the scaffold. Production login must occur through the university-approved OIDC provider; the API validates its signed access tokens and maps the verified subject to an active local account.
+      summary: Sign in to an active Elrazi local identity account
+      description: Creates an opaque server-side session and sets HttpOnly session and readable CSRF cookies. Staff sessions remain blocked until required MFA enrollment is complete.
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
-              required: [studentNumber, password]
+              required: [identifier, password]
               properties:
-                studentNumber: { type: string, minLength: 1, maxLength: 64 }
+                identifier: { type: string, minLength: 1, maxLength: 128, description: Approved university student or staff login identifier }
                 password: { type: string, minLength: 1, maxLength: 256, format: password }
       responses:
         '200':
@@ -126,6 +127,18 @@ paths:
               schema:
                 $ref: '#/components/schemas/AcademicProfile'
         '403': { description: Identity or academic record is not approved/active }
+  /me/results:
+    get:
+      tags: [Academic profile]
+      summary: List the authenticated student's own formally published results
+      description: >
+        Returns only graded attempts belonging to the authenticated student and linked
+        to an active result publication. Unpublished results, answer keys, explanations,
+        and other students' results are never returned by this endpoint.
+      responses:
+        '200': { description: The student's own published results, possibly an empty list }
+        '401': { description: Student authentication is required }
+        '403': { description: The account is not an active student account }
   /me/examinations:
     get:
       tags: [Examinations]
@@ -224,9 +237,10 @@ paths:
       tags: [Administration, Examinations]
       summary: Read examination results in the protected Control Center only
       description: >
-        Requires staff authentication and scoped result.read permission. Results are
-        withheld until the examination is closed and every non-voided attempt is
-        finalized and graded. There is deliberately no student results endpoint.
+        Requires staff authentication and scoped result.read permission. The administrative
+        review view becomes available after the examination is closed. Publication to students
+        is a separate audited action and is allowed only when all non-voided attempts are finalized,
+        grading is complete, and at least one graded result exists.
       parameters:
         - name: examId
           in: path
@@ -238,6 +252,24 @@ paths:
         '403': { description: The staff member lacks result.read permission }
         '404': { description: Examination not found }
         '409': { description: Examination is not closed or grading is incomplete }
+  /admin/examinations/{examId}/publish-results:
+    post:
+      tags: [Administration, Examinations]
+      summary: Formally publish completed results to each student's own portal
+      description: >
+        Requires scoped result.publish permission and an authenticated staff session.
+        Publication is audited and is rejected while the examination is open, any attempt
+        is active or awaiting grading, or no graded attempts exist. The action is idempotent.
+      parameters:
+        - name: examId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200': { description: Results published or already published }
+        '401': { description: Staff authentication is required }
+        '403': { description: The staff member lacks result.publish permission }
+        '409': { description: The examination is open, grading is incomplete, or there are no graded results }
   /admin/identity/enrollments/{caseId}/decision:
     post:
       tags: [Administration]
@@ -475,10 +507,16 @@ paths:
         '409': { description: Identity case state conflict }
 components:
   securitySchemes:
-    bearerAuth:
-      type: http
-      scheme: bearer
-      bearerFormat: JWT
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: __Host-elrazi_session
+      description: Production HttpOnly session cookie. Development uses elrazi_session.
+    csrfHeader:
+      type: apiKey
+      in: header
+      name: X-CSRF-Token
+      description: Required on authenticated state-changing requests; value must match the readable elrazi_csrf cookie.
   parameters:
     CaseId:
       name: caseId
