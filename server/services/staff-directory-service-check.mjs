@@ -52,7 +52,7 @@ test("staff directory rejects invalid filters and never forwards unrelated role 
 
 test("role catalog requires staff.roles.manage and never exposes roles with stronger permissions", async () => {
   let called = false;
-  const service = createStaffDirectoryService({ staffRepository: { async listRoleCatalog() {
+  const service = createStaffDirectoryService({ staffRepository: { async listScopedStaff() { return { items: [], hasMore: false }; }, async listRoleCatalog() {
     called = true;
     return [
       { roleCode: "EXAM_REVIEWER", name: "Reviewer", description: null, permissions: ["exam.read"] },
