@@ -138,7 +138,7 @@ export function createIdentityAccountRepository(pool) {
           SELECT $1, $2, 'ENROLL', $3, $4, $5, $6
           WHERE EXISTS (
             SELECT 1 FROM identity_accounts
-            WHERE id = $1 AND account_type = 'STAFF' AND status = 'ACTIVE' AND mfa_enabled = false
+            WHERE id = $1 AND account_type = 'STAFF' AND status = 'ACTIVE' AND mfa_enabled = false\n              AND (locked_until IS NULL OR locked_until <= now())
           )
           RETURNING id, expires_at
         `, [accountId, challengeHash, pendingSecretCiphertext, pendingSecretNonce, pendingSecretKeyVersion, expiresAt]);
