@@ -1,5 +1,3 @@
-import { requirePermissions } from "../domain/rbac.mjs";
-
 const fail = (code) => Object.assign(new Error(code), { code });
 
 export function createStaffDirectoryService({ staffRepository }) {
