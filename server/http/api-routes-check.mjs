@@ -357,3 +357,58 @@ test("student record endpoint delegates to the scoped detail service", async () 
   assert.equal(received.studentId, studentId);
   assert.equal(JSON.parse(response.body).data.studentNumber, "ELZ-1001");
 });
+
+test("exam close, batch grading and result publication routes delegate to authorized services", async () => {
+  const calls = [];
+  const handler = createApiRouteHandler({
+    authenticationService: { authenticateAuthorizationHeader: async () => ({
+      type: "STAFF", staffId: "staff-ops", assignments: []
+    }) },
+    attemptService: {}, studentPortalService: {}, questionService: {},
+    examinationService: {
+      async close(input) { calls.push(["close", input]); return { status: "CLOSED" }; }
+    },
+    resultService: {
+      async gradePending(input) { calls.push(["grade", input]); return { graded: 3, remaining: 0 }; },
+      async publish(input) { calls.push(["publish", input]); return { alreadyPublished: false }; }
+    },
+    identityReviewService: {}
+  });
+  const examId = "00000000-0000-0000-0000-000000000001";
+  for (const [path, expected] of [
+    ["/v1/admin/examinations/" + examId + "/close", "close"],
+    ["/v1/admin/examinations/" + examId + "/grade-pending", "grade"],
+    ["/v1/admin/examinations/" + examId + "/publish-results", "publish"]
+  ]) {
+    const req = Object.assign(Readable.from(["{}"]), {
+      method: "POST", url: path,
+      headers: { authorization: "Bearer staff", host: "localhost", origin: "http://localhost" }
+    });
+    const response = res();
+    await handler(req, response);
+    assert.equal(response.status, 200);
+    assert.equal(calls.at(-1)[0], expected);
+    assert.equal(calls.at(-1)[1].principal.staffId, "staff-ops");
+    assert.equal(calls.at(-1)[1].examinationId, examId);
+  }
+});
+
+test("student published results route delegates the verified student principal", async () => {
+  let received;
+  const handler = createApiRouteHandler({
+    authenticationService: { authenticateAuthorizationHeader: async () => ({
+      type: "STUDENT", studentId: "student-owned"
+    }) },
+    attemptService: {}, studentPortalService: { profile: async () => ({}), examinations: async () => [] },
+    questionService: {}, examinationService: {}, identityReviewService: {},
+    resultService: { async studentResults(input) { received = input; return [{ grade: "A" }]; } }
+  });
+  const req = Object.assign(Readable.from([]), {
+    method: "GET", url: "/v1/me/results", headers: { authorization: "Bearer student" }
+  });
+  const response = res();
+  await handler(req, response);
+  assert.equal(response.status, 200);
+  assert.equal(received.principal.studentId, "student-owned");
+  assert.deepEqual(JSON.parse(response.body).data, [{ grade: "A" }]);
+});
