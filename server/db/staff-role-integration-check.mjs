@@ -67,8 +67,8 @@ try {
       (id, account_type, login_identifier, login_identifier_normalized,
        password_hash, staff_id, status, must_change_password, mfa_required, mfa_enabled)
     VALUES
-      ($1, 'STAFF', $2, $2, '$argon2id$ci-placeholder', $3, 'ACTIVE', false, true, true),
-      ($4, 'STAFF', $5, $5, '$argon2id$ci-placeholder', $6, 'ACTIVE', false, true, true)
+      ($1, 'STAFF', $2, $2, '$argon2id$ci-placeholder', $3, 'ACTIVE', false, true, false),
+      ($4, 'STAFF', $5, $5, '$argon2id$ci-placeholder', $6, 'ACTIVE', false, true, false)
   `, [
     ids.managerAccount, "ci-manager-" + suffix, ids.manager,
     ids.targetAccount, "ci-target-" + suffix, ids.target
