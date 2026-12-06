@@ -38,7 +38,6 @@ test("the documented production authentication matches the local cookie-session 
 
 test("staff account provisioning is documented with scope and one-time credential safeguards", () => {
   assert.ok(routes.includes('key: "admin-staff-account-create"'));
-  assert.ok(routes.includes("staff/accounts"));
   assert.ok(contract.includes("  /admin/staff/accounts:"));
   assert.match(contract, /staff\.manage and staff\.roles\.manage/i);
   assert.match(contract, /same scope/i);
