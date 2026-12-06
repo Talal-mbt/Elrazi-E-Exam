@@ -65,7 +65,7 @@ test("staff role assignment route passes verified principal, body scope and boun
     staffDirectoryService: { assignRole: async input => { received = input; return { assignmentId: "assignment-1", roleCode: "EXAM_REVIEWER" }; } }
   });
   const body = JSON.stringify({ roleCode: "EXAM_REVIEWER", collegeId: null, departmentId: null });
-  const req = Object.assign(Readable.from([body]), { method: "POST", url: "/v1/admin/staff/11111111-1111-4111-8111-111111111111/roles", headers: { cookie: "elrazi_session=valid", "x-request-id": "request-1" } });
+  const req = Object.assign(Readable.from([Buffer.from(body)]), { method: "POST", url: "/v1/admin/staff/11111111-1111-4111-8111-111111111111/roles", headers: { cookie: "elrazi_session=valid", "x-request-id": "request-1" } });
   const res = response();
   await handler(req, res);
   assert.equal(res.status, 200);
@@ -82,7 +82,7 @@ test("staff role revocation route is a protected authenticated DELETE operation"
     attemptService: {}, studentPortalService: {}, questionService: {}, examinationService: {}, resultService: {}, identityReviewService: {},
     staffDirectoryService: { revokeRole: async input => { received = input; return { revoked: true }; } }
   });
-  const req = Object.assign(Readable.from(["{}"]), { method: "DELETE", url: "/v1/admin/staff/11111111-1111-4111-8111-111111111111/roles/22222222-2222-4222-8222-222222222222", headers: { cookie: "elrazi_session=valid" } });
+  const req = Object.assign(Readable.from([Buffer.from("{}")]), { method: "DELETE", url: "/v1/admin/staff/11111111-1111-4111-8111-111111111111/roles/22222222-2222-4222-8222-222222222222", headers: { cookie: "elrazi_session=valid" } });
   const res = response();
   await handler(req, res);
   assert.equal(res.status, 200);
