@@ -23,7 +23,7 @@ export function createStaffDirectoryService({ staffRepository }) {
         staffId: record.staffId, displayName: record.displayName, email: record.email,
         isActive: record.isActive, accountStatus: record.accountStatus, mfaEnabled: record.mfaEnabled,
         assignments: record.assignments.map((a) => ({
-          roleCode: a.roleCode, collegeId: a.collegeId, departmentId: a.departmentId,
+          assignmentId: a.assignmentId, roleCode: a.roleCode, collegeId: a.collegeId, departmentId: a.departmentId,
           permissions: Array.isArray(a.permissions) ? a.permissions : []
         }))
       };
