@@ -331,3 +331,29 @@ test("admin student directory endpoint delegates authenticated filters to scoped
   assert.equal(received.limit, 10);
   assert.equal(received.offset, 20);
 });
+
+test("student record endpoint delegates to the scoped detail service", async () => {
+  let received;
+  const handler = createApiRouteHandler({
+    authenticationService: { authenticateAuthorizationHeader: async () => ({
+      type: "STAFF", staffId: "staff-detail", assignments: []
+    }) },
+    attemptService: {}, studentPortalService: {}, questionService: {},
+    examinationService: {}, resultService: {}, identityReviewService: {},
+    studentAdminService: {
+      async list() { return { items: [], hasMore: false }; },
+      async getRecord(input) { received = input; return { studentId: input.studentId, studentNumber: "ELZ-1001", registrations: [], events: [] }; }
+    }
+  });
+  const studentId = "00000000-0000-0000-0000-000000000001";
+  const req = Object.assign(Readable.from([]), {
+    method: "GET", url: "/v1/admin/students/" + studentId,
+    headers: { authorization: "Bearer staff" }
+  });
+  const response = res();
+  await handler(req, response);
+  assert.equal(response.status, 200);
+  assert.equal(received.principal.staffId, "staff-detail");
+  assert.equal(received.studentId, studentId);
+  assert.equal(JSON.parse(response.body).data.studentNumber, "ELZ-1001");
+});
