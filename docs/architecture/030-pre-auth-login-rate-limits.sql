@@ -66,14 +66,14 @@ $$;
 
 REVOKE ALL ON FUNCTION public.consume_identity_login_rate_limit(text, bytea, integer, integer) FROM PUBLIC;
 
-DO $
+DO $api_grant$
 BEGIN
   IF EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'elrazi_api') THEN
     REVOKE ALL ON public.identity_login_rate_limit_buckets FROM elrazi_api;
     GRANT EXECUTE ON FUNCTION public.consume_identity_login_rate_limit(text, bytea, integer, integer) TO elrazi_api;
   END IF;
 END;
-$;
+$api_grant$;
 
 CREATE OR REPLACE FUNCTION public.cleanup_expired_identity_login_rate_limit_buckets()
 RETURNS integer
@@ -93,13 +93,13 @@ $$;
 
 REVOKE ALL ON FUNCTION public.cleanup_expired_identity_login_rate_limit_buckets() FROM PUBLIC;
 
-DO $$
+DO $maintenance_grant$
 BEGIN
   IF EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'elrazi_maintenance') THEN
     GRANT EXECUTE ON FUNCTION public.cleanup_expired_identity_login_rate_limit_buckets() TO elrazi_maintenance;
   END IF;
 END;
-$$;
+$maintenance_grant$;
 
 COMMENT ON FUNCTION public.consume_identity_login_rate_limit(text, bytea, integer, integer) IS
   'Atomic shared IP and login-identifier throttle. EXECUTE is granted only to elrazi_api; raw identifiers and addresses are not accepted or stored.';
