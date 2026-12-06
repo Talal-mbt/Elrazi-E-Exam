@@ -55,3 +55,12 @@
 .student-live-error p{margin:6px 0 0;line-height:1.55}
 .student-live-error button{flex:0 0 auto;background:#8f2935}
 @media(max-width:600px){.student-live-error{align-items:stretch;flex-direction:column}.student-live-error button{width:100%}.student-live-header-actions{gap:8px;flex-wrap:wrap}.student-live-header-actions button{padding:10px 12px}}
+
+.student-live-results{margin:20px 0;padding:20px;background:#fff;border:1px solid #e1e9f1;border-radius:15px;box-shadow:0 8px 28px #173b5c08}
+.student-live-results-table{overflow:auto;border:1px solid #e3eaf1;border-radius:11px}
+.student-live-results-table table{width:100%;border-collapse:collapse;white-space:nowrap;font-size:12px}
+.student-live-results-table th,.student-live-results-table td{padding:12px 14px;text-align:left;border-bottom:1px solid #edf1f5}
+.student-live-results-table th{background:#f5f8fb;color:#65778c;font-size:10px;letter-spacing:.06em}
+.student-live-results-table td strong{color:#1c4775}
+.student-live-results-table td small{display:block;margin-top:4px;color:#718096;font-size:10px}
+.student-live-results .student-live-state{background:#f8fafc;border:1px dashed #d8e2ec;border-radius:10px;padding:22px;text-align:center;color:#64748b;font-size:12px}
