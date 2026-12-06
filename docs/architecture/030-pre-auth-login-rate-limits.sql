@@ -35,10 +35,11 @@ DECLARE
   v_retry_after integer;
   v_window_start timestamptz;
 BEGIN
-  IF p_bucket_type NOT IN ('IP', 'IDENTIFIER')
+  IF p_bucket_type IS NULL OR p_bucket_type NOT IN ('IP', 'IDENTIFIER')
     OR p_bucket_hash IS NULL OR octet_length(p_bucket_hash) <> 32
-    OR p_limit IS NULL OR p_limit < 1 OR p_limit > 10000
-    OR p_window_seconds IS NULL OR p_window_seconds < 1 OR p_window_seconds > 86400
+    OR p_limit IS NULL OR p_window_seconds IS NULL
+    OR (p_bucket_type = 'IP' AND (p_limit <> 60 OR p_window_seconds <> 300))
+    OR (p_bucket_type = 'IDENTIFIER' AND (p_limit <> 8 OR p_window_seconds <> 900))
   THEN
     RAISE EXCEPTION 'INVALID_LOGIN_RATE_LIMIT_INPUT' USING ERRCODE = '22023';
   END IF;
