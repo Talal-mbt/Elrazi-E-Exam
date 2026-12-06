@@ -44,11 +44,12 @@ const statusFor = (code) => ({
   QUESTION_SET_INCOMPLETE: 409, EXAM_NOT_DRAFT: 409,
   EXAM_NOT_CLOSED: 409, RESULTS_NOT_READY: 409,
   IDENTITY_CASE_NOT_FOUND: 404, IDENTITY_CASE_STATE_CONFLICT: 409,
-  RATE_LIMIT_EXCEEDED: 429, RATE_LIMIT_STORAGE_UNAVAILABLE: 503, RATE_LIMIT_PRINCIPAL_INVALID: 401
+  RATE_LIMIT_EXCEEDED: 429, RATE_LIMIT_STORAGE_UNAVAILABLE: 503, RATE_LIMIT_PRINCIPAL_INVALID: 401,
+  PRE_AUTH_RATE_LIMIT_UNAVAILABLE: 503, PRE_AUTH_CLIENT_ADDRESS_UNAVAILABLE: 503
 }[code] ?? 400);
 
 /** One authenticated API router for student portal, question bank, exam setup and attempts. */
-export function createApiRouteHandler({ authenticationService, attemptService, studentPortalService, questionService, examinationService, resultService, identityReviewService, studentAdminService = null, staffDirectoryService = null, auditLogService = null, transactionContext = null, rateLimiter = null }) {
+export function createApiRouteHandler({ authenticationService, attemptService, studentPortalService, questionService, examinationService, resultService, identityReviewService, studentAdminService = null, staffDirectoryService = null, auditLogService = null, transactionContext = null, rateLimiter = null, preAuthRateLimiter = null }) {
   if (!authenticationService || !attemptService || !studentPortalService || !questionService || !examinationService || !resultService || !identityReviewService) {
     throw new TypeError("All API services and authenticationService must be configured.");
   }
@@ -117,7 +118,23 @@ export function createApiRouteHandler({ authenticationService, attemptService, s
           send(res, 503, { error: "LOCAL_AUTHENTICATION_UNAVAILABLE" });
           return true;
         }
-        const credentials = await authenticationService.login(await body(req));
+        const loginInput = await body(req, 8192);
+        if (!preAuthRateLimiter || typeof preAuthRateLimiter.consume !== "function") {
+          throw Object.assign(new Error("PRE_AUTH_RATE_LIMIT_UNAVAILABLE"), { code: "PRE_AUTH_RATE_LIMIT_UNAVAILABLE" });
+        }
+        const consumeLoginQuota = () => preAuthRateLimiter.consume({
+          identifier: loginInput.identifier,
+          request: req
+        });
+        const loginQuota = transactionContext
+          ? await transactionContext.run({ type: "SERVICE" }, consumeLoginQuota)
+          : await consumeLoginQuota();
+        if (!loginQuota.allowed) {
+          res.setHeader?.("retry-after", String(loginQuota.retryAfterSeconds));
+          send(res, 429, { error: "RATE_LIMIT_EXCEEDED", retryAfterSeconds: loginQuota.retryAfterSeconds });
+          return true;
+        }
+        const credentials = await authenticationService.login(loginInput);
         const production = process.env.NODE_ENV === "production";
         res.setHeader?.("set-cookie", [
           buildSessionCookie(credentials.sessionToken, { production, maxAgeSeconds: 30 * 60 }),

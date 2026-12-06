@@ -51,3 +51,14 @@ test("staff account access endpoint requires MFA, revokes sessions and protects 
   assert.match(contract, /last effective global security administrator/i);
   assert.match(contract, /Re-enable is permitted only from DISABLED/i);
 });
+
+
+test("public login is rate-limited before password verification and fails closed without the limiter", () => {
+  assert.ok(routes.includes('key: "auth-login"'));
+  assert.match(routes, /consumeLoginQuota/);
+  assert.match(routes, /PRE_AUTH_RATE_LIMIT_UNAVAILABLE/);
+  assert.match(contract, /shared IP and KMS-fingerprinted identifier windows/i);
+  assert.match(contract, /fails closed/i);
+  assert.match(contract, /Pre-authentication throttling, KMS fingerprinting or PostgreSQL storage is unavailable/i);
+  assert.ok(readme.includes("KMS-HMAC IP and login-identifier throttling now runs before password verification"));
+});

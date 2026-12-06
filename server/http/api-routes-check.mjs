@@ -221,10 +221,15 @@ test("local login issues HttpOnly session and readable CSRF cookies without retu
         idleExpiresAt: "2026-12-05T22:00:00.000Z", absoluteExpiresAt: "2026-12-06T09:00:00.000Z"
       })
     },
-    attemptService: {}, studentPortalService: {}, questionService: {}, examinationService: {}, resultService: {}, identityReviewService: {}
+    attemptService: {}, studentPortalService: {}, questionService: {}, examinationService: {}, resultService: {}, identityReviewService: {},
+    preAuthRateLimiter: { consume: async ({ identifier, request }) => {
+      assert.equal(identifier, "student-1");
+      assert.equal(request.socket.remoteAddress, "203.0.113.9");
+      return { allowed: true, retryAfterSeconds: 0 };
+    } }
   });
   const req = Object.assign(Readable.from([Buffer.from(JSON.stringify({ identifier: "student-1", password: "temporary-password" }))]), {
-    method: "POST", url: "/v1/auth/login", headers: {}
+    method: "POST", url: "/v1/auth/login", headers: {}, socket: { remoteAddress: "203.0.113.9" }
   });
   const response = res();
   await handler(req, response);
@@ -450,4 +455,45 @@ test("student lifecycle API route delegates an authenticated staff command", asy
   assert.equal(received.studentId, studentId);
   assert.equal(received.eventType, "FROZEN");
   assert.equal(received.reason, payload.reason);
+});
+
+
+test("login quota is consumed before password verification and exhausted requests never reach authentication", async () => {
+  let loginCalled = false, serviceActor;
+  const handler = createApiRouteHandler({
+    authenticationService: { login: async () => { loginCalled = true; return {}; } },
+    attemptService: {}, studentPortalService: {}, questionService: {}, examinationService: {}, resultService: {}, identityReviewService: {},
+    transactionContext: { run: async (principal, operation) => { serviceActor = principal; return operation(); } },
+    preAuthRateLimiter: { consume: async ({ identifier, request }) => {
+      assert.equal(identifier, "blocked-user");
+      assert.equal(request.socket.remoteAddress, "198.51.100.10");
+      return { allowed: false, retryAfterSeconds: 313 };
+    } }
+  });
+  const req = Object.assign(Readable.from([Buffer.from(JSON.stringify({ identifier: "blocked-user", password: "bad" }))]), {
+    method: "POST", url: "/v1/auth/login", headers: {}, socket: { remoteAddress: "198.51.100.10" }
+  });
+  const response = res();
+  await handler(req, response);
+  assert.equal(response.status, 429);
+  assert.equal(response.headers["retry-after"], "313");
+  assert.equal(JSON.parse(response.body).error, "RATE_LIMIT_EXCEEDED");
+  assert.equal(loginCalled, false);
+  assert.deepEqual(serviceActor, { type: "SERVICE" });
+});
+
+test("login fails closed with 503 when the pre-authentication limiter is not configured", async () => {
+  let loginCalled = false;
+  const handler = createApiRouteHandler({
+    authenticationService: { login: async () => { loginCalled = true; return {}; } },
+    attemptService: {}, studentPortalService: {}, questionService: {}, examinationService: {}, resultService: {}, identityReviewService: {}
+  });
+  const req = Object.assign(Readable.from([Buffer.from(JSON.stringify({ identifier: "student-1", password: "bad" }))]), {
+    method: "POST", url: "/v1/auth/login", headers: {}, socket: { remoteAddress: "198.51.100.11" }
+  });
+  const response = res();
+  await handler(req, response);
+  assert.equal(response.status, 503);
+  assert.equal(JSON.parse(response.body).error, "PRE_AUTH_RATE_LIMIT_UNAVAILABLE");
+  assert.equal(loginCalled, false);
 });

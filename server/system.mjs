@@ -23,6 +23,7 @@ import { createAuditLogService } from "./services/audit-log-service.mjs";
 import { createConfiguredServer } from "./bootstrap.mjs";
 import { createDatabaseContext } from "./db/transaction-context.mjs";
 import { createRateLimiter } from "./http/rate-limiter.mjs";
+import { createPreAuthRateLimiter } from "./auth/pre-auth-rate-limiter.mjs";
 
 /**
  * Compose the exam API around first-party Elrazi local identity accounts.
@@ -35,6 +36,11 @@ export function createElraziSystem({ pool, encryptionProvider = null, passwordHa
 
   const databaseContext = createDatabaseContext(pool);
   const rateLimiter = createRateLimiter(databaseContext.pool);
+  const preAuthRateLimiter = createPreAuthRateLimiter({
+    pool: databaseContext.pool,
+    fingerprintProvider: encryptionProvider,
+    trustedProxyIps: String(env.API_TRUSTED_PROXY_IPS ?? "").split(",").map(value => value.trim()).filter(Boolean)
+  });
   const repositories = {
     identityAccounts: createIdentityAccountRepository(databaseContext.pool),
     academic: createAcademicRepository(databaseContext.pool),
@@ -80,7 +86,8 @@ export function createElraziSystem({ pool, encryptionProvider = null, passwordHa
     auditLogService: services.auditLog,
     serviceMode: "configured",
     transactionContext: databaseContext,
-    rateLimiter
+    rateLimiter,
+    preAuthRateLimiter
   });
-  return { server, repositories, services, transactionContext: databaseContext, rateLimiter };
+  return { server, repositories, services, transactionContext: databaseContext, rateLimiter, preAuthRateLimiter };
 }

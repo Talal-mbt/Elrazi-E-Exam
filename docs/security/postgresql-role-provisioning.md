@@ -7,7 +7,7 @@ This is an operator runbook, not an application migration. Run it only through t
 - `elrazi_schema_owner`: NOLOGIN, owns application schema objects; never used by API.
 - `elrazi_migrator`: deployment-only LOGIN, NOINHERIT, may `SET ROLE elrazi_schema_owner`; credentials available only to the migration pipeline.
 - `elrazi_api`: LOGIN, NOINHERIT, non-owner, no superuser/createdb/createrole/replication/BYPASSRLS; credentials available only to the API service.
-- `elrazi_maintenance`: separate low-privilege scheduled-maintenance login; it receives execute permission only on the narrow expired-rate-bucket cleanup function.
+- `elrazi_maintenance`: separate low-privilege scheduled-maintenance login; it receives execute permission only on the expired API and login-rate-bucket cleanup functions.
 - Optional worker roles must be created separately after their job-specific queries and RLS context have been audited.
 
 ## Provisioning template
@@ -30,7 +30,7 @@ CREATE ROLE elrazi_maintenance
 GRANT elrazi_schema_owner TO elrazi_migrator;
 ```
 
-After migration 020, grant `EXECUTE ON FUNCTION public.cleanup_expired_rate_limit_buckets()` only to `elrazi_maintenance`. Do not grant it to the API role. Schedule it through the university's approved job scheduler.\n\nDo not grant `elrazi_schema_owner`, `elrazi_migrator`, or `elrazi_maintenance` to `elrazi_api`. Do not grant API membership in any role with elevated privileges. Confirm the roles have no unintended memberships.
+After migrations 020 and 030, grant EXECUTE on `public.cleanup_expired_rate_limit_buckets()` and `public.cleanup_expired_identity_login_rate_limit_buckets()` only to `elrazi_maintenance`. Do not grant either cleanup function to the API role. Schedule cleanup through the university-approved job scheduler. Migration 030 grants EXECUTE on `public.consume_identity_login_rate_limit(text, bytea, integer, integer)` only to `elrazi_api` when that role exists; the API role receives no direct table privileges for the private login bucket table.\n\nDo not grant `elrazi_schema_owner`, `elrazi_migrator`, or `elrazi_maintenance` to `elrazi_api`. Do not grant API membership in any role with elevated privileges. Confirm the roles have no unintended memberships.
 
 The deployment pipeline sets:
 - `MIGRATION_DATABASE_URL` to the migrator login.
@@ -44,7 +44,7 @@ The API service sets:
 
 ## Explicit grants
 
-Do not use `GRANT ALL ON ALL TABLES` or default privileges as a shortcut. The API role needs a reviewed, explicit grant matrix for each repository operation. Grant only the columns required by each API path; question-answer keys and explanations must not be exposed through student-facing projections. For `api_idempotency_records`, grant only the operations used by the attempt answer service, and keep the actor-isolation RLS policy enabled. For `api_rate_limit_buckets`, grant only `SELECT`, `INSERT`, and `UPDATE` to the API role; its actor-scoped RLS policy restricts access to the current actor. Do not grant API `DELETE`. Expired bucket cleanup must run as a separate maintenance identity or scheduled DBA job.
+Do not use `GRANT ALL ON ALL TABLES` or default privileges as a shortcut. The API role needs a reviewed, explicit grant matrix for each repository operation. Grant only the columns required by each API path; question-answer keys and explanations must not be exposed through student-facing projections. For `api_idempotency_records`, grant only the operations used by the attempt answer service, and keep the actor-isolation RLS policy enabled. For `api_rate_limit_buckets`, grant only `SELECT`, `INSERT`, and `UPDATE` to the API role; its actor-scoped RLS policy restricts access to the current actor. Do not grant API `DELETE`. The login throttle table `identity_login_rate_limit_buckets` is private and has no direct API table grants; the API calls the narrowly scoped SECURITY DEFINER function `consume_identity_login_rate_limit`, which accepts only KMS-HMAC digest bytes and validated quota parameters. Only the maintenance role may execute the expired-login-bucket cleanup function.
 
 Before release, verify:
 1. `elrazi_api` is not a superuser, schema owner, member of the migrator/owner roles, or `BYPASSRLS`.

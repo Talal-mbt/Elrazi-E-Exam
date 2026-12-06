@@ -10,6 +10,7 @@ test("system composition wires repositories and protected services", () => {
   const system = createElraziSystem({ pool: fakePool, passwordHasher, env: {} });
   assert.equal(typeof system.server.listen, "function");
   assert.equal(typeof system.services.authentication.login, "function");
+  assert.equal(typeof system.preAuthRateLimiter.consume, "function");
   assert.equal(typeof system.services.authentication.authenticateRequest, "function");
   assert.equal(typeof system.services.authentication.changePassword, "function");
   assert.equal(typeof system.services.authentication.startMfaEnrollment, "function");

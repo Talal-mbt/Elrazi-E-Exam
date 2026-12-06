@@ -88,7 +88,7 @@ The API supports AWS KMS envelope encryption for staff TOTP secrets and keyed fi
 
 The runtime uses the AWS SDK default credential provider chain. In production, prefer a workload IAM role with least-privilege access to only these two keys; do not create or commit long-lived access keys. The data-encryption key and fingerprint key must be different KMS keys. Bind key policies to the API workload role, restrict key administration separately, enable rotation where supported, and retain old key versions for decryption during rotation.
 
-Production startup now fails closed when the AWS KMS settings are absent or incomplete. The final AWS region and hosting provider remain deployment decisions; keep the API and KMS keys geographically close and confirm university data-residency requirements before creating non-movable KMS keys. Initial staff MFA enrollment is implemented in PR #27; production KMS provisioning, verified account provisioning, IP-based pre-authentication throttling, and production readiness remain outstanding.
+Production startup now fails closed when the AWS KMS settings are absent or incomplete. The final AWS region and hosting provider remain deployment decisions; keep the API and KMS keys geographically close and confirm university data-residency requirements before creating non-movable KMS keys. KMS-HMAC IP and login-identifier throttling now runs before password verification; production use still requires migration 030, the restricted function grant to elrazi_api, trusted proxy configuration where applicable, KMS provisioning and abuse monitoring.
 
 ## Isolated synthetic demo workspace
 
@@ -109,7 +109,7 @@ This repository is not yet a production exam service. The following must be conf
 
 1. Provision first-party local identity accounts only from verified university records; execute the one-time operator-controlled initial security administrator bootstrap, enforce password change and complete staff TOTP enrollment with production KMS.
 2. Provision PostgreSQL, apply migrations in order, configure secrets, backups, monitoring, and private evidence storage.
-3. Connect the protected API to the production PostgreSQL pool and least-privilege runtime role; finish pre-authentication IP throttling, production KMS configuration, login abuse alerts and operational monitoring.
+3. Connect the protected API to the production PostgreSQL pool and least-privilege runtime role; apply migration 030, verify the elrazi_api execute grant for the private login-throttle function, configure trusted proxies if used, production KMS, login-abuse alerts and operational monitoring.
 4. Complete bulk question-bank import, production student/admin screens, and verified academic data import.
 5. Complete secure document capture/OCR/liveness provider integration, human review UI, verified deletion worker, and retention policy.
 6. Run security review, accessibility/device tests, recovery tests, and load tests at the target concurrency before launch.
@@ -150,8 +150,9 @@ For a fresh PostgreSQL database, review and apply the SQL files in this order:
 27. `docs/architecture/027-staff-mfa-enrollment-session.sql`
 28. `docs/architecture/028-staff-account-management-permissions.sql`
 29. `docs/architecture/029-security-admin-bootstrap.sql`
+30. `docs/architecture/030-pre-auth-login-rate-limits.sql`
 
-All 29 repository migrations are part of the ordered schema history. They have not been applied to a live university database. Back up and test the complete sequence in a disposable PostgreSQL staging database first; verify the migration checksums and runtime-role grants before any production application. The database host, credentials, AWS KMS keys and private object storage still require protected deployment provisioning.
+All 30 repository migrations are part of the ordered schema history. They have not been applied to a live university database. Back up and test the complete sequence in a disposable PostgreSQL staging database first; verify the migration checksums and runtime-role grants before any production application. The database host, credentials, AWS KMS keys and private object storage still require protected deployment provisioning.
 
 ### Implemented service boundaries
 
@@ -191,7 +192,7 @@ The migration runner uses a PostgreSQL advisory lock and records migration check
 
 ### API composition and identity review
 
-`server/system.mjs` composes the PostgreSQL repositories and protected services around first-party Elrazi identity accounts. The API exposes local login, session, logout and forced-password-change routes. Browser sessions use opaque server-side token digests, HttpOnly session cookies, a readable CSRF cookie, origin checks, CSRF validation, idle/absolute expiry and revocation. Staff sign-in fails closed until the production KMS-backed TOTP encryption adapter and verified staff accounts are configured. Mandatory MFA enrollment UI/API is implemented; production account provisioning, full staff lifecycle UI, recovery-code rotation/lost-device recovery and pre-authentication IP throttling remain incomplete. No demo verifier or bypass login is included.
+`server/system.mjs` composes the PostgreSQL repositories and protected services around first-party Elrazi identity accounts. The API exposes local login, session, logout and forced-password-change routes. Browser sessions use opaque server-side token digests, HttpOnly session cookies, a readable CSRF cookie, origin checks, CSRF validation, idle/absolute expiry and revocation. Staff sign-in fails closed until the production KMS-backed TOTP encryption adapter and verified staff accounts are configured. Mandatory MFA enrollment UI/API, staff invitation and guarded account lifecycle are implemented. Recovery-code rotation/lost-device recovery, production account provisioning and deployment configuration still require completion. Login throttling uses KMS-HMAC fingerprints for socket IP and normalized identifier; the private SQL function is granted only to the API role. No demo verifier or bypass login is included.
 
 Identity review decisions are exposed at `POST /v1/admin/identity-cases/{caseId}/decision`. The reviewer identity and academic scope are derived server-side; unlinked cases require university-wide reviewer permission.
 
