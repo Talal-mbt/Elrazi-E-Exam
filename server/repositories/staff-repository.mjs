@@ -336,6 +336,106 @@ export function createStaffRepository(pool) {
       return { staffId: targetStaffId, accountId, loginIdentifier: loginIdentifier.trim(), status: "ACTIVE" };
     },
 
+    /**
+     * Must run inside the authenticated request transaction. The transaction advisory lock
+     * serializes concurrent security-account changes and last-administrator checks.
+     */
+    async updateStaffIdentityAccess({ actorStaffId, targetStaffId, action, requestId = null }) {
+      if (typeof actorStaffId !== "string" || !/^[0-9a-f-]{36}$/i.test(actorStaffId) ||
+          typeof targetStaffId !== "string" || !/^[0-9a-f-]{36}$/i.test(targetStaffId) ||
+          !["ENABLE", "DISABLE"].includes(action) ||
+          (requestId !== null && (typeof requestId !== "string" || requestId.length > 128))) {
+        throw new TypeError("Invalid staff account access command.");
+      }
+      await pool.query("SELECT pg_advisory_xact_lock($1, $2)", [1784621123, 29029]);
+      const locked = await pool.query(`
+        SELECT st.id AS staff_id, ia.id AS account_id, ia.status AS account_status,
+          ia.mfa_enabled, ia.locked_until,
+          EXISTS (
+            SELECT 1 FROM staff_role_assignments sra
+            JOIN roles r ON r.id = sra.role_id
+            JOIN role_permissions rp ON rp.role_id = r.id
+            JOIN permissions p ON p.id = rp.permission_id
+            WHERE sra.staff_id = st.id AND sra.revoked_at IS NULL
+              AND sra.college_id IS NULL AND sra.department_id IS NULL
+              AND p.code = 'security.admin'
+          ) AS has_global_security_admin
+        FROM staff_accounts st
+        JOIN identity_accounts ia ON ia.staff_id = st.id AND ia.account_type = 'STAFF'
+        WHERE st.id = $1 AND st.is_active = true
+        FOR UPDATE OF st, ia
+      `, [targetStaffId]);
+      const account = locked.rows?.[0];
+      if (!account) throw Object.assign(new Error("STAFF_ACCOUNT_NOT_FOUND"), { code: "STAFF_ACCOUNT_NOT_FOUND" });
+
+      if (action === "ENABLE") {
+        if (account.account_status !== "DISABLED") throw Object.assign(new Error("STAFF_ACCOUNT_NOT_DISABLED"), { code: "STAFF_ACCOUNT_NOT_DISABLED" });
+        const updated = await pool.query(`
+          UPDATE identity_accounts
+          SET status = 'ACTIVE', failed_login_count = 0, locked_until = NULL, updated_at = now()
+          WHERE id = $1 AND account_type = 'STAFF' AND status = 'DISABLED'
+          RETURNING id
+        `, [account.account_id]);
+        if (updated.rowCount !== 1) throw Object.assign(new Error("STAFF_ACCOUNT_NOT_DISABLED"), { code: "STAFF_ACCOUNT_NOT_DISABLED" });
+        const audit = await pool.query(`
+          INSERT INTO identity_audit_events
+            (actor_account_id, target_account_id, event_code, outcome, request_id, metadata)
+          SELECT actor.id, target.id, 'STAFF_ACCOUNT_ENABLED', 'SUCCESS', $3,
+            jsonb_build_object('previousStatus', 'DISABLED', 'newStatus', 'ACTIVE', 'sessionsRestored', 0)
+          FROM identity_accounts actor JOIN identity_accounts target ON target.id = $2
+          WHERE actor.account_type = 'STAFF' AND actor.staff_id = $1
+            AND actor.status = 'ACTIVE' AND actor.mfa_enabled = true AND target.account_type = 'STAFF'
+        `, [actorStaffId, account.account_id, requestId]);
+        if (audit.rowCount !== 1) throw Object.assign(new Error("STAFF_ACCOUNT_AUDIT_FAILED"), { code: "STAFF_ACCOUNT_AUDIT_FAILED" });
+        return { staffId: targetStaffId, accountId: account.account_id, status: "ACTIVE", sessionsRevoked: 0 };
+      }
+
+      if (account.account_status === "DISABLED") throw Object.assign(new Error("STAFF_ACCOUNT_ALREADY_DISABLED"), { code: "STAFF_ACCOUNT_ALREADY_DISABLED" });
+      const lockUntil = account.locked_until ? new Date(account.locked_until).getTime() : 0;
+      if (account.has_global_security_admin === true && account.account_status === "ACTIVE" &&
+          account.mfa_enabled === true && (!lockUntil || lockUntil <= Date.now())) {
+        const admins = await pool.query(`
+          SELECT count(DISTINCT ia.id)::integer AS active_security_admins
+          FROM identity_accounts ia
+          JOIN staff_accounts st ON st.id = ia.staff_id
+          JOIN staff_role_assignments sra ON sra.staff_id = st.id AND sra.revoked_at IS NULL
+            AND sra.college_id IS NULL AND sra.department_id IS NULL
+          JOIN roles r ON r.id = sra.role_id
+          JOIN role_permissions rp ON rp.role_id = r.id
+          JOIN permissions p ON p.id = rp.permission_id AND p.code = 'security.admin'
+          WHERE ia.account_type = 'STAFF' AND ia.status = 'ACTIVE' AND ia.mfa_enabled = true
+            AND (ia.locked_until IS NULL OR ia.locked_until <= now()) AND st.is_active = true
+        `);
+        if (Number(admins.rows?.[0]?.active_security_admins ?? 0) <= 1) {
+          throw Object.assign(new Error("LAST_SECURITY_ADMIN_CANNOT_BE_DISABLED"), { code: "LAST_SECURITY_ADMIN_CANNOT_BE_DISABLED" });
+        }
+      }
+
+      const updated = await pool.query(`
+        UPDATE identity_accounts SET status = 'DISABLED', updated_at = now()
+        WHERE id = $1 AND account_type = 'STAFF' AND status <> 'DISABLED' RETURNING id
+      `, [account.account_id]);
+      if (updated.rowCount !== 1) throw Object.assign(new Error("STAFF_ACCOUNT_ALREADY_DISABLED"), { code: "STAFF_ACCOUNT_ALREADY_DISABLED" });
+      const revoked = await pool.query(`
+        UPDATE identity_sessions
+        SET revoked_at = now(), revoke_reason = 'STAFF_ACCOUNT_DISABLED'
+        WHERE account_id = $1 AND revoked_at IS NULL
+        RETURNING id
+      `, [account.account_id]);
+      const sessionsRevoked = Number(revoked.rowCount ?? 0);
+      const audit = await pool.query(`
+        INSERT INTO identity_audit_events
+          (actor_account_id, target_account_id, event_code, outcome, request_id, metadata)
+        SELECT actor.id, target.id, 'STAFF_ACCOUNT_DISABLED', 'SUCCESS', $3,
+          jsonb_build_object('previousStatus', $4::text, 'newStatus', 'DISABLED', 'sessionsRevoked', $5::integer)
+        FROM identity_accounts actor JOIN identity_accounts target ON target.id = $2
+        WHERE actor.account_type = 'STAFF' AND actor.staff_id = $1
+          AND actor.status = 'ACTIVE' AND actor.mfa_enabled = true AND target.account_type = 'STAFF'
+      `, [actorStaffId, account.account_id, requestId, account.account_status, sessionsRevoked]);
+      if (audit.rowCount !== 1) throw Object.assign(new Error("STAFF_ACCOUNT_AUDIT_FAILED"), { code: "STAFF_ACCOUNT_AUDIT_FAILED" });
+      return { staffId: targetStaffId, accountId: account.account_id, status: "DISABLED", sessionsRevoked };
+    },
+
     /** Role catalog is metadata only; grant operations are deliberately separate. */
     async listRoleCatalog() {
       const result = await pool.query(`
