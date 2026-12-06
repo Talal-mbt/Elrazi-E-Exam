@@ -152,7 +152,11 @@ export function createApiRouteHandler({ authenticationService, attemptService, s
         ? await authenticationService.authenticateRequest(req)
         : { principal: await authenticationService.authenticateAuthorizationHeader(req.headers?.authorization) };
       const principal = authenticated.principal;
-      if (authenticated.authLevel === "ENROLLMENT" && !["auth-session", "auth-logout", "auth-password", "auth-mfa-enroll-start", "auth-mfa-enroll-verify"].includes(route.key)) {\n        send(res, 403, { error: "MFA_ENROLLMENT_REQUIRED" });\n        return true;\n      }\n      if (authenticated.mustChangePassword && !["auth-session", "auth-logout", "auth-password"].includes(route.key)) {
+      if (authenticated.authLevel === "ENROLLMENT" && !["auth-session", "auth-logout", "auth-password", "auth-mfa-enroll-start", "auth-mfa-enroll-verify"].includes(route.key)) {
+        send(res, 403, { error: "MFA_ENROLLMENT_REQUIRED" });
+        return true;
+      }
+      if (authenticated.mustChangePassword && !["auth-session", "auth-logout", "auth-password"].includes(route.key)) {
         send(res, 403, { error: "PASSWORD_CHANGE_REQUIRED" });
         return true;
       }
