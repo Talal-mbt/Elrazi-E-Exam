@@ -36,7 +36,8 @@ test("staff directory forwards only explicitly authorized scopes and bounded pag
 
 test("staff directory rejects invalid filters and never forwards unrelated role assignments", async () => {
   let called = false;
-  const service = createStaffDirectoryService({ staffRepository: { async listScopedStaff() { called = true; return { items: [], hasMore: false }; } } });
+  let receivedScopes;
+  const service = createStaffDirectoryService({ staffRepository: { async listScopedStaff(input) { called = true; receivedScopes = input.scopes; return { items: [], hasMore: false }; } } });
   await assert.rejects(service.list({ principal, status: "ROOT" }), { code: "INVALID_STAFF_DIRECTORY_QUERY" });
   assert.equal(called, false);
   const mixed = { ...principal, assignments: [
@@ -45,4 +46,5 @@ test("staff directory rejects invalid filters and never forwards unrelated role 
   ] };
   await service.list({ principal: mixed });
   assert.equal(called, true);
+  assert.deepEqual(receivedScopes, [{ collegeId: "college-1", departmentId: null }]);
 });
