@@ -178,7 +178,8 @@ export default function App() {
       <aside className="side-nav"><div className="side-brand"><Logo compact/><span>EXAMINATION OPERATIONS</span></div><div className="nav-caption">CONTROL CENTER</div>{menu.map(item => <button key={item.section} className={adminSection === item.section ? "selected" : ""} onClick={() => navigateAdminSection(item.section)}><span>{item.icon}</span>{item.section}</button>)}<div className="side-foot">ELRAZI E-EXAM PLATFORM<br/>Authenticated workspace</div></aside>
       <section className="workspace-content">
         <div className="page-heading"><div><div className="eyebrow">ELRAZI CONTROL CENTER / {adminSection.toUpperCase()}</div><h1>{adminSection}</h1><p>{sectionDescription(adminSection)}</p></div></div>
-        {adminSection === "Students" && <AdminStudentDirectoryPanel />}\n        {adminSection === "Identity Review" && <AdminIdentityReviewPanel />}
+        {adminSection === "Students" && <AdminStudentDirectoryPanel />}
+        {adminSection === "Identity Review" && <AdminIdentityReviewPanel />}
         {adminSection === "Question Bank" && <AdminOperationsPanel mode="questions" />}
         {adminSection === "Examinations" && <AdminOperationsPanel mode="exams" />}
         {adminSection === "Results Review" && <AdminOperationsPanel mode="results" />}
