@@ -25,7 +25,8 @@ export const MIGRATIONS = [
   ["021-local-university-identity", "../../docs/architecture/021-local-university-identity.sql"],
   ["022-identity-mfa-challenges", "../../docs/architecture/022-identity-mfa-challenges.sql"],
   ["023-exam-close-and-result-publication-permissions", "../../docs/architecture/023-exam-close-and-result-publication-permissions.sql"],
-  ["024-question-bank-bulk-import", "../../docs/architecture/024-question-bank-bulk-import.sql"]
+  ["024-question-bank-bulk-import", "../../docs/architecture/024-question-bank-bulk-import.sql"],
+  ["025-student-lifecycle-management-permission", "../../docs/architecture/025-student-lifecycle-management-permission.sql"]
 ];
 
 const checksum = (content) => createHash("sha256").update(content).digest("hex");

@@ -2,6 +2,8 @@
  * PostgreSQL read repository for exam eligibility.
  * Inject a trusted pg-compatible pool; never accept eligibility facts from clients.
  */
+const fail = (code) => Object.assign(new Error(code), { code });
+
 export function createStudentRepository(pool) {
   if (!pool || typeof pool.query !== "function") {
     throw new TypeError("A trusted PostgreSQL-compatible pool is required.");
@@ -78,7 +80,7 @@ export function createStudentRepository(pool) {
       }
       const result = await pool.query(`
         SELECT s.id AS student_id, s.student_number, s.academic_status,
-          s.current_academic_year, s.admitted_on, s.registration_method,
+          s.current_academic_year, s.cohort_id, s.admitted_on, s.registration_method, p.duration_years,
           co.code AS cohort_code, co.name AS cohort_name,
           p.name_en AS programme_name, d.name_en AS department_name,
           c.name_en AS college_name, c.id AS college_id, d.id AS department_id,
@@ -140,6 +142,8 @@ export function createStudentRepository(pool) {
       return {
         studentId: row.student_id,
         studentNumber: row.student_number,
+        cohortId: row.cohort_id,
+        programmeDurationYears: row.duration_years,
         academicStatus: row.academic_status,
         academicYearLevel: row.current_academic_year,
         admittedOn: row.admitted_on,
@@ -161,9 +165,177 @@ export function createStudentRepository(pool) {
           eventType: item.event_type, effectiveOn: item.effective_on,
           previousYearLevel: item.previous_year_level, newYearLevel: item.new_year_level,
           previousStatus: item.previous_status, newStatus: item.new_status,
-          reasonCode: item.reason_code, recordedAt: item.recorded_at
+          reasonCode: item.reason_code, reason: item.reason, recordedAt: item.recorded_at
         }))
       };
+    },
+
+    async getStudentManagementScope({ staffId, studentId }) {
+      const result = await pool.query(`
+        SELECT d.college_id, d.id AS department_id
+        FROM students s
+        LEFT JOIN cohorts co ON co.id = s.cohort_id
+        LEFT JOIN programmes p ON p.id = co.programme_id
+        LEFT JOIN departments d ON d.id = p.department_id
+        WHERE s.id = $2 AND EXISTS (
+          SELECT 1 FROM staff_role_assignments sra
+          JOIN role_permissions rp ON rp.role_id = sra.role_id
+          JOIN permissions perm ON perm.id = rp.permission_id
+          WHERE sra.staff_id = $1 AND sra.revoked_at IS NULL
+            AND perm.code = 'student.manage'
+            AND ((sra.college_id IS NULL AND sra.department_id IS NULL)
+              OR (sra.department_id IS NOT NULL AND sra.department_id = d.id
+                  AND (sra.college_id IS NULL OR sra.college_id = d.college_id))
+              OR (sra.department_id IS NULL AND sra.college_id = d.college_id))
+        )
+      `, [staffId, studentId]);
+      return result.rows?.[0] ?? null;
+    },
+
+    async applyLifecycleEvent({ staffId, studentId, eventType, effectiveOn, reasonCode, reason, targetCohortId = null }) {
+      const allowedEvents = ["ADMITTED","PROMOTED","REPEATED","FROZEN","REACTIVATED","TRANSFERRED","WITHDRAWN","GRADUATED"];
+      if (!allowedEvents.includes(eventType) ||
+          typeof effectiveOn !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(effectiveOn) ||
+          !Number.isFinite(Date.parse(effectiveOn + "T00:00:00Z")) ||
+          typeof reasonCode !== "string" || !/^[A-Z0-9_]{2,40}$/.test(reasonCode) ||
+          typeof reason !== "string" || reason.trim().length < 5 || reason.length > 1000 ||
+          (eventType === "TRANSFERRED" && (typeof targetCohortId !== "string" || !/^[0-9a-f-]{36}$/i.test(targetCohortId)))) {
+        throw Object.assign(new Error("INVALID_STUDENT_LIFECYCLE_EVENT"), { code: "INVALID_STUDENT_LIFECYCLE_EVENT" });
+      }
+      const client = await pool.connect();
+      try {
+        await client.query("BEGIN");
+        const locked = await client.query(`
+          SELECT s.id, s.student_number, s.academic_status, s.current_academic_year,
+            s.cohort_id, sip.identity_verified_at, co.programme_id, co.curriculum_id,
+            p.duration_years, d.college_id, d.id AS department_id
+          FROM students s
+          LEFT JOIN student_identity_profiles sip ON sip.student_id = s.id
+          LEFT JOIN cohorts co ON co.id = s.cohort_id
+          LEFT JOIN programmes p ON p.id = co.programme_id
+          LEFT JOIN departments d ON d.id = p.department_id
+          WHERE s.id = $1 AND EXISTS (
+            SELECT 1 FROM staff_role_assignments sra
+            JOIN role_permissions rp ON rp.role_id = sra.role_id
+            JOIN permissions perm ON perm.id = rp.permission_id
+            WHERE sra.staff_id = $2 AND sra.revoked_at IS NULL
+              AND perm.code = 'student.manage'
+              AND ((sra.college_id IS NULL AND sra.department_id IS NULL)
+                OR (sra.department_id IS NOT NULL AND sra.department_id = d.id
+                    AND (sra.college_id IS NULL OR sra.college_id = d.college_id))
+                OR (sra.department_id IS NULL AND sra.college_id = d.college_id))
+          )
+          FOR UPDATE OF s
+        `, [studentId, staffId]);
+        const current = locked.rows?.[0];
+        if (!current) throw fail("STUDENT_RECORD_NOT_FOUND");
+        let nextStatus = current.academic_status;
+        let nextYear = current.current_academic_year;
+        let nextCohortId = current.cohort_id;
+        let admittedOn = null;
+
+        const requireActive = () => { if (current.academic_status !== "ACTIVE") throw fail("STUDENT_LIFECYCLE_TRANSITION_INVALID"); };
+        const verifyCurriculum = async ({ throughYear = null, allYears = false }) => {
+          if (!current.curriculum_id) throw fail("CURRICULUM_NOT_CONFIGURED");
+          const progress = await client.query(`
+            SELECT COUNT(*)::integer AS required,
+              COUNT(*) FILTER (WHERE EXISTS (
+                SELECT 1 FROM course_offerings offering
+                JOIN course_registrations registration
+                  ON registration.course_offering_id = offering.id
+                WHERE offering.course_id = course.id
+                  AND registration.student_id = $1
+                  AND registration.status = 'COMPLETED'
+              ))::integer AS completed
+            FROM courses course
+            WHERE course.curriculum_id = $2 AND course.is_core = true
+              AND ($3::boolean = true OR course.academic_year_level = $4)
+          `, [studentId, current.curriculum_id, allYears, throughYear]);
+          const required = Number(progress.rows?.[0]?.required ?? 0);
+          const completed = Number(progress.rows?.[0]?.completed ?? 0);
+          if (required === 0 || completed !== required) throw fail("CURRICULUM_REQUIREMENTS_INCOMPLETE");
+          const outstanding = await client.query(`
+            SELECT COUNT(*)::integer AS total
+            FROM course_registrations
+            WHERE student_id = $1 AND status IN ('REGISTERED','INCOMPLETE')
+          `, [studentId]);
+          if (Number(outstanding.rows?.[0]?.total ?? 0) > 0) throw fail("COURSE_REGISTRATIONS_OUTSTANDING");
+        };
+
+        switch (eventType) {
+          case "ADMITTED":
+            if (current.academic_status !== "PENDING" || !current.cohort_id || !current.identity_verified_at) throw fail("STUDENT_ADMISSION_REQUIREMENTS_NOT_MET");
+            nextStatus = "ACTIVE"; nextYear = 1; admittedOn = effectiveOn;
+            break;
+          case "PROMOTED":
+            requireActive();
+            if (!current.current_academic_year || !current.duration_years || current.current_academic_year >= current.duration_years) throw fail("PROGRAMME_YEAR_LIMIT_REACHED");
+            await verifyCurriculum({ throughYear: current.current_academic_year });
+            nextYear = current.current_academic_year + 1;
+            break;
+          case "REPEATED":
+            requireActive();
+            if (!current.current_academic_year) throw fail("STUDENT_ACADEMIC_YEAR_MISSING");
+            break;
+          case "FROZEN":
+            requireActive(); nextStatus = "SUSPENDED";
+            break;
+          case "REACTIVATED":
+            if (current.academic_status !== "SUSPENDED") throw fail("STUDENT_LIFECYCLE_TRANSITION_INVALID");
+            nextStatus = "ACTIVE";
+            break;
+          case "TRANSFERRED": {
+            requireActive();
+            const target = await client.query(`
+              SELECT id, programme_id, curriculum_id, is_active
+              FROM cohorts WHERE id = $1
+            `, [targetCohortId]);
+            const cohort = target.rows?.[0];
+            if (!cohort || !cohort.is_active) throw fail("TRANSFER_COHORT_NOT_AVAILABLE");
+            if (cohort.programme_id !== current.programme_id || cohort.curriculum_id !== current.curriculum_id) throw fail("TRANSFER_REQUIRES_CREDIT_MAPPING");
+            nextCohortId = cohort.id;
+            break;
+          }
+          case "WITHDRAWN":
+            if (!["ACTIVE","SUSPENDED"].includes(current.academic_status)) throw fail("STUDENT_LIFECYCLE_TRANSITION_INVALID");
+            nextStatus = "WITHDRAWN";
+            await client.query("UPDATE course_registrations SET status = 'DROPPED' WHERE student_id = $1 AND status = 'REGISTERED'", [studentId]);
+            break;
+          case "GRADUATED":
+            requireActive();
+            if (!current.duration_years || !current.current_academic_year || current.current_academic_year < current.duration_years) throw fail("PROGRAMME_COMPLETION_NOT_REACHED");
+            await verifyCurriculum({ allYears: true });
+            nextStatus = "GRADUATED";
+            break;
+        }
+
+        await client.query(`
+          UPDATE students SET academic_status = $2, current_academic_year = $3,
+            cohort_id = $4, admitted_on = COALESCE($5, admitted_on), updated_at = now()
+          WHERE id = $1
+        `, [studentId, nextStatus, nextYear, nextCohortId, admittedOn]);
+        const inserted = await client.query(`
+          INSERT INTO student_academic_events
+            (student_id, event_type, effective_on, previous_cohort_id, new_cohort_id,
+             previous_year_level, new_year_level, previous_status, new_status,
+             reason_code, reason, recorded_by)
+          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+          RETURNING id, event_type, effective_on, previous_year_level, new_year_level,
+            previous_status, new_status, reason_code, recorded_at
+        `, [studentId, eventType, effectiveOn, current.cohort_id, nextCohortId,
+            current.current_academic_year, nextYear, current.academic_status, nextStatus,
+            reasonCode, reason.trim(), staffId]);
+        await client.query(`
+          INSERT INTO audit_events (actor_staff_id, action, entity_type, entity_id, metadata)
+          VALUES ($1,'STUDENT_LIFECYCLE_EVENT_RECORDED','STUDENT',$2,
+            jsonb_build_object('event_type',$3,'reason_code',$4,'effective_on',$5))
+        `, [staffId, studentId, eventType, reasonCode, effectiveOn]);
+        await client.query("COMMIT");
+        return { ...inserted.rows[0], studentId, academicStatus: nextStatus, academicYearLevel: nextYear };
+      } catch (error) {
+        try { await client.query("ROLLBACK"); } catch {}
+        throw error;
+      } finally { client.release(); }
     },
 
     async getExamEligibilityRecord({ studentId, examinationId }) {
