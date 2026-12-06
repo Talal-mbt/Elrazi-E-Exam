@@ -101,7 +101,7 @@ export function createLocalAuthenticationService({
     let authLevel = "PASSWORD";
     if (account.accountType === "STAFF") {
       if (!account.mfaEnabled) {
-        if (!encryptionProvider || typeof encryptionProvider.encrypt !== "function") {
+        if (!encryptionProvider || typeof encryptionProvider.encrypt !== "function" || typeof encryptionProvider.decrypt !== "function") {
           throw fail("STAFF_MFA_UNAVAILABLE");
         }
         authLevel = "ENROLLMENT";
@@ -247,7 +247,7 @@ export function createLocalAuthenticationService({
     const challengeHash = hashSessionToken(challengeToken);
     if (!challengeHash) throw fail("MFA_ENROLLMENT_UNAVAILABLE");
     const expiresAt = new Date(clock() + MFA_ENROLLMENT_SECONDS * 1000);
-    await identityRepository.createMfaEnrollmentChallenge({
+    const challenge = await identityRepository.createMfaEnrollmentChallenge({
       accountId,
       challengeHash,
       pendingSecretCiphertext: envelope.ciphertext,
@@ -255,6 +255,7 @@ export function createLocalAuthenticationService({
       pendingSecretKeyVersion: envelope.keyVersion,
       expiresAt
     });
+    if (!challenge) throw fail("MFA_ENROLLMENT_UNAVAILABLE");
 
     return Object.freeze({
       challengeToken,
