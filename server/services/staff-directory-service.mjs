@@ -68,6 +68,28 @@ export function createStaffDirectoryService({ staffRepository }) {
         offset,
         hasMore: result.hasMore
       };
+    },
+
+    /** Only expose roles whose every permission the actor already holds. */
+    async listAssignableRoles({ principal }) {
+      if (!principal?.staffId || !Array.isArray(principal.assignments)) {
+        throw fail("AUTHENTICATION_REQUIRED");
+      }
+      const managerAssignments = principal.assignments.filter((assignment) =>
+        assignment?.isActive === true &&
+        Array.isArray(assignment.permissions) &&
+        assignment.permissions.includes("staff.roles.manage")
+      );
+      if (!managerAssignments.length) throw fail("FORBIDDEN");
+      if (typeof staffRepository.listRoleCatalog !== "function") throw fail("STAFF_ROLE_CATALOG_UNAVAILABLE");
+      const heldPermissions = new Set(managerAssignments.flatMap((assignment) => assignment.permissions));
+      const roles = await staffRepository.listRoleCatalog();
+      return roles.filter((role) =>
+        Array.isArray(role.permissions) && role.permissions.every((permission) => heldPermissions.has(permission))
+      ).map((role) => ({
+        roleCode: role.roleCode, name: role.name, description: role.description,
+        permissions: role.permissions
+      }));
     }
   });
 }
