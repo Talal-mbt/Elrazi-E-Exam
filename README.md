@@ -186,7 +186,7 @@ Configure `DATABASE_URL` in a protected server environment, review the SQL files
 npm run db:migrate
 ```
 
-The migration runner uses a PostgreSQL advisory lock and records migration checksums in `schema_migrations`. It does not seed university student records. Never run migrations against a production database before testing on a disposable staging database and taking a verified backup. The regular `npm run start:api` command remains a health-only scaffold until the production service composition and verified identity provider are configured.
+The migration runner uses a PostgreSQL advisory lock and records migration checksums in `schema_migrations`. It does not seed university student records. Never run migrations against a production database before testing on a disposable staging database and taking a verified backup. The regular `npm run start:api` command remains unavailable for production until the protected API deployment, production database role/grants, KMS keys, approved local identity accounts and operational secrets are configured.
 
 
 ### API composition and identity review
