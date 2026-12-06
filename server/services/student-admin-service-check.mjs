@@ -70,3 +70,37 @@ test("student detail service rejects malformed identifiers and anonymous callers
   await assert.rejects(service.getRecord({ principal: null, studentId: "bad" }), { code: "AUTHENTICATION_REQUIRED" });
   await assert.rejects(service.getRecord({ principal, studentId: "bad" }), { code: "INVALID_STUDENT_ID" });
 });
+
+test("student lifecycle commands require separate scoped student.manage permission", async () => {
+  let applied = false;
+  const service = createStudentAdminService({ studentRepository: {
+    async listScopedStudents() { return { items: [], hasMore: false }; },
+    async getStudentManagementScope() { return { college_id: "college-1", department_id: "department-1" }; },
+    async applyLifecycleEvent(input) { applied = true; return { eventType: input.eventType, studentId: input.studentId }; }
+  }});
+  const writer = { staffId: "staff-1", assignments: [{ isActive: true, collegeId: "college-1", departmentId: "department-1", permissions: ["student.read"] }] };
+  await assert.rejects(service.recordLifecycleEvent({
+    principal: writer, studentId: "00000000-0000-0000-0000-000000000001",
+    eventType: "FROZEN", effectiveOn: "2026-12-06", reasonCode: "APPROVED_LEAVE", reason: "Approved leave"
+  }), { code: "FORBIDDEN" });
+  assert.equal(applied, false);
+  const manager = { staffId: "staff-2", assignments: [{ isActive: true, collegeId: "college-1", departmentId: "department-1", permissions: ["student.manage"] }] };
+  const result = await service.recordLifecycleEvent({
+    principal: manager, studentId: "00000000-0000-0000-0000-000000000001",
+    eventType: "FROZEN", effectiveOn: "2026-12-06", reasonCode: "APPROVED_LEAVE", reason: "Approved leave"
+  });
+  assert.equal(result.eventType, "FROZEN");
+  assert.equal(applied, true);
+});
+
+test("student record exposes lifecycle controls only when the caller has management scope", async () => {
+  const service = createStudentAdminService({ studentRepository: {
+    async listScopedStudents() { return { items: [], hasMore: false }; },
+    async getScopedStudentRecord() { return { studentId: "s1", collegeId: "college-1", departmentId: "department-1" }; },
+    async getStudentManagementScope() { return { college_id: "college-1", department_id: "department-1" }; }
+  }});
+  const readOnly = { staffId: "staff-1", assignments: [{ isActive: true, collegeId: "college-1", departmentId: "department-1", permissions: ["student.read"] }] };
+  const manager = { staffId: "staff-2", assignments: [{ isActive: true, collegeId: "college-1", departmentId: "department-1", permissions: ["student.read", "student.manage"] }] };
+  assert.equal((await service.getRecord({ principal: readOnly, studentId: "00000000-0000-0000-0000-000000000001" })).canManage, false);
+  assert.equal((await service.getRecord({ principal: manager, studentId: "00000000-0000-0000-0000-000000000001" })).canManage, true);
+});
