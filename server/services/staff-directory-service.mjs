@@ -120,7 +120,11 @@ export function createStaffDirectoryService({ staffRepository }) {
       if (!assignment.permissions.every((permission) => hasPermission({ assignments: principal.assignments, permission, ...scope }))) {
         throw fail("STAFF_ROLE_NOT_ASSIGNABLE");
       }
-      return staffRepository.revokeScopedRole({ actorStaffId: principal.staffId, targetStaffId, assignmentId, requestId });
+      const actorPermissions = [...new Set(principal.assignments.flatMap((item) =>
+        (Array.isArray(item.permissions) ? item.permissions : [])
+          .filter((permission) => hasPermission({ assignments: [item], permission, ...scope }))
+      ))];
+      return staffRepository.revokeScopedRole({ actorStaffId: principal.staffId, targetStaffId, assignmentId, actorPermissions, requestId });
     },
 
     /** Only expose roles whose every permission the actor already holds. */
