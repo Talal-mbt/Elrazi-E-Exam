@@ -134,7 +134,7 @@ export async function bootstrapInitialSecurityAdministrator({
       )
       VALUES (
         NULL, $1, 'INITIAL_SECURITY_ADMIN_BOOTSTRAPPED', 'SUCCESS', $2,
-        jsonb_build_object('bootstrapVersion', 1, 'roleCode', $3, 'mfaEnrollmentRequired', true)
+        jsonb_build_object('bootstrapVersion', 1, 'roleCode', $3::text, 'mfaEnrollmentRequired', true)
       )
     `, [accountId, requestId, protectedRoleCode]);
     if (audit.rowCount !== 1) throw fail("SECURITY_ADMIN_BOOTSTRAP_AUDIT_FAILED");
