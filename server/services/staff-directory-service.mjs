@@ -85,7 +85,7 @@ export function createStaffDirectoryService({ staffRepository }) {
       const heldPermissions = new Set(managerAssignments.flatMap((assignment) => assignment.permissions));
       const roles = await staffRepository.listRoleCatalog();
       return roles.filter((role) =>
-        Array.isArray(role.permissions) && role.permissions.every((permission) => heldPermissions.has(permission))
+        Array.isArray(role.permissions) && role.permissions.length > 0 && role.permissions.every((permission) => heldPermissions.has(permission))
       ).map((role) => ({
         roleCode: role.roleCode, name: role.name, description: role.description,
         permissions: role.permissions
