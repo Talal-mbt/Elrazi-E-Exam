@@ -21,13 +21,16 @@ const ids = {
   targetAccount: randomUUID(),
   role: randomUUID(),
   deniedRole: randomUUID(),
+  protectedRole: randomUUID(),
   readPermission: randomUUID(),
   managePermission: randomUUID(),
-  deniedPermission: randomUUID()
+  deniedPermission: randomUUID(),
+  noAuditManager: randomUUID()
 };
 const suffix = randomUUID().replaceAll("-", "").slice(0, 12);
 const roleCode = "CI_STAFF_ROLE_" + suffix.toUpperCase();
 const deniedRoleCode = "CI_STAFF_DENIED_" + suffix.toUpperCase();
+const protectedRoleCode = "CI_STAFF_PROTECTED_" + suffix.toUpperCase();
 const readCode = "ci.staff.role.read." + suffix;
 const manageCode = "ci.staff.role.monitor." + suffix;
 const deniedCode = "ci.staff.role.denied." + suffix;
@@ -83,12 +86,15 @@ try {
   await pool.query(`
     INSERT INTO roles (id, code, name, description) VALUES
       ($1, $2, 'CI role assignment test', 'Temporary synthetic integration role'),
-      ($3, $4, 'CI denied role test', 'Temporary synthetic denied role')
-  `, [ids.role, roleCode, ids.deniedRole, deniedRoleCode]);
+      ($3, $4, 'CI denied role test', 'Temporary synthetic denied role'),
+      ($5, $6, 'CI protected role test', 'Temporary synthetic protected role')
+  `, [ids.role, roleCode, ids.deniedRole, deniedRoleCode, ids.protectedRole, protectedRoleCode]);
+  const securityAdmin = await pool.query("SELECT id FROM permissions WHERE code = 'security.admin' LIMIT 1");
+  assert.equal(securityAdmin.rowCount, 1, "security.admin permission should be provisioned by migration 028");
   await pool.query(`
     INSERT INTO role_permissions (role_id, permission_id) VALUES
-      ($1, $2), ($1, $3), ($4, $5)
-  `, [ids.role, ids.readPermission, ids.managePermission, ids.deniedRole, ids.deniedPermission]);
+      ($1, $2), ($1, $3), ($4, $5), ($6, $7)
+  `, [ids.role, ids.readPermission, ids.managePermission, ids.deniedRole, ids.deniedPermission, ids.protectedRole, securityAdmin.rows[0].id]);
 
   const assigned = await context.run(principal, () => service.assignRole({
     principal,
@@ -133,6 +139,25 @@ try {
   })), { code: "STAFF_ROLE_NOT_ASSIGNABLE" });
 
   await assert.rejects(context.run(principal, () => service.assignRole({
+    principal, targetStaffId, roleCode: protectedRoleCode, collegeId: ids.college, departmentId: ids.department
+  })), { code: "PROTECTED_STAFF_ROLE" });
+
+  const noAuditPrincipal = {
+    ...principal,
+    staffId: ids.noAuditManager
+  };
+  await assert.rejects(context.run(noAuditPrincipal, () => service.assignRole({
+    principal: noAuditPrincipal, targetStaffId, roleCode, collegeId: ids.college,
+    departmentId: ids.department, requestId: "ci-staff-role-audit-rollback-" + suffix
+  })), { code: "STAFF_ROLE_AUDIT_FAILED" });
+  const rolledBackAssignment = await pool.query(`
+    SELECT count(*)::integer AS count
+    FROM staff_role_assignments sra JOIN roles r ON r.id = sra.role_id
+    WHERE sra.staff_id = $1 AND r.code = $2 AND sra.revoked_at IS NULL
+  `, [ids.target, roleCode]);
+  assert.equal(Number(rolledBackAssignment.rows[0].count), 0, "failed audit must roll back the role grant");
+
+  await assert.rejects(context.run(principal, () => service.assignRole({
     principal, targetStaffId, roleCode, collegeId: randomUUID(), departmentId: randomUUID()
   })), { code: "FORBIDDEN" });
 
@@ -166,7 +191,7 @@ try {
     assignmentId: assigned.assignmentId
   })), { code: "SELF_ROLE_ASSIGNMENT_NOT_ALLOWED" });
 
-  process.stdout.write("PostgreSQL staff-role integration checks passed: scoped grant, persistence, audit, duplicate denial, privilege ceiling, cross-scope denial, self-escalation denial and revocation.\\n");
+  process.stdout.write("PostgreSQL staff-role integration checks passed: scoped grant, persistence, audit, duplicate denial, delegated permission ceiling, protected role denial, cross-scope denial, self-escalation denial, audit rollback and revocation.\\n");
 } finally {
   await pool.query(`
     DELETE FROM identity_audit_events
@@ -174,7 +199,7 @@ try {
   `, [[ids.managerAccount, ids.targetAccount]]);
   await pool.query("DELETE FROM identity_accounts WHERE id = ANY($1::uuid[])", [[ids.managerAccount, ids.targetAccount]]);
   await pool.query("DELETE FROM staff_accounts WHERE id = ANY($1::uuid[])", [[ids.manager, ids.target]]);
-  await pool.query("DELETE FROM roles WHERE id = ANY($1::uuid[])", [[ids.role, ids.deniedRole]]);
+  await pool.query("DELETE FROM roles WHERE id = ANY($1::uuid[])", [[ids.role, ids.deniedRole, ids.protectedRole]]);
   await pool.query("DELETE FROM permissions WHERE id = ANY($1::uuid[])", [[ids.readPermission, ids.managePermission, ids.deniedPermission]]);
   await pool.query("DELETE FROM departments WHERE id = $1", [ids.department]);
   await pool.query("DELETE FROM colleges WHERE id = $1", [ids.college]);
