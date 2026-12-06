@@ -80,7 +80,10 @@ export function createIdentityRepository(pool) {
       try {
         await client.query("BEGIN");
         const current = await client.query(
-          "SELECT id, student_id, status FROM identity_enrollment_cases WHERE id = $1 FOR UPDATE",
+          "SELECT ic.id, COALESCE(ic.student_id, s.id) AS student_id, ic.status
+          FROM identity_enrollment_cases ic
+          LEFT JOIN students s ON ic.student_id IS NULL AND s.student_number = ic.submitted_student_number
+          WHERE ic.id = $1 FOR UPDATE OF ic",
           [caseId]
         );
         if (!current.rows?.length) {
