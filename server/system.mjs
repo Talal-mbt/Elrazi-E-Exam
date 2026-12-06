@@ -7,6 +7,7 @@ import { createQuestionRepository } from "./repositories/question-repository.mjs
 import { createResultRepository } from "./repositories/result-repository.mjs";
 import { createStudentRepository } from "./repositories/student-repository.mjs";
 import { createStaffRepository } from "./repositories/staff-repository.mjs";
+import { createAuditRepository } from "./repositories/audit-repository.mjs";
 import { createLocalAuthenticationService } from "./auth/local-authentication.mjs";
 import { createPasswordHasher } from "./auth/password-hasher.mjs";
 import { createAttemptService } from "./services/attempt-service.mjs";
@@ -18,6 +19,7 @@ import { createResultService } from "./services/result-service.mjs";
 import { createStudentPortalService } from "./services/student-portal-service.mjs";
 import { createStudentAdminService } from "./services/student-admin-service.mjs";
 import { createStaffDirectoryService } from "./services/staff-directory-service.mjs";
+import { createAuditLogService } from "./services/audit-log-service.mjs";
 import { createConfiguredServer } from "./bootstrap.mjs";
 import { createDatabaseContext } from "./db/transaction-context.mjs";
 import { createRateLimiter } from "./http/rate-limiter.mjs";
@@ -42,7 +44,8 @@ export function createElraziSystem({ pool, encryptionProvider = null, passwordHa
     questions: createQuestionRepository(databaseContext.pool),
     results: createResultRepository(databaseContext.pool),
     students: createStudentRepository(databaseContext.pool),
-    staff: createStaffRepository(databaseContext.pool)
+    staff: createStaffRepository(databaseContext.pool),
+    audit: createAuditRepository(databaseContext.pool)
   };
   const services = {
     authentication: createLocalAuthenticationService({ identityRepository: repositories.identityAccounts, passwordHasher, encryptionProvider }),
@@ -50,6 +53,7 @@ export function createElraziSystem({ pool, encryptionProvider = null, passwordHa
     studentPortal: createStudentPortalService({ academicRepository: repositories.academic }),
     studentAdmin: createStudentAdminService({ studentRepository: repositories.students }),
     staffDirectory: createStaffDirectoryService({ staffRepository: repositories.staff }),
+    auditLog: createAuditLogService({ auditRepository: repositories.audit }),
     attempts: null,
     examinations: createExaminationService({ examinationRepository: repositories.examinations }),
     identityReview: createIdentityReviewService({ identityRepository: repositories.identity }),
@@ -73,6 +77,7 @@ export function createElraziSystem({ pool, encryptionProvider = null, passwordHa
     identityReviewService: services.identityReview,
     studentAdminService: services.studentAdmin,
     staffDirectoryService: services.staffDirectory,
+    auditLogService: services.auditLog,
     serviceMode: "configured",
     transactionContext: databaseContext,
     rateLimiter
