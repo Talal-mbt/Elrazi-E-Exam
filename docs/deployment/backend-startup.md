@@ -28,7 +28,7 @@ The active authentication path is Elrazi's first-party local identity store with
 7. On the protected production database only, run the one-time initial security administrator bootstrap from a secure interactive workstation using `docs/security/postgresql-role-provisioning.md`; do not expose this operation through HTTP.
 8. Verify the administrator has changed the temporary password and completed TOTP enrollment. Migration 030 also installs the default exam staff role catalog; it does not assign roles automatically.
 9. Provision subsequent staff through the scoped Staff & Roles workflow. Use only eligible roles and deliver the generated temporary credential through a separate verified secure channel.
-9. Only after production API secrets, runtime grants and KMS are verified, start the API with `npm run start:api`.
+10. Only after production API secrets, runtime grants and KMS are verified, start the API with `npm run start:api`.
 
 Migrations are intentionally not run automatically by API startup. Apply them as a controlled release step after backup and review.
 
