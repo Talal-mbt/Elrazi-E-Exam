@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { adminApi, type AdminStaffDetail, type AdminStaffRecord } from "../lib/api";
+import { adminApi, getApiSession, type AdminStaffDetail, type AdminStaffRecord, type AdminStaffRoleCatalogEntry } from "../lib/api";
 import "./StaffDirectoryPanel.css";
 
 const statusLabel: Record<string, string> = {
@@ -18,6 +18,10 @@ export default function StaffDirectoryPanel() {
   const [selected, setSelected] = useState<AdminStaffDetail | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState("");
+  const [roleCatalog, setRoleCatalog] = useState<AdminStaffRoleCatalogEntry[]>([]);
+  const [roleCatalogLoading, setRoleCatalogLoading] = useState(false);
+  const [roleCatalogError, setRoleCatalogError] = useState("");
+  const canViewRoleCatalog = getApiSession()?.principal.assignments?.some(assignment => assignment.permissions?.includes("staff.roles.manage")) === true;
 
   const viewStaff = async (staffId: string) => {
     setSelected(null); setDetailError(""); setDetailLoading(true);
@@ -42,6 +46,21 @@ export default function StaffDirectoryPanel() {
 
   useEffect(() => { void load(); }, [load]);
 
+  useEffect(() => {
+    if (!canViewRoleCatalog) return;
+    let active = true;
+    setRoleCatalogLoading(true);
+    setRoleCatalogError("");
+    adminApi.listAssignableStaffRoles().then(result => {
+      if (active) setRoleCatalog(result);
+    }).catch(cause => {
+      if (active) setRoleCatalogError(cause instanceof Error ? cause.message : "STAFF_ROLE_CATALOG_UNAVAILABLE");
+    }).finally(() => {
+      if (active) setRoleCatalogLoading(false);
+    });
+    return () => { active = false; };
+  }, [canViewRoleCatalog]);
+
   return <section className="staff-directory">
     <header className="staff-directory-head">
       <div><span>AUTHENTICATED UNIVERSITY API</span><h2>Staff directory</h2><p>Live staff accounts visible within your assigned college and department scope.</p></div>
@@ -60,6 +79,14 @@ export default function StaffDirectoryPanel() {
     {loading ? <div className="staff-directory-empty" role="status">Loading scoped staff accounts…</div> : !error && items.length === 0 ? <div className="staff-directory-empty">No staff accounts match this search in your authorized scope.</div> : !error && <div className="staff-directory-table-wrap"><table><thead><tr><th>Staff member</th><th>Account</th><th>MFA</th><th>Assigned roles</th><th>Details</th></tr></thead><tbody>
       {items.map(item => <tr key={item.staffId}><td><strong>{item.displayName || "Unnamed staff member"}</strong><small>{item.email || "No email recorded"}</small></td><td><span className={"staff-state " + (item.accountStatus || (item.isActive ? "ACTIVE" : "DISABLED")).toLowerCase()}>{statusLabel[item.accountStatus] || (item.isActive ? "Active" : "Disabled")}</span></td><td><span className={item.mfaEnabled ? "staff-mfa enabled" : "staff-mfa missing"}>{item.mfaEnabled ? "Enabled" : "Not enrolled"}</span></td><td>{item.roles.length ? item.roles.join(", ") : "No active roles"}</td><td><button type="button" className="staff-view-button" onClick={() => void viewStaff(item.staffId)}>View</button></td></tr>)}
     </tbody></table></div>}
+    {canViewRoleCatalog && <section className="staff-role-catalog" aria-labelledby="staff-role-catalog-title">
+      <header><div><span>ACCESS GOVERNANCE</span><h3 id="staff-role-catalog-title">Role catalogue</h3><p>Reference view of roles that fall within your current permission ceiling.</p></div><span className="staff-role-readonly">READ ONLY</span></header>
+      {roleCatalogLoading ? <div className="staff-directory-empty" role="status">Loading role definitions…</div>
+        : roleCatalogError ? <div className="staff-directory-error" role="alert">Role catalogue unavailable: {roleCatalogError}</div>
+        : roleCatalog.length === 0 ? <div className="staff-directory-empty">No roles are currently eligible for display under your permission set.</div>
+        : <div className="staff-role-grid">{roleCatalog.map(role => <article className="staff-role-card" key={role.roleCode}><div><strong>{role.name}</strong><code>{role.roleCode}</code></div><p>{role.description || "No description provided."}</p><div className="staff-permission-list" aria-label={`Permissions for ${role.name}`}>{role.permissions.map(permission => <span key={permission}>{permission}</span>)}</div></article>)}</div>}
+      <p className="staff-role-footnote">Role assignment and privilege changes are intentionally not available in this view. They will be enabled only after transactional authorization and audit safeguards are complete.</p>
+    </section>}
     <footer className="staff-directory-footer"><span>{items.length} staff accounts on this page</span><div><button type="button" disabled={offset === 0 || loading} onClick={() => setOffset(value => Math.max(0, value - 25))}>Previous</button><button type="button" disabled={!hasMore || loading} onClick={() => setOffset(value => value + 25)}>Next</button></div></footer>
     <p className="staff-directory-note">This first release is read-only. Account creation, role changes, suspension and recovery remain disabled until their server-side authorization, transactional audit and last-security-administrator safeguards are implemented.</p>
   </section>;
