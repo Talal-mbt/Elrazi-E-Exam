@@ -142,8 +142,14 @@ export function createIdentityAccountRepository(pool) {
           )
           RETURNING id, expires_at
         `, [accountId, challengeHash, pendingSecretCiphertext, pendingSecretNonce, pendingSecretKeyVersion, expiresAt]);
+        if (!result.rows?.[0]) { await client.query("ROLLBACK"); return null; }
+        await client.query(`
+          INSERT INTO identity_audit_events
+            (actor_account_id, target_account_id, event_code, outcome, metadata)
+          VALUES ($1, $1, 'STAFF_MFA_ENROLLMENT_STARTED', 'SUCCESS', '{}'::jsonb)
+        `, [accountId]);
         await client.query("COMMIT");
-        return result.rows?.[0] ? { id: result.rows[0].id, expiresAt: result.rows[0].expires_at } : null;
+        return { id: result.rows[0].id, expiresAt: result.rows[0].expires_at };
       } catch (error) {
         try { await client.query("ROLLBACK"); } catch { /* preserve original error */ }
         throw error;
