@@ -370,7 +370,7 @@ test("exam close, batch grading and result publication routes delegate to author
     ["/v1/admin/examinations/" + examId + "/grade-pending", "grade"],
     ["/v1/admin/examinations/" + examId + "/publish-results", "publish"]
   ]) {
-    const req = Object.assign(Readable.from(["{}"]), {
+    const req = Object.assign(Readable.from([Buffer.from("{}")]), {
       method: "POST", url: path,
       headers: { authorization: "Bearer staff" }
     });
