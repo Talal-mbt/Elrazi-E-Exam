@@ -67,7 +67,8 @@ paths:
                       absoluteExpiresAt: { type: string, format: date-time }
         '401': { description: Invalid credentials }
         '403': { description: Account not approved or not eligible for student access }
-        '429': { description: Rate limit exceeded }
+        '429': { description: Login is throttled by shared IP and KMS-fingerprinted identifier windows; Retry-After is set }
+        '503': { description: Pre-authentication throttling, KMS fingerprinting or PostgreSQL storage is unavailable; login fails closed }
 
   /admin/staff/{staffId}/access:
     post:
