@@ -28,7 +28,7 @@ CREATE OR REPLACE FUNCTION public.consume_identity_login_rate_limit(
 RETURNS TABLE(allowed boolean, hit_count integer, retry_after_seconds integer)
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = pg_catalog, public
+SET search_path = pg_catalog
 AS $$
 DECLARE
   v_hit_count integer;
@@ -79,7 +79,7 @@ CREATE OR REPLACE FUNCTION public.cleanup_expired_identity_login_rate_limit_buck
 RETURNS integer
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = pg_catalog, public
+SET search_path = pg_catalog
 AS $$
 DECLARE
   deleted_count integer;
