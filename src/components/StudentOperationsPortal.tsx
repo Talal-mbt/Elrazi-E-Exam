@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
-import { studentApi, type AcademicProfile, type AvailableExamination } from "../lib/api";
+import { studentApi, type AcademicProfile, type AvailableExamination, type PublishedStudentResult } from "../lib/api";
 import RealExam from "./RealExam";
 import "./StudentOperationsPortal.css";
 
 export default function StudentOperationsPortal({ onSignOut }: { onSignOut: () => void }) {
   const [profile, setProfile] = useState<AcademicProfile | null>(null);
   const [exams, setExams] = useState<AvailableExamination[]>([]);
+  const [results, setResults] = useState<PublishedStudentResult[]>([]);
   const [activeExamId, setActiveExamId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -16,12 +17,14 @@ export default function StudentOperationsPortal({ onSignOut }: { onSignOut: () =
     else setLoading(true);
     setError("");
     try {
-      const [academic, available] = await Promise.all([
+      const [academic, available, published] = await Promise.all([
         studentApi.academicProfile(),
-        studentApi.examinations()
+        studentApi.examinations(),
+        studentApi.results()
       ]);
       setProfile(academic);
       setExams(available);
+      setResults(published);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "STUDENT_PORTAL_UNAVAILABLE");
     } finally {
