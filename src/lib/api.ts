@@ -74,7 +74,7 @@ export type AuthPrincipal = {
   studentNumber?: string | null;
   staffId?: string;
   displayName?: string;
-  assignments?: Array<{ roleCode: string; collegeId?: string | null; departmentId?: string | null; permissions?: string[] }>;
+  assignments?: Array<{ roleCode: string; isActive?: boolean; collegeId?: string | null; departmentId?: string | null; permissions?: string[] }>;
 };
 export type AuthSession = { principal: AuthPrincipal; authLevel: "PASSWORD" | "MFA" | "ENROLLMENT"; mustChangePassword: boolean };
 
@@ -201,6 +201,7 @@ export type AuditEvent = {
 };
 export type AdminStaffRoleCatalogEntry = { roleCode: string; name: string; description: string | null; permissions: string[] };
 export type AdminStaffDetail = AdminStaffRecord & {
+  hasIdentityAccount: boolean;
   assignments: Array<{ assignmentId: string; roleCode: string; collegeId: string | null; departmentId: string | null; permissions: string[] }>;
 };
 export type AdminStaffRecord = {
@@ -221,6 +222,11 @@ export const adminApi = {
   },
   getStaff: (staffId: string) => request<AdminStaffDetail>(`/v1/admin/staff/${encodeURIComponent(staffId)}`),
   listAssignableStaffRoles: () => request<AdminStaffRoleCatalogEntry[]>("/v1/admin/staff/roles"),
+  inviteStaffAccount: (staffId: string, input: { loginIdentifier: string }) =>
+    request<{ staffId: string; accountId: string; loginIdentifier: string; status: string; temporaryPassword: string; passwordChangeRequired: true; mfaEnrollmentRequired: true; note: string }>(
+      `/v1/admin/staff/${encodeURIComponent(staffId)}/invite`,
+      { method: "POST", body: JSON.stringify(input) }
+    ),
   assignStaffRole: (staffId: string, input: { roleCode: string; collegeId: string | null; departmentId: string | null }) =>
     request<{ assignmentId: string; roleCode: string; collegeId: string | null; departmentId: string | null }>(
       `/v1/admin/staff/${encodeURIComponent(staffId)}/roles`,

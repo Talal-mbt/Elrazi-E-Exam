@@ -92,3 +92,47 @@ test("staff role revocation is transactional, audited and denies protected role 
   assert.match(statements[1], /SET revoked_at = now\(\)/);
   assert.match(statements[2], /STAFF_ROLE_REVOKED/);
 });
+
+test("staff identity invitation creates a password-change and MFA-gated account and appends audit", async () => {
+  const queries = [];
+  const repo = createStaffRepository({ async query(sql, values) {
+    queries.push({ sql, values });
+    if (sql.includes("SELECT id FROM staff_accounts")) return { rowCount: 1, rows: [{ id: values[0] }] };
+    if (sql.includes("INSERT INTO identity_accounts")) return { rowCount: 1, rows: [{ id: "account-new" }] };
+    if (sql.includes("INSERT INTO identity_audit_events")) return { rowCount: 1, rows: [] };
+    throw new Error("Unexpected SQL: " + sql);
+  }});
+  const result = await repo.createStaffIdentityInvite({
+    actorStaffId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    targetStaffId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+    loginIdentifier: "exam.staff@example.test",
+    passwordHash: "$argon2id$test-hash",
+    requestId: "invite-1"
+  });
+  assert.equal(result.accountId, "account-new");
+  assert.equal(result.status, "ACTIVE");
+  assert.match(queries[1].sql, /must_change_password, mfa_required, mfa_enabled/);
+  assert.match(queries[1].sql, /'ACTIVE', true, true, false/);
+  assert.match(queries[2].sql, /STAFF_IDENTITY_INVITED/);
+  assert.equal(queries[2].values[0], "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa");
+});
+
+test("staff identity invitation fails closed for an inactive record and duplicate login", async () => {
+  const inactive = createStaffRepository({ async query() { return { rowCount: 0, rows: [] }; } });
+  await assert.rejects(inactive.createStaffIdentityInvite({
+    actorStaffId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    targetStaffId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+    loginIdentifier: "staff@example.test", passwordHash: "$argon2id$hash"
+  }), { code: "STAFF_RECORD_NOT_FOUND" });
+
+  const duplicate = createStaffRepository({ async query(sql) {
+    if (sql.includes("SELECT id FROM staff_accounts")) return { rowCount: 1, rows: [{ id: "staff" }] };
+    if (sql.includes("INSERT INTO identity_accounts")) return { rowCount: 0, rows: [] };
+    throw new Error("Unexpected SQL: " + sql);
+  }});
+  await assert.rejects(duplicate.createStaffIdentityInvite({
+    actorStaffId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    targetStaffId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+    loginIdentifier: "staff@example.test", passwordHash: "$argon2id$hash"
+  }), { code: "STAFF_ACCOUNT_ALREADY_EXISTS_OR_LOGIN_TAKEN" });
+});

@@ -9,7 +9,7 @@ export function createStaffRepository(pool) {
           !Array.isArray(scopes) || scopes.length === 0) throw new TypeError("Invalid scoped staff detail query.");
       const result = await pool.query(`
         SELECT st.id AS staff_id, st.display_name, st.email, st.is_active,
-          ia.status AS account_status, ia.mfa_enabled,
+          ia.id IS NOT NULL AS has_identity_account, ia.status AS account_status, ia.mfa_enabled,
           COALESCE(jsonb_agg(jsonb_build_object(
             'assignmentId', sra.id, 'roleCode', r.code, 'collegeId', sra.college_id, 'departmentId', sra.department_id,
             'permissions', COALESCE((
@@ -57,14 +57,15 @@ export function createStaffRepository(pool) {
                   AND visible_assignment.college_id = caller_scope.college_id)
             )
         )
-        GROUP BY st.id, ia.status, ia.mfa_enabled
+        GROUP BY st.id, ia.id, ia.status, ia.mfa_enabled
         LIMIT 1
       `, [targetStaffId, JSON.stringify(scopes)]);
       const row = result.rows?.[0];
       if (!row) return null;
       return {
         staffId: row.staff_id, displayName: row.display_name, email: row.email,
-        isActive: row.is_active === true, accountStatus: row.account_status ?? "INVITED",
+        isActive: row.is_active === true, hasIdentityAccount: row.has_identity_account === true,
+        accountStatus: row.account_status ?? "INVITED",
         mfaEnabled: row.mfa_enabled === true, assignments: row.assignments ?? []
       };
     },
@@ -287,6 +288,52 @@ export function createStaffRepository(pool) {
       `, [actorStaffId, row.account_id, requestId, assignmentId, row.role_code, row.college_id, row.department_id]);
       if (audit.rowCount !== 1) throw Object.assign(new Error("STAFF_ROLE_AUDIT_FAILED"), { code: "STAFF_ROLE_AUDIT_FAILED" });
       return { assignmentId, roleCode: row.role_code, revoked: true };
+    },
+
+
+    /** Create a staff login without granting any role; caller must provide request transaction. */
+    async createStaffIdentityInvite({ actorStaffId, targetStaffId, loginIdentifier, passwordHash, requestId = null }) {
+      if (typeof actorStaffId !== "string" || typeof targetStaffId !== "string" || actorStaffId === targetStaffId ||
+          !/^[0-9a-f-]{36}$/i.test(targetStaffId) || typeof loginIdentifier !== "string" ||
+          !loginIdentifier.trim() || loginIdentifier.length > 128 ||
+          typeof passwordHash !== "string" || !passwordHash.startsWith("$argon2id$") ||
+          (requestId !== null && typeof requestId !== "string")) {
+        throw new TypeError("Invalid staff identity invitation.");
+      }
+      const target = await pool.query(`
+        SELECT id FROM staff_accounts WHERE id = $1 AND is_active = true FOR UPDATE
+      `, [targetStaffId]);
+      if (target.rowCount !== 1) throw Object.assign(new Error("STAFF_RECORD_NOT_FOUND"), { code: "STAFF_RECORD_NOT_FOUND" });
+
+      const inserted = await pool.query(`
+        INSERT INTO identity_accounts (
+          account_type, login_identifier, login_identifier_normalized, password_hash,
+          staff_id, status, must_change_password, mfa_required, mfa_enabled
+        )
+        SELECT 'STAFF', $2, lower(btrim($2)), $3, st.id, 'ACTIVE', true, true, false
+        FROM staff_accounts st
+        WHERE st.id = $1 AND st.is_active = true
+          AND NOT EXISTS (
+            SELECT 1 FROM identity_accounts existing
+            WHERE existing.staff_id = st.id AND existing.account_type = 'STAFF'
+          )
+        ON CONFLICT DO NOTHING
+        RETURNING id
+      `, [targetStaffId, loginIdentifier.trim(), passwordHash]);
+      const accountId = inserted.rows?.[0]?.id;
+      if (!accountId) throw Object.assign(new Error("STAFF_ACCOUNT_ALREADY_EXISTS_OR_LOGIN_TAKEN"), { code: "STAFF_ACCOUNT_ALREADY_EXISTS_OR_LOGIN_TAKEN" });
+
+      const audit = await pool.query(`
+        INSERT INTO identity_audit_events
+          (actor_account_id, target_account_id, event_code, outcome, request_id, metadata)
+        SELECT actor.id, target.id, 'STAFF_IDENTITY_INVITED', 'SUCCESS', $3,
+          jsonb_build_object('passwordChangeRequired', true, 'mfaEnrollmentRequired', true)
+        FROM identity_accounts actor
+        JOIN identity_accounts target ON target.id = $2
+        WHERE actor.account_type = 'STAFF' AND actor.staff_id = $1 AND actor.status = 'ACTIVE'
+      `, [actorStaffId, accountId, requestId, loginIdentifier.trim()]);
+      if (audit.rowCount !== 1) throw Object.assign(new Error("STAFF_ACCOUNT_AUDIT_FAILED"), { code: "STAFF_ACCOUNT_AUDIT_FAILED" });
+      return { staffId: targetStaffId, accountId, loginIdentifier: loginIdentifier.trim(), status: "ACTIVE" };
     },
 
     /** Role catalog is metadata only; grant operations are deliberately separate. */

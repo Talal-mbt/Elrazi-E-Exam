@@ -27,8 +27,12 @@ export default function StaffDirectoryPanel() {
   const [roleActionBusy, setRoleActionBusy] = useState(false);
   const [roleActionError, setRoleActionError] = useState("");
   const [roleActionSuccess, setRoleActionSuccess] = useState("");
+  const [loginIdentifier, setLoginIdentifier] = useState("");
+  const [inviteBusy, setInviteBusy] = useState(false);
+  const [inviteError, setInviteError] = useState("");
+  const [temporaryPassword, setTemporaryPassword] = useState("");
   const managementScopes = (getApiSession()?.principal.assignments ?? [])
-    .filter(assignment => assignment.permissions?.includes("staff.roles.manage"))
+    .filter(assignment => assignment.isActive === true && assignment.permissions?.includes("staff.roles.manage"))
     .map(assignment => ({
       collegeId: assignment.collegeId ?? null,
       departmentId: assignment.departmentId ?? null,
@@ -36,6 +40,9 @@ export default function StaffDirectoryPanel() {
     }))
     .filter((scope, index, all) => all.findIndex(item => item.key === scope.key) === index);
   const canViewRoleCatalog = managementScopes.length > 0;
+  const canManageStaffAccounts = (getApiSession()?.principal.assignments ?? []).some(assignment =>
+    assignment.isActive && assignment.collegeId == null && assignment.departmentId == null && assignment.permissions?.includes("staff.manage")
+  );
   const scopeLabel = (scope: { collegeId: string | null; departmentId: string | null }) =>
     scope.departmentId ? `Department · ${scope.departmentId.slice(0, 8)}`
       : scope.collegeId ? `College · ${scope.collegeId.slice(0, 8)}` : "University-wide";
@@ -86,9 +93,21 @@ export default function StaffDirectoryPanel() {
     }
   };
 
+  const inviteSelectedStaff = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!selected || !loginIdentifier.trim()) return;
+    setInviteBusy(true); setInviteError(""); setTemporaryPassword("");
+    try {
+      const result = await adminApi.inviteStaffAccount(selected.staffId, { loginIdentifier: loginIdentifier.trim() });
+      setTemporaryPassword(result.temporaryPassword);
+      await refreshSelectedStaff(selected.staffId);
+    } catch (cause) { setInviteError(cause instanceof Error ? cause.message : "STAFF_ACCOUNT_INVITATION_FAILED"); }
+    finally { setInviteBusy(false); }
+  };
+
   const viewStaff = async (staffId: string) => {
-    setSelected(null); setDetailError(""); setDetailLoading(true);
-    try { setSelected(await adminApi.getStaff(staffId)); }
+    setSelected(null); setDetailError(""); setDetailLoading(true); setTemporaryPassword(""); setInviteError("");
+    try { const detail = await adminApi.getStaff(staffId); setSelected(detail); setLoginIdentifier(detail.email ?? ""); }
     catch (cause) { setDetailError(cause instanceof Error ? cause.message : "STAFF_DETAIL_UNAVAILABLE"); }
     finally { setDetailLoading(false); }
   };
@@ -138,8 +157,20 @@ export default function StaffDirectoryPanel() {
     {detailLoading && <div className="staff-directory-empty" role="status">Loading staff account details…</div>}
     {detailError && <div className="staff-directory-error" role="alert">Unable to load account details: {detailError}</div>}
     {selected && <section className="staff-detail-card">
-      <header><div><strong>{selected.displayName || "Unnamed staff member"}</strong><small>{selected.email || "No email recorded"} · {selected.staffId}</small></div><button type="button" onClick={() => setSelected(null)}>Close details</button></header>
+      <header><div><strong>{selected.displayName || "Unnamed staff member"}</strong><small>{selected.email || "No email recorded"} · {selected.staffId}</small></div><button type="button" onClick={() => { setSelected(null); setTemporaryPassword(""); setInviteError(""); }}>Close details</button></header>
       <div className="staff-detail-meta"><span>Account: <b>{statusLabel[selected.accountStatus]}</b></span><span>MFA: <b>{selected.mfaEnabled ? "Enabled" : "Not enrolled"}</b></span><span>Staff record: <b>{selected.isActive ? "Active" : "Inactive"}</b></span></div>
+      {canManageStaffAccounts && selected.isActive && !selected.hasIdentityAccount && <form className="staff-role-form" onSubmit={inviteSelectedStaff}>
+        <h3>Create staff login account</h3>
+        <label>Approved login identifier<input value={loginIdentifier} onChange={event => setLoginIdentifier(event.target.value)} maxLength={128} required placeholder="Official university email or ID"/></label>
+        <p>Creates an account for this existing staff record. It grants no role. The staff member must change the temporary password and complete TOTP MFA before using the system.</p>
+        {inviteError && <div className="staff-directory-error" role="alert">{inviteError}</div>}
+        <button type="submit" disabled={inviteBusy || !loginIdentifier.trim()}>{inviteBusy ? "Creating account…" : "Create account"}</button>
+      </form>}
+      {temporaryPassword && <div className="staff-role-success" role="status">
+        <strong>Account created. Temporary password — shown once:</strong>
+        <code>{temporaryPassword}</code>
+        <p>Deliver it to the verified staff member through a separate secure channel. Do not send it by ordinary email or store it in a ticket. Password change and TOTP enrollment are mandatory.</p>
+      </div>}
       <div className="staff-detail-roles-head"><h3>Active role assignments</h3>{canViewRoleCatalog && <button type="button" disabled={roleActionBusy || roleCatalogLoading || roleCatalog.length === 0} onClick={() => { setShowRoleForm(value => !value); setRoleActionError(""); setRoleActionSuccess(""); setSelectedRoleCode(roleCatalog[0]?.roleCode ?? ""); setSelectedScopeKey(managementScopes[0]?.key ?? ""); }}>{showRoleForm ? "Close form" : "Assign role"}</button>}</div>
       {roleActionError && <div className="staff-directory-error" role="alert">{roleActionError}</div>}
       {roleActionSuccess && <div className="staff-role-success" role="status">{roleActionSuccess}</div>}
@@ -171,6 +202,6 @@ export default function StaffDirectoryPanel() {
       <p className="staff-role-footnote">Roles are shown only when their permissions fit an authorized management scope. Assignment and revocation are separately checked by the server and recorded in the security audit log.</p>
     </section>}
     <footer className="staff-directory-footer"><span>{items.length} staff accounts on this page</span><div><button type="button" disabled={offset === 0 || loading} onClick={() => setOffset(value => Math.max(0, value - 25))}>Previous</button><button type="button" disabled={!hasMore || loading} onClick={() => setOffset(value => value + 25)}>Next</button></div></footer>
-    <p className="staff-directory-note">Account invitations, suspension and credential recovery remain separate workflows. Role changes are limited to existing linked staff accounts, authorized scopes and non-security administrative roles.</p>
+    <p className="staff-directory-note">Staff login creation is available only to global staff managers and does not grant a role. Role changes remain separately authorized, scoped and audited.</p>
   </section>;
 }

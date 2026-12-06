@@ -1,7 +1,8 @@
+import { randomBytes } from "node:crypto";
 import { hasPermission } from "../domain/rbac.mjs";
 const fail = (code) => Object.assign(new Error(code), { code });
 
-export function createStaffDirectoryService({ staffRepository }) {
+export function createStaffDirectoryService({ staffRepository, passwordHasher = null, random = randomBytes }) {
   if (!staffRepository || typeof staffRepository.listScopedStaff !== "function") {
     throw new TypeError("staffRepository.listScopedStaff is required.");
   }
@@ -21,7 +22,8 @@ export function createStaffDirectoryService({ staffRepository }) {
       if (!record) throw fail("STAFF_RECORD_NOT_FOUND");
       return {
         staffId: record.staffId, displayName: record.displayName, email: record.email,
-        isActive: record.isActive, accountStatus: record.accountStatus, mfaEnabled: record.mfaEnabled,
+        isActive: record.isActive, hasIdentityAccount: record.hasIdentityAccount === true,
+        accountStatus: record.accountStatus, mfaEnabled: record.mfaEnabled,
         assignments: record.assignments.map((a) => ({
           assignmentId: a.assignmentId, roleCode: a.roleCode, collegeId: a.collegeId, departmentId: a.departmentId,
           permissions: Array.isArray(a.permissions) ? a.permissions : []
@@ -125,6 +127,36 @@ export function createStaffDirectoryService({ staffRepository }) {
           .filter((permission) => hasPermission({ assignments: [item], permission, ...scope }))
       ))];
       return staffRepository.revokeScopedRole({ actorStaffId: principal.staffId, targetStaffId, assignmentId, actorPermissions, requestId });
+    },
+
+
+    /** Create a first-party staff identity for an existing verified staff record. */
+    async inviteAccount({ principal, targetStaffId, loginIdentifier, requestId = null }) {
+      if (!principal?.staffId || principal.type !== "STAFF" || !Array.isArray(principal.assignments)) {
+        throw fail("AUTHENTICATION_REQUIRED");
+      }
+      if (targetStaffId === principal.staffId) throw fail("SELF_STAFF_ACCOUNT_INVITE_NOT_ALLOWED");
+      if (typeof targetStaffId !== "string" || !/^[0-9a-f-]{36}$/i.test(targetStaffId)) throw fail("INVALID_STAFF_ID");
+      if (typeof loginIdentifier !== "string" || !loginIdentifier.trim() || loginIdentifier.trim().length > 128 ||
+          /[\u0000-\u001f\u007f]/.test(loginIdentifier)) throw fail("INVALID_STAFF_LOGIN_IDENTIFIER");
+      if (!hasPermission({ assignments: principal.assignments, permission: "staff.manage", collegeId: null, departmentId: null })) {
+        throw fail("FORBIDDEN");
+      }
+      if (!passwordHasher || typeof passwordHasher.hash !== "function" ||
+          typeof staffRepository.createStaffIdentityInvite !== "function") throw fail("STAFF_ACCOUNT_INVITATION_UNAVAILABLE");
+      const temporaryPassword = random(32).toString("base64url");
+      const passwordHash = await passwordHasher.hash(temporaryPassword);
+      const result = await staffRepository.createStaffIdentityInvite({
+        actorStaffId: principal.staffId, targetStaffId, loginIdentifier: loginIdentifier.trim(),
+        passwordHash, requestId
+      });
+      return Object.freeze({
+        ...result,
+        temporaryPassword,
+        passwordChangeRequired: true,
+        mfaEnrollmentRequired: true,
+        note: "This temporary password is shown once. Deliver it through a verified secure channel."
+      });
     },
 
     /** Only expose roles whose every permission the actor already holds. */
