@@ -72,3 +72,5 @@ jobs:
         run: npm run test:rls-db
       - name: Verify scoped staff role lifecycle and audit transactions
         run: npm run test:staff-role-db
+      - name: Verify atomic one-time security administrator bootstrap
+        run: npm run test:security-admin-bootstrap-db

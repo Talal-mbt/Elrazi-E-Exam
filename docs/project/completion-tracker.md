@@ -1,7 +1,7 @@
 # Elrazi E-Exam — Completion Tracker
 
 Last reviewed: 2026-12-06
-Baseline: `main` at commit `40ab2402` after merged staff-role catalog and scoped staff-role governance (PRs #33–#35). The project is still a static preview plus backend implementation scaffold, not a production deployment.
+Baseline: `main` at commit `3dbe4f95` after PR #36 reconciled the result-publication and cookie-session API contract. The project remains a static preview plus backend implementation scaffold, not a production deployment.
 
 This tracker records implementation evidence, not aspirations. A phase is not complete until code, automated checks and the required deployment verification exist.
 
@@ -17,6 +17,7 @@ This is an examination platform. Academic data is limited to identity linkage an
 - [x] Phase 18 merged as PR #35: PostgreSQL integration checks verify persisted scope, effective permissions, denials, soft revocation and atomic audit rollback.
 - [x] Latest `main` commit: `40ab2402d6fe2cc4ffaf65f100f07d2fd1f84f587dfe5ba58fe1624dbd39122a`; latest CI run [47625681161](https://github.com/Talal-mbt/Elrazi-E-Exam/actions/runs/47625681161) and Pages deployment [47625681194](https://github.com/Talal-mbt/Elrazi-E-Exam/actions/runs/47625681194) both succeeded.
 - [ ] These runs validate repository checks, a disposable PostgreSQL 17 database and a static Pages artifact only; they do not verify production API hosting, live university records, production KMS or the 20,000-user capacity target.
+- [x] PR #36 aligned student results to formal publication, corrected the cookie-session/CSRF API contract and added automated contract-drift regression checks. Its CI run [47626451588](https://github.com/Talal-mbt/Elrazi-E-Exam/actions/runs/47626451588) passed; merge commit `3dbe4f95` deployed to Pages in run [47626532046](https://github.com/Talal-mbt/Elrazi-E-Exam/actions/runs/47626532046).
 
 - [x] Phase 12 merged as PR #27: restricted staff MFA enrollment sessions, KMS-encrypted pending TOTP secret, short-lived hashed challenge, one-time recovery codes, atomic promotion to MFA, audit events, API routes and enrollment UI.
 - [x] CI run [47618505569](https://github.com/Talal-mbt/Elrazi-E-Exam/actions/runs/47618505569) passed typecheck, unit/API tests, frontend build, GitHub Pages build verification, PostgreSQL migrations, synthetic seed, 12,000-student database checks and actor-scoped RLS integration.
@@ -35,7 +36,7 @@ This is an examination platform. Academic data is limited to identity linkage an
 ## Current verified baseline
 
 - [x] Latest prior CI run at commit `003c1de` completed successfully.
-- [x] Student-facing result endpoint removed; result retrieval is admin-only and gated by exam closure and completed grading in the service layer.
+- [x] Student result access is restricted to `/v1/me/results`, returns only the authenticated student's own graded rows, and requires an active publication record created through the separately authorized and audited staff publication action.
 - [x] Question-bank list/create service routes exist and require server-side permissions.
 - [x] Security baseline and source-reuse assessment are documented.
 - [x] Restrictive security response-header helper added for API, attempt and health responses: CSP default-deny, anti-framing, nosniff, no-referrer, restrictive Permissions-Policy, same-origin resource policy, no-store; HSTS is emitted only when `NODE_ENV=production`.
@@ -111,7 +112,7 @@ This is an examination platform. Academic data is limited to identity linkage an
 - [x] Restore previously acknowledged answers/flags on attempt resume and return authoritative server time for countdown offset.
 - [ ] Add encrypted offline outbox persistence and version-conflict recovery; current UI retains failed pending saves only in memory.
 - [x] Implement server-backed reload/resume of existing active attempts and restore saved answers.
-- [ ] Define and enforce multi-device/session rules; connect only after university OIDC subject/session policy is approved.
+- [ ] Define and enforce multi-device/session rules under the active first-party local identity and cookie-session model; no OIDC provider is selected or connected.
 - [x] Add final confirmation, server submission lock, and student receipt-only completion screen in the new component.
 - [ ] Mount the real exam component into the authenticated student route and verify no student route, cache, export or notification exposes results.
 - [x] Keep answer keys and grading logic server-side; attempt-start responses strip correct keys and explanations, and the student completion response contains only a submission receipt.
@@ -149,7 +150,7 @@ This is an examination platform. Academic data is limited to identity linkage an
 
 Ask the user only when the relevant stage is ready:
 - Official Human Medicine course/subject list and semester mapping.
-- University identity-provider choice and official student identifier source.
+- Official student identifier source and verified university account-provisioning authority.
 - Exam-specific settings that differ from defaults.
 - Final grading/grade-band approval.
 - Official branding assets and production hosting/domain details.
@@ -196,7 +197,7 @@ The repository currently contains demo/preview UI and service foundations. It is
 - [x] Directory results are restricted to staff sharing an explicitly authorized college/department scope; role names are filtered to the same visible scope.
 - [x] Sensitive password hashes, MFA envelopes, recovery hashes and session digests are never selected or returned by the directory repository.
 - [x] Added repository, service, route and composition checks; CI verification is pending in PR #26.
-- [ ] Staff invitation/provisioning, role assignment mutations, first-security-administrator bootstrap, MFA enrollment/rotation, and pre-authentication network throttling remain open.
+- [ ] Regular staff invitation/provisioning, recovery-code rotation, complete authenticated Staff & Roles UI and pre-authentication network throttling remain open. Initial security-administrator bootstrap is being implemented in the current protected operator-only phase.
 
 ## First-party local identity foundation — 2026-12-05
 
@@ -256,7 +257,7 @@ The repository currently contains demo/preview UI and service foundations. It is
 - [x] Phase 5 merged: audited exam closure, bounded batch grading, gated result publication and student-owned published-result reads (PR #20).
 - [x] Phase 6 merged: atomic CSV question-bank import with validation, duplicate detection, provenance, immutable versions and draft-only imports (PR #21). Current batch limit is 500 rows; native XLSX/PDF import remains open.
 - [x] Phase 7 merged: permission-gated, audited student academic lifecycle commands (PR #22). Transfer remains limited to the same programme/curriculum; graduation checks remain intentionally limited as described in PR #22.
-- [x] Migration history now contains `001` through `028`; this tracker and README must use the repository tree as the source of truth for migration order.
+- [x] Migration history now contains `001` through `029`; this tracker and README must use the repository tree as the source of truth for migration order.
 - [ ] Staff account provisioning, initial-super-administrator bootstrap, MFA enrollment/recovery and authenticated Staff & Roles UI remain release blockers.
 - [ ] Full protected-table PostgreSQL RLS, real KMS verification, unauthenticated login/MFA throttling, API deployment, private storage/retention, backups/monitoring, independent security review and 20,000-concurrent-user load tests remain release blockers.
 - [ ] GitHub Pages is a static preview only. A successful Pages build is not a live API/database deployment and must not be described as production readiness.

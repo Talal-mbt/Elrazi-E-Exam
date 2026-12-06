@@ -6,7 +6,7 @@ Elrazi E-Exam is a dedicated examination system, separate from Ultimate Medical 
 
 ## Product modules
 
-- **Student Exam Portal** — identity enrollment from the student's own device, approved student sign-in, assigned examinations, timed MCQ sessions, answer review and submission. Student results are never exposed.
+- **Student Exam Portal** — identity enrollment from the student's own device, approved student sign-in, assigned examinations, timed MCQ sessions, answer review and submission, plus the student's own results after formal publication.
 - **Elrazi Control Center** — scoped administrative access for identity review, academic record linkage, student provisioning, question-bank review, exam preparation, live monitoring, private administrative result review after exam closure and grading.
 - **Exam engine** — server-authoritative timers, immutable attempt snapshots, randomized question/option order, idempotent answer saves and automatic grading.
 - **Operations** — audit history, notifications, exports, backups and operational monitoring.
@@ -101,20 +101,20 @@ This repository contains no Ultimate Medical accounts, subscription data, questi
 
 ## Foundation status (implementation scaffold)
 
-The repository now contains tested domain/service foundations for identity review, RBAC, eligibility, admin-only result retrieval, access-token authentication boundaries, and server-authoritative exam attempts (start, answer save, submit, and grading). The attempt snapshot retains correct-option keys on the server; the student-facing start response strips answer keys and explanations.
+The repository now contains tested domain/service foundations for identity review, RBAC, eligibility, publication-gated student result retrieval, access-token authentication boundaries, and server-authoritative exam attempts (start, answer save, submit, and grading). The attempt snapshot retains correct-option keys on the server; the student-facing start response strips answer keys and explanations.
 
 ### Before a real pilot
 
 This repository is not yet a production exam service. The following must be configured and verified before real student data or live exams are enabled:
 
-1. Provision first-party local student/staff identity accounts only from verified university records; complete staff TOTP enrollment and connect the KMS-backed encryption adapter before staff access is enabled.
+1. Provision first-party local identity accounts only from verified university records; execute the one-time operator-controlled initial security administrator bootstrap, enforce password change and complete staff TOTP enrollment with production KMS.
 2. Provision PostgreSQL, apply migrations in order, configure secrets, backups, monitoring, and private evidence storage.
 3. Connect the protected API to the production PostgreSQL pool and least-privilege runtime role; finish pre-authentication IP throttling, production KMS configuration, login abuse alerts and operational monitoring.
 4. Complete bulk question-bank import, production student/admin screens, and verified academic data import.
 5. Complete secure document capture/OCR/liveness provider integration, human review UI, verified deletion worker, and retention policy.
 6. Run security review, accessibility/device tests, recovery tests, and load tests at the target concurrency before launch.
 
-The included API health endpoint is a scaffold. Database connectivity, authentication-provider verification, document storage, and production deployment are not claimed to be active. Demo UI data is not an official record.
+The first security administrator is created only through the one-time operator procedure in `docs/security/postgresql-role-provisioning.md`; no public HTTP bootstrap route exists.\n\nThe included API health endpoint is a scaffold. Database connectivity, authentication-provider verification, document storage, and production deployment are not claimed to be active. Demo UI data is not an official record.
 
 
 ### Database migration order
@@ -149,8 +149,9 @@ For a fresh PostgreSQL database, review and apply the SQL files in this order:
 26. `docs/architecture/026-staff-directory-permission.sql`
 27. `docs/architecture/027-staff-mfa-enrollment-session.sql`
 28. `docs/architecture/028-staff-account-management-permissions.sql`
+29. `docs/architecture/029-security-admin-bootstrap.sql`
 
-All 28 repository migrations are part of the ordered schema history. They have not been applied to a live university database. Back up and test the complete sequence in a disposable PostgreSQL staging database first; verify the migration checksums and runtime-role grants before any production application. The database host, credentials, AWS KMS keys and private object storage still require protected deployment provisioning.
+All 29 repository migrations are part of the ordered schema history. They have not been applied to a live university database. Back up and test the complete sequence in a disposable PostgreSQL staging database first; verify the migration checksums and runtime-role grants before any production application. The database host, credentials, AWS KMS keys and private object storage still require protected deployment provisioning.
 
 ### Implemented service boundaries
 
@@ -185,7 +186,7 @@ Configure `DATABASE_URL` in a protected server environment, review the SQL files
 npm run db:migrate
 ```
 
-The migration runner uses a PostgreSQL advisory lock and records migration checksums in `schema_migrations`. It does not seed university student records. Never run migrations against a production database before testing on a disposable staging database and taking a verified backup. The regular `npm run start:api` command remains a health-only scaffold until the production service composition and verified identity provider are configured.
+The migration runner uses a PostgreSQL advisory lock and records migration checksums in `schema_migrations`. It does not seed university student records. Never run migrations against a production database before testing on a disposable staging database and taking a verified backup. The regular `npm run start:api` command remains unavailable for production until the protected API deployment, production database role/grants, KMS keys, approved local identity accounts and operational secrets are configured.
 
 
 ### API composition and identity review

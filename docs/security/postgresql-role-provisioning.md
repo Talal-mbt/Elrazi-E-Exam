@@ -57,3 +57,21 @@ Before release, verify:
 ## Current boundary
 
 Only the idempotency table has an active RLS policy and an automated PostgreSQL role-isolation test. This runbook does not claim the full runtime grant matrix or full-table RLS rollout is complete. Add grants and policies incrementally with corresponding integration tests before using real university records.
+
+
+## One-time initial security administrator bootstrap
+
+Migration 029 installs the protected `ELRAZI_SECURITY_ADMIN` role and an immutable bootstrap-consumption record. It does **not** create an account, assign the role, or create a default password.
+
+After the full migration sequence has been applied and verified, a university DBA/operator must run the bootstrap from a secure interactive workstation:
+
+1. Independently verify the selected person's identity, employment and authority through official university records.
+2. Use the deployment-only `elrazi_migrator` credential and `MIGRATION_SCHEMA_OWNER_ROLE=elrazi_schema_owner`; never use the API runtime credential.
+3. Set `NODE_ENV=production`, `MIGRATION_DATABASE_URL` and `MIGRATION_SCHEMA_OWNER_ROLE` in the local secure process environment.
+4. Run `npm run bootstrap:first-security-admin` in a real interactive terminal. The command requires an explicit typed confirmation and refuses non-production or non-TTY execution.
+5. Deliver the generated temporary password to the verified administrator through a separate secure channel. The password is printed once only after the transaction commits; do not capture terminal output in CI logs, tickets, email or shell history.
+6. The first login requires a password change and mandatory TOTP MFA enrollment. Staff login remains blocked if the production KMS envelope-encryption configuration is unavailable.
+
+The operation uses a transaction-scoped advisory lock, checks both the immutable bootstrap state and any existing `security.admin` assignment, verifies that the protected role contains the complete permission vocabulary, and writes the staff account, identity account, global role assignment, state record and audit event atomically. Concurrent or repeated executions are rejected.
+
+The public API has no first-admin bootstrap endpoint. Do not reset `security_bootstrap_state` to recover access. Loss of all security-administrator access requires a separately approved, audited DBA break-glass recovery procedure; that is not the same operation as initial bootstrap.
