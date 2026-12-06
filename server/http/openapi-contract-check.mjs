@@ -2,8 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-const [routes, contract, readme] = await Promise.all([
+const [routes, localAuth, contract, readme] = await Promise.all([
   readFile(new URL("./api-routes.mjs", import.meta.url), "utf8"),
+  readFile(new URL("../auth/local-authentication.mjs", import.meta.url), "utf8"),
   readFile(new URL("../../docs/api/openapi.yaml", import.meta.url), "utf8"),
   readFile(new URL("../../README.md", import.meta.url), "utf8")
 ]);
@@ -27,7 +28,7 @@ test("the administrative publication endpoint and permission are documented", ()
 
 test("the documented production authentication matches the local cookie-session boundary", () => {
   assert.ok(routes.includes("buildSessionCookie"));
-  assert.ok(routes.includes("X-CSRF-Token") || routes.includes("csrfHeader"));
+  assert.ok(localAuth.includes('["x-csrf-token"]'));
   assert.ok(contract.includes("sessionCookie:"));
   assert.ok(contract.includes("name: __Host-elrazi_session"));
   assert.ok(contract.includes("name: X-CSRF-Token"));
