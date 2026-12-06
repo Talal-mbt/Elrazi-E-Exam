@@ -21,3 +21,12 @@
 .admin-operations-scope{border-left:3px solid #a9364b;border-radius:8px;background:#f5f8fb;padding:12px 15px}
 .admin-operations-empty,.admin-operations-error{border-radius:13px;line-height:1.8}
 @media(max-width:640px){.admin-operations-heading{padding:18px}.admin-operations-heading h2{font-size:21px}}
+
+.admin-operations-heading{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.admin-operations-refresh,.admin-operations-error button{border:1px solid #c9d9e7;border-radius:9px;padding:10px 14px;background:#fff;color:#174a75;font-weight:800;white-space:nowrap;cursor:pointer}
+.admin-operations-refresh:disabled,.admin-operations-error button:disabled{opacity:.55;cursor:wait}
+.admin-operations-error{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.admin-operations-error p{margin:5px 0 0;overflow-wrap:anywhere}
+.admin-operations-error button{border-color:#e8bfc4;color:#8c2938}
+.admin-operations-selector select:disabled{opacity:.65;cursor:wait}
+@media(max-width:640px){.admin-operations-heading{align-items:flex-start;flex-direction:column}.admin-operations-refresh{width:100%}.admin-operations-error{align-items:stretch;flex-direction:column}.admin-operations-error button{width:100%}}
