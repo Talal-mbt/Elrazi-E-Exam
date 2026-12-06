@@ -54,7 +54,7 @@ This repository contains both a static GitHub Pages demonstration and API-backed
 
 No production API origin, university PostgreSQL database, official student accounts, KMS keys, private evidence store or operational deployment has been provisioned and verified. Consequently, the public Pages site cannot authenticate real users, persist official attempts or process official results. Do not use it for real student identity data or live examinations.
 
-Production activation requires a deployed protected API and PostgreSQL, controlled administrator provisioning and staff MFA enrollment, complete RLS and login-abuse controls, private evidence storage and deletion policy if identity documents are retained, deployment secrets, backup/restore verification, independent security review and a verified 20,000-concurrent-user load test.
+Production activation requires a deployed protected API and PostgreSQL, verified administrator provisioning, production KMS, complete RLS and login-abuse controls, private evidence storage and deletion policy if identity documents are retained, deployment secrets, backup/restore verification, independent security review and a verified 20,000-concurrent-user load test.
 
 ## Development
 
@@ -88,7 +88,7 @@ The API supports AWS KMS envelope encryption for staff TOTP secrets and keyed fi
 
 The runtime uses the AWS SDK default credential provider chain. In production, prefer a workload IAM role with least-privilege access to only these two keys; do not create or commit long-lived access keys. The data-encryption key and fingerprint key must be different KMS keys. Bind key policies to the API workload role, restrict key administration separately, enable rotation where supported, and retain old key versions for decryption during rotation.
 
-Production startup now fails closed when the AWS KMS settings are absent or incomplete. The final AWS region and hosting provider remain deployment decisions; keep the API and KMS keys geographically close and confirm university data-residency requirements before creating non-movable KMS keys. KMS setup alone does not complete staff MFA enrollment, account provisioning, IP-based pre-authentication throttling, or production readiness.
+Production startup now fails closed when the AWS KMS settings are absent or incomplete. The final AWS region and hosting provider remain deployment decisions; keep the API and KMS keys geographically close and confirm university data-residency requirements before creating non-movable KMS keys. Initial staff MFA enrollment is implemented in PR #27; production KMS provisioning, verified account provisioning, IP-based pre-authentication throttling, and production readiness remain outstanding.
 
 ## Isolated synthetic demo workspace
 
@@ -168,7 +168,7 @@ All 27 repository migrations are part of the ordered schema history. They have n
 - Responsive Elrazi Control Center modules: overview, students, academic structure, identity review, question bank, examinations, private result review, staff/roles, audit log and settings.
 - Local preview forms for student records, sourced MCQ drafts (4–5 options, answer key and explanation), and examination drafts (fixed/random pool, attempt limit and independent question/option randomization).
 - Examination interface preview with answer selection, question navigation, review flags and a visible countdown.
-- Typed API client in `src/lib/api.ts` for student and administrator endpoints. The server now has first-party cookie-session login/session/logout/password routes; the desktop-first sign-in and forced-password-change screens now use the cookie-session client; visual browser review and staff MFA enrollment remain outstanding.
+- Typed API client in `src/lib/api.ts` for student and administrator endpoints. The server now has first-party cookie-session login/session/logout/password routes; the desktop-first sign-in, forced-password-change and mandatory staff MFA-enrollment screens now use the cookie-session client; visual browser review and full production account lifecycle remain outstanding.
 - Every preview is explicitly marked as demonstration data. Preview actions do not create official student records, verify identity, submit official answers or publish real results.
 
 Frontend workflow and production connection requirements: [docs/frontend-workflows.md](docs/frontend-workflows.md).
@@ -189,7 +189,7 @@ The migration runner uses a PostgreSQL advisory lock and records migration check
 
 ### API composition and identity review
 
-`server/system.mjs` composes the PostgreSQL repositories and protected services around first-party Elrazi identity accounts. The API exposes local login, session, logout and forced-password-change routes. Browser sessions use opaque server-side token digests, HttpOnly session cookies, a readable CSRF cookie, origin checks, CSRF validation, idle/absolute expiry and revocation. Staff sign-in fails closed until MFA enrollment and a KMS-backed TOTP encryption adapter are connected; the sign-in UI, account provisioning and pre-authentication IP throttling remain incomplete. No demo verifier or bypass login is included.
+`server/system.mjs` composes the PostgreSQL repositories and protected services around first-party Elrazi identity accounts. The API exposes local login, session, logout and forced-password-change routes. Browser sessions use opaque server-side token digests, HttpOnly session cookies, a readable CSRF cookie, origin checks, CSRF validation, idle/absolute expiry and revocation. Staff sign-in fails closed until the production KMS-backed TOTP encryption adapter and verified staff accounts are configured. Mandatory MFA enrollment UI/API is implemented; production account provisioning, full staff lifecycle UI, recovery-code rotation/lost-device recovery and pre-authentication IP throttling remain incomplete. No demo verifier or bypass login is included.
 
 Identity review decisions are exposed at `POST /v1/admin/identity-cases/{caseId}/decision`. The reviewer identity and academic scope are derived server-side; unlinked cases require university-wide reviewer permission.
 
