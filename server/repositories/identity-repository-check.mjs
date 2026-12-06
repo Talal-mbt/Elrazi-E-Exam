@@ -84,7 +84,7 @@ test("identity review queue is permission-scoped and returns metadata only", asy
 });
 
 test("identity review queue rejects invalid pagination and staff identifiers", async () => {
-  const repository = createIdentityRepository({ query: async () => ({ rows: [] }) });
+  const repository = createIdentityRepository({ query: async () => ({ rows: [] }), connect: async () => ({ query: async () => ({ rows: [] }), release() {} }) });
   await assert.rejects(repository.listReviewQueue({ staffId: "", limit: 25, offset: 0 }), /Invalid identity review queue query/);
   await assert.rejects(repository.listReviewQueue({ staffId: "staff-1", limit: 500, offset: 0 }), /Invalid identity review queue query/);
 });
