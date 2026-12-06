@@ -74,8 +74,8 @@ test("identity review queue is permission-scoped and returns metadata only", asy
   }};
   const repository = createIdentityRepository(pool);
   const result = await repository.listReviewQueue({ staffId: "staff-1", limit: 1, offset: 0 });
-  assert.match(querySeen.sql, /perm.code = 'identity\\.case\\.review'/);
-  assert.match(querySeen.sql, /sra\\.revoked_at IS NULL/);
+  assert.match(querySeen.sql, /perm.code = 'identity\.case\.review'/);
+  assert.match(querySeen.sql, /sra\.revoked_at IS NULL/);
   assert.deepEqual(querySeen.params, ["staff-1", 2, 0]);
   assert.equal(result.items.length, 1);
   assert.equal(result.items[0].caseId, "case-1");
