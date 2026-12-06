@@ -161,7 +161,7 @@ export function createStaffRepository(pool) {
 
     /** Must run inside the authenticated request transaction. */
     async assignScopedRole({ actorStaffId, targetStaffId, roleCode, collegeId = null, departmentId = null, actorPermissions, requestId = null }) {
-      if (typeof actorStaffId !== "string" || typeof targetStaffId !== "string" ||
+      if (typeof actorStaffId !== "string" || typeof targetStaffId !== "string" || actorStaffId === targetStaffId ||
           !/^[0-9a-f-]{36}$/i.test(targetStaffId) || typeof roleCode !== "string" ||
           !/^[A-Z][A-Z0-9_]{1,79}$/.test(roleCode) ||
           (collegeId !== null && !/^[0-9a-f-]{36}$/i.test(collegeId)) ||
@@ -199,7 +199,7 @@ export function createStaffRepository(pool) {
             SELECT 1 FROM role_permissions rp JOIN permissions p ON p.id = rp.permission_id
             WHERE rp.role_id = r.id AND p.code = ANY($3::text[])
           )
-        FOR SHARE
+        FOR UPDATE OF r
       `, [roleCode, actorPermissions, ["security.admin", "staff.manage", "staff.roles.manage"]]);
       const roleId = role.rows?.[0]?.id;
       if (!roleId) throw Object.assign(new Error("STAFF_ROLE_NOT_ASSIGNABLE"), { code: "STAFF_ROLE_NOT_ASSIGNABLE" });
@@ -247,11 +247,11 @@ export function createStaffRepository(pool) {
     },
 
     /** Role changes and their audit records share one request transaction. */
-    async revokeScopedRole({ actorStaffId, targetStaffId, assignmentId, requestId = null }) {
-      if (typeof actorStaffId !== "string" || typeof targetStaffId !== "string" ||
+    async revokeScopedRole({ actorStaffId, targetStaffId, assignmentId, actorPermissions, requestId = null }) {
+      if (typeof actorStaffId !== "string" || typeof targetStaffId !== "string" || actorStaffId === targetStaffId ||
           !/^[0-9a-f-]{36}$/i.test(targetStaffId) ||
           typeof assignmentId !== "string" || !/^[0-9a-f-]{36}$/i.test(assignmentId) ||
-          (requestId !== null && typeof requestId !== "string")) throw new TypeError("Invalid staff role revocation.");
+          !(Array.isArray(actorPermissions)) || (requestId !== null && typeof requestId !== "string")) throw new TypeError("Invalid staff role revocation.");
       const locked = await pool.query(`
         SELECT st.id AS staff_id, ia.id AS account_id, sra.id AS assignment_id, r.code AS role_code,
           sra.college_id, sra.department_id,
@@ -261,12 +261,15 @@ export function createStaffRepository(pool) {
         JOIN staff_role_assignments sra ON sra.staff_id = st.id AND sra.id = $2 AND sra.revoked_at IS NULL
         JOIN roles r ON r.id = sra.role_id
         WHERE st.id = $1 AND st.is_active = true AND ia.status IN ('ACTIVE','INVITED')
-        FOR UPDATE OF st, ia, sra
+        FOR UPDATE OF st, ia, sra, r
       `, [targetStaffId, assignmentId]);
       const row = locked.rows?.[0];
       if (!row) throw Object.assign(new Error("STAFF_ROLE_ASSIGNMENT_NOT_FOUND"), { code: "STAFF_ROLE_ASSIGNMENT_NOT_FOUND" });
       if ((row.permissions ?? []).some((permission) => ["security.admin", "staff.manage", "staff.roles.manage"].includes(permission))) {
         throw Object.assign(new Error("PROTECTED_STAFF_ROLE"), { code: "PROTECTED_STAFF_ROLE" });
+      }
+      if ((row.permissions ?? []).some((permission) => !actorPermissions.includes(permission))) {
+        throw Object.assign(new Error("STAFF_ROLE_NOT_ASSIGNABLE"), { code: "STAFF_ROLE_NOT_ASSIGNABLE" });
       }
       const revoked = await pool.query(`
         UPDATE staff_role_assignments SET revoked_at = now()
