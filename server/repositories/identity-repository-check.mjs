@@ -65,7 +65,7 @@ test("returns not found for an unknown identity case", async () => {
 
 test("identity review queue is permission-scoped and returns metadata only", async () => {
   let querySeen;
-  const pool = { async query(sql, params) {
+  const pool = { async connect() { return { query: async () => ({ rows: [] }), release() {} }; }, async query(sql, params) {
     querySeen = { sql, params };
     return { rows: [
       { case_id: "case-1", student_number: "ELZ-001", status: "PENDING", submitted_at: new Date("2026-12-01T10:00:00Z"), college_id: "college-1", department_id: "department-1" },
