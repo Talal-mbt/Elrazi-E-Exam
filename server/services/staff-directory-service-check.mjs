@@ -76,18 +76,18 @@ test("role assignment enforces the same management scope and every delegated per
     async assignScopedRole(input) { received = input; return { assignmentId: "a-1", roleCode: input.roleCode }; }
   }});
   const manager = { type: "STAFF", staffId: "manager-1", assignments: [{
-    isActive: true, collegeId: "college-1", departmentId: "department-1",
+    isActive: true, collegeId: "22222222-2222-4222-8222-222222222222", departmentId: "33333333-3333-4333-8333-333333333333",
     permissions: ["staff.roles.manage", "exam.read", "exam.monitor"]
   }] };
   const result = await service.assignRole({
     principal: manager, targetStaffId: "11111111-1111-4111-8111-111111111111",
-    roleCode: "EXAM_REVIEWER", collegeId: "college-1", departmentId: "department-1"
+    roleCode: "EXAM_REVIEWER", collegeId: "22222222-2222-4222-8222-222222222222", departmentId: "33333333-3333-4333-8333-333333333333"
   });
   assert.equal(result.assignmentId, "a-1");
   assert.deepEqual(received.actorPermissions.sort(), ["exam.monitor", "exam.read", "staff.roles.manage"]);
   await assert.rejects(service.assignRole({
     principal: manager, targetStaffId: "22222222-2222-4222-8222-222222222222",
-    roleCode: "EXAM_REVIEWER", collegeId: "college-2", departmentId: "department-2"
+    roleCode: "EXAM_REVIEWER", collegeId: "44444444-4444-4444-8444-444444444444", departmentId: "55555555-5555-4555-8555-555555555555"
   }), { code: "FORBIDDEN" });
 });
 
@@ -115,12 +115,12 @@ test("role revocation verifies assignment scope, permission ceiling and rejects 
     async listScopedStaff() { return { items: [], hasMore: false }; },
     async getScopedRoleAssignment() { return {
       assignmentId: "44444444-4444-4444-8444-444444444444", roleCode: "EXAM_REVIEWER",
-      collegeId: "college-1", departmentId: "department-1", permissions: ["exam.read"]
+      collegeId: "22222222-2222-4222-8222-222222222222", departmentId: "33333333-3333-4333-8333-333333333333", permissions: ["exam.read"]
     }; },
     async revokeScopedRole(input) { revoked = true; return { assignmentId: input.assignmentId, revoked: true }; }
   }});
   const manager = { type: "STAFF", staffId: "manager-1", assignments: [{
-    isActive: true, collegeId: "college-1", departmentId: "department-1",
+    isActive: true, collegeId: "22222222-2222-4222-8222-222222222222", departmentId: "33333333-3333-4333-8333-333333333333",
     permissions: ["staff.roles.manage", "exam.read"]
   }] };
   const result = await service.revokeRole({
