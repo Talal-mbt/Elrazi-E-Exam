@@ -357,6 +357,24 @@ export function createAttemptRepository(pool) {
       } finally { client.release(); }
     },
 
+    async listPendingForExamination({ examinationId, limit = 250 }) {
+      if (typeof examinationId !== "string" || !/^[0-9a-f-]{36}$/i.test(examinationId) ||
+          !Number.isInteger(limit) || limit < 1 || limit > 500) {
+        throw new TypeError("Invalid pending grading query.");
+      }
+      const result = await pool.query(`
+        SELECT id FROM exam_attempts
+        WHERE examination_id = $1 AND status IN ('SUBMITTED','AUTO_SUBMITTED')
+        ORDER BY submitted_at ASC, id ASC
+        LIMIT $2
+      `, [examinationId, limit]);
+      const remaining = await pool.query(`
+        SELECT COUNT(*)::integer AS total FROM exam_attempts
+        WHERE examination_id = $1 AND status IN ('SUBMITTED','AUTO_SUBMITTED')
+      `, [examinationId]);
+      return { attemptIds: (result.rows ?? []).map(row => row.id), remaining: Number(remaining.rows?.[0]?.total ?? 0) };
+    },
+
     async gradeSubmittedAttempt({ attemptId, gradedBy = null }) {
       const client = await pool.connect();
       try {
