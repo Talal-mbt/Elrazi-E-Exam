@@ -48,3 +48,21 @@ test("staff directory rejects invalid filters and never forwards unrelated role 
   assert.equal(called, true);
   assert.deepEqual(receivedScopes, [{ collegeId: "college-1", departmentId: null }]);
 });
+
+
+test("role catalog requires staff.roles.manage and never exposes roles with stronger permissions", async () => {
+  let called = false;
+  const service = createStaffDirectoryService({ staffRepository: { async listRoleCatalog() {
+    called = true;
+    return [
+      { roleCode: "EXAM_REVIEWER", name: "Reviewer", description: null, permissions: ["exam.read"] },
+      { roleCode: "SECURITY_ADMIN", name: "Security", description: null, permissions: ["security.admin"] },
+      { roleCode: "EMPTY", name: "Empty", description: null, permissions: [] }
+    ];
+  }}});
+  await assert.rejects(service.listAssignableRoles({ principal }), { code: "FORBIDDEN" });
+  assert.equal(called, false);
+  const manager = { ...principal, assignments: [{ ...principal.assignments[0], permissions: ["staff.roles.manage", "exam.read"] }] };
+  const result = await service.listAssignableRoles({ principal: manager });
+  assert.deepEqual(result.map(role => role.roleCode), ["EXAM_REVIEWER"]);
+});
