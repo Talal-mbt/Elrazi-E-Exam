@@ -30,7 +30,8 @@ export default function SignInPage({ onAuthenticated }: { onAuthenticated: (sess
         INVALID_CREDENTIALS: "The username or password is incorrect, or the account is unavailable.",
         MFA_REQUIRED: "Enter the code from your authenticator app.",
         MFA_INVALID_OR_REPLAYED: "The verification code is invalid, expired or already used.",
-        STAFF_MFA_ENROLLMENT_REQUIRED: "Staff MFA enrollment is not enabled for this account. Contact the university system administrator.",
+        MFA_ENROLLMENT_REQUIRED: "Complete staff authenticator setup before accessing the university workspace.",
+        MFA_ENROLLMENT_UNAVAILABLE: "The university MFA setup service is temporarily unavailable. Please contact support.",
         STAFF_MFA_UNAVAILABLE: "Staff secure sign-in is temporarily unavailable because the university MFA security service is not configured.",
         ACCOUNT_INACTIVE_OR_UNLINKED: "This account is not active or is not linked to an approved university record."
       };
