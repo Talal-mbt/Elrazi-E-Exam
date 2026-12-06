@@ -22,7 +22,34 @@ export function createStudentAdminService({ studentRepository }) {
       });
       if (!authorization.allowed) throw Object.assign(new Error("FORBIDDEN"), { code: "FORBIDDEN" });
       const { collegeId, departmentId, ...safeRecord } = record;
-      return safeRecord;
+      let canManage = false;
+      if (typeof studentRepository.getStudentManagementScope === "function") {
+        const manageScope = await studentRepository.getStudentManagementScope({ staffId: principal.staffId, studentId });
+        canManage = Boolean(manageScope && requirePermissions({
+          assignments: principal.assignments, permissions: ["student.manage"],
+          collegeId: manageScope.college_id ?? null, departmentId: manageScope.department_id ?? null
+        }).allowed);
+      }
+      return { ...safeRecord, canManage };
+    },
+    async recordLifecycleEvent({ principal, studentId, eventType, effectiveOn, reasonCode, reason, targetCohortId = null }) {
+      if (!principal?.staffId || !Array.isArray(principal.assignments)) {
+        throw Object.assign(new Error("AUTHENTICATION_REQUIRED"), { code: "AUTHENTICATION_REQUIRED" });
+      }
+      if (typeof studentRepository.getStudentManagementScope !== "function" ||
+          typeof studentRepository.applyLifecycleEvent !== "function") {
+        throw Object.assign(new Error("STUDENT_LIFECYCLE_NOT_CONFIGURED"), { code: "STUDENT_LIFECYCLE_NOT_CONFIGURED" });
+      }
+      const scope = await studentRepository.getStudentManagementScope({ staffId: principal.staffId, studentId });
+      if (!scope) throw Object.assign(new Error("STUDENT_RECORD_NOT_FOUND"), { code: "STUDENT_RECORD_NOT_FOUND" });
+      const authorization = requirePermissions({
+        assignments: principal.assignments, permissions: ["student.manage"],
+        collegeId: scope.college_id ?? null, departmentId: scope.department_id ?? null
+      });
+      if (!authorization.allowed) throw Object.assign(new Error("FORBIDDEN"), { code: "FORBIDDEN" });
+      return studentRepository.applyLifecycleEvent({
+        staffId: principal.staffId, studentId, eventType, effectiveOn, reasonCode, reason, targetCohortId
+      });
     },
     async list({ principal, search = "", status = null, limit = 25, offset = 0 }) {
       if (!principal?.staffId || !Array.isArray(principal.assignments)) {
