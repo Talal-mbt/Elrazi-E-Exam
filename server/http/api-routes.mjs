@@ -174,7 +174,8 @@ export function createApiRouteHandler({ authenticationService, attemptService, s
         case "admin-offerings": result = await examinationService.listOfferings({ principal }); break;
         case "admin-exams": result = await examinationService.listForOffering({ principal, courseOfferingId: route.match[1] }); break;
         case "question-list": result = await questionService.list({ principal, courseId: route.match[1], limit: Number(url.searchParams.get("limit") ?? 50), offset: Number(url.searchParams.get("offset") ?? 0) }); break;
-        case "question-create": result = await questionService.create({ principal, courseId: route.match[1], draft: data }); break;\n        case "question-bulk-import": result = await questionService.bulkCreateDrafts({ principal, courseId: route.match[1], sourceFilename: data.sourceFilename, drafts: data.drafts }); break;
+        case "question-create": result = await questionService.create({ principal, courseId: route.match[1], draft: data }); break;
+        case "question-bulk-import": result = await questionService.bulkCreateDrafts({ principal, courseId: route.match[1], sourceFilename: data.sourceFilename, drafts: data.drafts }); break;
         case "question-update": result = await questionService.updateDraft({ principal, questionId: route.match[1], draft: data, reason: data.reason }); break;
         case "question-retire": result = await questionService.retire({ principal, questionId: route.match[1], reason: data.reason }); break;
         case "question-submit": result = await questionService.submit({ principal, questionId: route.match[1] }); break;
