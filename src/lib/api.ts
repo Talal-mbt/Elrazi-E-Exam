@@ -74,7 +74,7 @@ export type AuthPrincipal = {
   studentNumber?: string | null;
   staffId?: string;
   displayName?: string;
-  assignments?: Array<{ roleCode: string; collegeId?: string | null; departmentId?: string | null; permissions?: string[] }>;
+  assignments?: Array<{ roleCode: string; isActive?: boolean; collegeId?: string | null; departmentId?: string | null; permissions?: string[] }>;
 };
 export type AuthSession = { principal: AuthPrincipal; authLevel: "PASSWORD" | "MFA" | "ENROLLMENT"; mustChangePassword: boolean };
 
