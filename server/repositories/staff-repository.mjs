@@ -144,7 +144,6 @@ export function createStaffRepository(pool) {
         hasMore: offset + (result.rows?.length ?? 0) < total
       };
     }
-    ,
 
     /** Role catalog is metadata only; grant operations are deliberately separate. */
     async listRoleCatalog() {
