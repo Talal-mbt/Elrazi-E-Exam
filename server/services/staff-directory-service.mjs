@@ -137,7 +137,7 @@ export function createStaffDirectoryService({ staffRepository, passwordHasher = 
       if (targetStaffId === principal.staffId) throw fail("SELF_STAFF_ACCOUNT_INVITE_NOT_ALLOWED");
       if (typeof targetStaffId !== "string" || !/^[0-9a-f-]{36}$/i.test(targetStaffId)) throw fail("INVALID_STAFF_ID");
       if (typeof loginIdentifier !== "string" || !loginIdentifier.trim() || loginIdentifier.trim().length > 128 ||
-          /[\\u0000-\\u001f\\u007f]/.test(loginIdentifier)) throw fail("INVALID_STAFF_LOGIN_IDENTIFIER");
+          /[\u0000-\u001f\u007f]/.test(loginIdentifier)) throw fail("INVALID_STAFF_LOGIN_IDENTIFIER");
       if (!hasPermission({ assignments: principal.assignments, permission: "staff.manage", collegeId: null, departmentId: null })) {
         throw fail("FORBIDDEN");
       }
