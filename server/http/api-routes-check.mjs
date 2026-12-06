@@ -429,3 +429,25 @@ test("question bulk import route enforces authenticated service delegation and r
   assert.equal(received.sourceFilename, "questions.csv");
   assert.equal(JSON.parse(response.body).data.importedRows, 1);
 });
+
+test("student lifecycle API route delegates an authenticated staff command", async () => {
+  let received;
+  const handler = createApiRouteHandler({
+    authenticationService: { authenticateAuthorizationHeader: async () => ({ type: "STAFF", staffId: "staff-lifecycle", assignments: [] }) },
+    attemptService: {}, studentPortalService: {}, questionService: {},
+    examinationService: {}, resultService: {}, identityReviewService: {},
+    studentAdminService: { async recordLifecycleEvent(input) { received = input; return { eventType: input.eventType, academicStatus: "SUSPENDED" }; } }
+  });
+  const studentId = "00000000-0000-0000-0000-000000000001";
+  const payload = { eventType: "FROZEN", effectiveOn: "2026-12-06", reasonCode: "APPROVED_LEAVE", reason: "Approved leave of absence" };
+  const req = Object.assign(Readable.from([Buffer.from(JSON.stringify(payload))]), {
+    method: "POST", url: "/v1/admin/students/" + studentId + "/lifecycle", headers: { authorization: "Bearer staff" }
+  });
+  const response = res();
+  await handler(req, response);
+  assert.equal(response.status, 200);
+  assert.equal(received.principal.staffId, "staff-lifecycle");
+  assert.equal(received.studentId, studentId);
+  assert.equal(received.eventType, "FROZEN");
+  assert.equal(received.reason, payload.reason);
+});
