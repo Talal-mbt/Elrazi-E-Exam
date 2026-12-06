@@ -11,6 +11,7 @@ import { authApi, clearApiAccessToken, getApiSession, hasApiAccessToken, type Au
 import SignInPage from "./components/SignInPage";
 import PasswordChangePage from "./components/PasswordChangePage";
 import StaffMfaEnrollmentPage from "./components/StaffMfaEnrollmentPage";
+import StaffDirectoryPanel from "./components/StaffDirectoryPanel";
 import { appRouteHash, resolveAppRoute } from "./lib/route-map";
 
 type Section = "Overview" | "Students" | "Academic Structure" | "Identity Review" | "Question Bank" | "Examinations" | "Results Review" | "Staff & Roles" | "Audit Log" | "Settings";
@@ -194,10 +195,11 @@ export default function App() {
         {adminSection === "Academic Structure" && <AdminAcademicStructurePanel />}
         {adminSection === "Students" && <AdminStudentDirectoryPanel />}
         {adminSection === "Identity Review" && <AdminIdentityReviewPanel />}
+        {adminSection === "Staff & Roles" && <StaffDirectoryPanel />}
         {adminSection === "Question Bank" && <AdminOperationsPanel mode="questions" />}
         {adminSection === "Examinations" && <AdminOperationsPanel mode="exams" />}
         {adminSection === "Results Review" && <AdminOperationsPanel mode="results" />}
-        {!["Academic Structure", "Students", "Identity Review", "Question Bank", "Examinations", "Results Review"].includes(adminSection) && <section className="panel"><div className="panel-toolbar"><div><h2>{adminSection}</h2><p>This module is not connected to the production API yet. Demo records are intentionally hidden in authenticated sessions.</p></div></div><div className="identity-warning">No mock data is shown here. This section will become available after its server-side services, scoped permissions and audit events are implemented and tested.</div></section>}
+        {!["Academic Structure", "Students", "Identity Review", "Question Bank", "Examinations", "Results Review", "Staff & Roles"].includes(adminSection) && <section className="panel"><div className="panel-toolbar"><div><h2>{adminSection}</h2><p>This module is not connected to the production API yet. Demo records are intentionally hidden in authenticated sessions.</p></div></div><div className="identity-warning">No mock data is shown here. This section will become available after its server-side services, scoped permissions and audit events are implemented and tested.</div></section>}
       </section>
     </div>
   </main>;
