@@ -135,7 +135,11 @@ export function createIdentityAccountRepository(pool) {
           INSERT INTO identity_mfa_challenges
             (account_id, challenge_hash, challenge_type, pending_secret_ciphertext,
              pending_secret_nonce, pending_secret_key_version, expires_at)
-          VALUES ($1, $2, 'ENROLL', $3, $4, $5, $6)
+          SELECT $1, $2, 'ENROLL', $3, $4, $5, $6
+          WHERE EXISTS (
+            SELECT 1 FROM identity_accounts
+            WHERE id = $1 AND account_type = 'STAFF' AND status = 'ACTIVE' AND mfa_enabled = false
+          )
           RETURNING id, expires_at
         `, [accountId, challengeHash, pendingSecretCiphertext, pendingSecretNonce, pendingSecretKeyVersion, expiresAt]);
         await client.query("COMMIT");
@@ -196,7 +200,7 @@ export function createIdentityAccountRepository(pool) {
               mfa_recovery_hashes = $6::jsonb,
               failed_login_count = 0, locked_until = NULL, updated_at = now()
           WHERE id = $1 AND account_type = 'STAFF' AND status = 'ACTIVE'
-            AND mfa_enabled = false
+            AND mfa_enabled = false AND (locked_until IS NULL OR locked_until <= now())
             AND (mfa_last_accepted_step IS NULL OR mfa_last_accepted_step < $5)
             AND EXISTS (
               SELECT 1 FROM identity_sessions
