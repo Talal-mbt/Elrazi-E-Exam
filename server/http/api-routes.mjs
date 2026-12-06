@@ -19,6 +19,7 @@ async function body(req, limit = 65536) {
   catch { throw Object.assign(new Error("INVALID_JSON"), { code: "INVALID_JSON" }); }
 }
 const statusFor = (code) => ({
+  STUDENT_RECORD_NOT_FOUND: 404, INVALID_STUDENT_ID: 400,
   AUTHENTICATION_REQUIRED: 401, INVALID_CREDENTIALS: 401, PASSWORD_POLICY_VIOLATION: 422, PASSWORD_INVALID: 422, PASSWORD_CHANGE_FAILED: 409, PASSWORD_CHANGE_REQUIRED: 403, CSRF_VALIDATION_FAILED: 403, STAFF_MFA_ENROLLMENT_REQUIRED: 403, STAFF_MFA_UNAVAILABLE: 503, MFA_REQUIRED: 401, MFA_INVALID_OR_REPLAYED: 401,
   ORIGIN_NOT_ALLOWED: 403,
   HOST_NOT_ALLOWED: 403,
@@ -57,6 +58,7 @@ export function createApiRouteHandler({ authenticationService, attemptService, s
       { method: "GET", regex: /^\/v1\/me\/academic-profile$/, key: "profile" },
       { method: "GET", regex: /^\/v1\/me\/examinations$/, key: "examinations" },
       { method: "GET", regex: /^\/v1\/admin\/students$/, key: "admin-students" },
+      { method: "GET", regex: /^\/v1\/admin\/students\/([0-9a-f-]{36})$/i, key: "admin-student-record" },
       { method: "GET", regex: /^\/v1\/admin\/course-offerings$/, key: "admin-offerings" },
       { method: "GET", regex: /^\/v1\/admin\/course-offerings\/([0-9a-f-]{36})\/examinations$/i, key: "admin-exams" },
       { method: "GET", regex: /^\/v1\/admin\/courses\/([0-9a-f-]{36})\/questions$/i, key: "question-list" },
@@ -156,6 +158,9 @@ export function createApiRouteHandler({ authenticationService, attemptService, s
       switch (route.key) {
         case "profile": result = await studentPortalService.profile({ principal }); break;
         case "examinations": result = await studentPortalService.examinations({ principal }); break;
+        case "admin-student-record":
+          if (!studentAdminService) throw Object.assign(new Error("STUDENT_ADMIN_UNAVAILABLE"), { code: "STUDENT_ADMIN_UNAVAILABLE" });
+          result = await studentAdminService.getRecord({ principal, studentId: route.match[1] }); break;
         case "admin-students":
           if (!studentAdminService) throw Object.assign(new Error("STUDENT_ADMIN_UNAVAILABLE"), { code: "STUDENT_ADMIN_UNAVAILABLE" });
           result = await studentAdminService.list({ principal, search: url.searchParams.get("search") ?? "", status: url.searchParams.get("status") || null, limit: Math.min(100, Math.max(1, Number(url.searchParams.get("limit") ?? 25) || 25)), offset: Math.max(0, Number(url.searchParams.get("offset") ?? 0) || 0) }); break;
