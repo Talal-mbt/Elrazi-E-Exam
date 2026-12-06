@@ -289,6 +289,52 @@ export function createStaffRepository(pool) {
       return { assignmentId, roleCode: row.role_code, revoked: true };
     },
 
+
+    /** Create a staff login without granting any role; caller must provide request transaction. */
+    async createStaffIdentityInvite({ actorStaffId, targetStaffId, loginIdentifier, passwordHash, requestId = null }) {
+      if (typeof actorStaffId !== "string" || typeof targetStaffId !== "string" || actorStaffId === targetStaffId ||
+          !/^[0-9a-f-]{36}$/i.test(targetStaffId) || typeof loginIdentifier !== "string" ||
+          !loginIdentifier.trim() || loginIdentifier.length > 128 ||
+          typeof passwordHash !== "string" || !passwordHash.startsWith("$argon2id$") ||
+          (requestId !== null && typeof requestId !== "string")) {
+        throw new TypeError("Invalid staff identity invitation.");
+      }
+      const target = await pool.query(`
+        SELECT id FROM staff_accounts WHERE id = $1 AND is_active = true FOR UPDATE
+      `, [targetStaffId]);
+      if (target.rowCount !== 1) throw Object.assign(new Error("STAFF_RECORD_NOT_FOUND"), { code: "STAFF_RECORD_NOT_FOUND" });
+
+      const inserted = await pool.query(`
+        INSERT INTO identity_accounts (
+          account_type, login_identifier, login_identifier_normalized, password_hash,
+          staff_id, status, must_change_password, mfa_required, mfa_enabled
+        )
+        SELECT 'STAFF', $2, lower(btrim($2)), $3, st.id, 'ACTIVE', true, true, false
+        FROM staff_accounts st
+        WHERE st.id = $1 AND st.is_active = true
+          AND NOT EXISTS (
+            SELECT 1 FROM identity_accounts existing
+            WHERE existing.staff_id = st.id AND existing.account_type = 'STAFF'
+          )
+        ON CONFLICT DO NOTHING
+        RETURNING id
+      `, [targetStaffId, loginIdentifier.trim(), passwordHash]);
+      const accountId = inserted.rows?.[0]?.id;
+      if (!accountId) throw Object.assign(new Error("STAFF_ACCOUNT_ALREADY_EXISTS_OR_LOGIN_TAKEN"), { code: "STAFF_ACCOUNT_ALREADY_EXISTS_OR_LOGIN_TAKEN" });
+
+      const audit = await pool.query(`
+        INSERT INTO identity_audit_events
+          (actor_account_id, target_account_id, event_code, outcome, request_id, metadata)
+        SELECT actor.id, target.id, 'STAFF_IDENTITY_INVITED', 'SUCCESS', $3,
+          jsonb_build_object('loginIdentifierNormalized', lower(btrim($4)), 'passwordChangeRequired', true, 'mfaEnrollmentRequired', true)
+        FROM identity_accounts actor
+        JOIN identity_accounts target ON target.id = $2
+        WHERE actor.account_type = 'STAFF' AND actor.staff_id = $1 AND actor.status = 'ACTIVE'
+      `, [actorStaffId, accountId, requestId, loginIdentifier.trim()]);
+      if (audit.rowCount !== 1) throw Object.assign(new Error("STAFF_ACCOUNT_AUDIT_FAILED"), { code: "STAFF_ACCOUNT_AUDIT_FAILED" });
+      return { staffId: targetStaffId, accountId, loginIdentifier: loginIdentifier.trim(), status: "ACTIVE" };
+    },
+
     /** Role catalog is metadata only; grant operations are deliberately separate. */
     async listRoleCatalog() {
       const result = await pool.query(`
