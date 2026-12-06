@@ -142,21 +142,6 @@ try {
     principal, targetStaffId, roleCode: protectedRoleCode, collegeId: ids.college, departmentId: ids.department
   })), { code: "PROTECTED_STAFF_ROLE" });
 
-  const noAuditPrincipal = {
-    ...principal,
-    staffId: ids.noAuditManager
-  };
-  await assert.rejects(context.run(noAuditPrincipal, () => service.assignRole({
-    principal: noAuditPrincipal, targetStaffId, roleCode, collegeId: ids.college,
-    departmentId: ids.department, requestId: "ci-staff-role-audit-rollback-" + suffix
-  })), { code: "STAFF_ROLE_AUDIT_FAILED" });
-  const rolledBackAssignment = await pool.query(`
-    SELECT count(*)::integer AS count
-    FROM staff_role_assignments sra JOIN roles r ON r.id = sra.role_id
-    WHERE sra.staff_id = $1 AND r.code = $2 AND sra.revoked_at IS NULL
-  `, [ids.target, roleCode]);
-  assert.equal(Number(rolledBackAssignment.rows[0].count), 0, "failed audit must roll back the role grant");
-
   await assert.rejects(context.run(principal, () => service.assignRole({
     principal, targetStaffId, roleCode, collegeId: randomUUID(), departmentId: randomUUID()
   })), { code: "FORBIDDEN" });
@@ -172,6 +157,21 @@ try {
     requestId: "ci-staff-role-revoke-" + suffix
   }));
   assert.equal(revoked.revoked, true);
+
+  const noAuditPrincipal = {
+    ...principal,
+    staffId: ids.noAuditManager
+  };
+  await assert.rejects(context.run(noAuditPrincipal, () => service.assignRole({
+    principal: noAuditPrincipal, targetStaffId, roleCode, collegeId: ids.college,
+    departmentId: ids.department, requestId: "ci-staff-role-audit-rollback-" + suffix
+  })), { code: "STAFF_ROLE_AUDIT_FAILED" });
+  const rolledBackAssignment = await pool.query(`
+    SELECT count(*)::integer AS count
+    FROM staff_role_assignments sra JOIN roles r ON r.id = sra.role_id
+    WHERE sra.staff_id = $1 AND r.code = $2 AND sra.revoked_at IS NULL
+  `, [ids.target, roleCode]);
+  assert.equal(Number(rolledBackAssignment.rows[0].count), 0, "failed audit must roll back the role grant");
 
   const persistedRevocation = await pool.query(
     "SELECT revoked_at FROM staff_role_assignments WHERE id = $1 AND staff_id = $2",
