@@ -25,7 +25,16 @@ function repository(account = baseAccount) {
     async touchSession(id, expiry) { this.calls.push(["touch", id, expiry]); return true; },
     async revokeSession(hash, reason) { this.calls.push(["revoke", hash, reason]); return true; },
     async findForPasswordChange(sessionId) { this.calls.push(["find-password", sessionId]); return account; },
-    async changePassword(data) { this.calls.push(["change-password", data]); return true; }
+    async changePassword(data) { this.calls.push(["change-password", data]); return true; },
+    enrollmentChallenge: null,
+    async createMfaEnrollmentChallenge(data) { this.enrollmentChallenge = data; this.calls.push(["enroll-create", data]); return { id: "challenge-1", expiresAt: data.expiresAt }; },
+    async findMfaEnrollmentChallenge({ accountId, challengeHash }) {
+      this.calls.push(["enroll-find", accountId, challengeHash]);
+      if (!this.enrollmentChallenge || !this.enrollmentChallenge.challengeHash.equals(challengeHash)) return null;
+      return { pendingSecretCiphertext: this.enrollmentChallenge.pendingSecretCiphertext, pendingSecretNonce: this.enrollmentChallenge.pendingSecretNonce, pendingSecretKeyVersion: this.enrollmentChallenge.pendingSecretKeyVersion };
+    },
+    async recordMfaEnrollmentFailure(data) { this.calls.push(["enroll-failed", data]); return true; },
+    async completeMfaEnrollment(data) { this.calls.push(["enroll-complete", data]); return true; }
   };
 }
 
@@ -110,6 +119,65 @@ test("staff recovery codes are verified and consumed once", async () => {
   const result = await service.login({ identifier: "staff", password: "correct-password", recoveryCode: recoveryCodes[0] });
   assert.equal(result.authLevel, "MFA");
   assert.ok(repo.calls.some(([name, , hash]) => name === "recovery" && hash === recoveryHashes[0]));
+});
+
+
+test("staff without MFA receives a restricted enrollment session and can complete TOTP enrollment once", async () => {
+  const account = {
+    ...baseAccount, accountType: "STAFF", studentId: null, studentNumber: null,
+    staffId: "staff-1", staffActive: true, displayName: "Exam Officer",
+    assignments: [{ roleCode: "EXAM_ADMIN", isActive: true, permissions: ["exam.create"] }],
+    mfaEnabled: false, mfaSecretCiphertext: null, mfaSecretNonce: null,
+    mfaSecretKeyVersion: null, mfaLastAcceptedStep: null, mfaRecoveryHashes: []
+  };
+  const repo = repository(account);
+  const now = 1_800_000_000_000;
+  const encryptionProvider = {
+    async encrypt(secret) { return { ciphertext: Buffer.from(secret, "utf8"), nonce: Buffer.alloc(12, 1), keyVersion: "kms-v1" }; },
+    async decrypt(envelope) { return envelope.ciphertext.toString("utf8"); }
+  };
+  const service = createLocalAuthenticationService({ identityRepository: repo, passwordHasher, encryptionProvider, clock: () => now });
+  const login = await service.login({ identifier: "staff", password: "correct-password" });
+  assert.equal(login.authLevel, "ENROLLMENT");
+  assert.deepEqual(login.principal.assignments, []);
+
+  const enrollment = await service.startMfaEnrollment({
+    sessionId: login.sessionId, accountId: account.id, principal: login.principal, authLevel: login.authLevel
+  });
+  assert.match(enrollment.provisioningUri, /^otpauth:\/\/totp\//);
+  assert.equal(enrollment.secret.length > 20, true);
+  const code = generateTotpCode(enrollment.secret, { timestamp: now });
+  const verified = await service.verifyMfaEnrollment({
+    sessionId: login.sessionId, accountId: account.id, principal: login.principal,
+    authLevel: login.authLevel, challengeToken: enrollment.challengeToken, code, requestId: "test-request"
+  });
+  assert.equal(verified.enrolled, true);
+  assert.equal(verified.recoveryCodes.length, 10);
+  assert.ok(repo.calls.some(([name]) => name === "enroll-complete"));
+});
+
+test("invalid MFA enrollment code consumes an attempt and increments account lockout", async () => {
+  const account = {
+    ...baseAccount, accountType: "STAFF", studentId: null, studentNumber: null,
+    staffId: "staff-1", staffActive: true, displayName: "Exam Officer",
+    mfaEnabled: false, mfaSecretCiphertext: null, mfaSecretNonce: null,
+    mfaSecretKeyVersion: null, mfaLastAcceptedStep: null, mfaRecoveryHashes: []
+  };
+  const repo = repository(account);
+  const now = 1_800_000_000_000;
+  const encryptionProvider = {
+    async encrypt(secret) { return { ciphertext: Buffer.from(secret), nonce: Buffer.alloc(12, 1), keyVersion: "kms-v1" }; },
+    async decrypt(envelope) { return envelope.ciphertext.toString(); }
+  };
+  const service = createLocalAuthenticationService({ identityRepository: repo, passwordHasher, encryptionProvider, clock: () => now });
+  const login = await service.login({ identifier: "staff", password: "correct-password" });
+  const enrollment = await service.startMfaEnrollment({ sessionId: login.sessionId, accountId: account.id, principal: login.principal, authLevel: login.authLevel });
+  await assert.rejects(service.verifyMfaEnrollment({
+    sessionId: login.sessionId, accountId: account.id, principal: login.principal,
+    authLevel: login.authLevel, challengeToken: enrollment.challengeToken, code: "000000"
+  }), { code: "MFA_INVALID_OR_REPLAYED" });
+  assert.ok(repo.calls.some(([name]) => name === "enroll-failed"));
+  assert.equal(repo.calls.filter(([name]) => name === "failed").length, 1);
 });
 
 test("inactive and unlinked accounts never receive a session", async () => {
