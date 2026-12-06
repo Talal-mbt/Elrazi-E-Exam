@@ -29,8 +29,8 @@ test("migration runner applies migrations in order and records checksums", async
     loadMigration: async (path) => { loaded.push(path); return "-- " + path + "\nBEGIN;\nCOMMIT;"; }
   });
   assert.deepEqual(result.applied, MIGRATIONS.map(([id]) => id));
-  assert.equal(result.count, 27);
-  assert.equal(fake.applied.size, 27);
+  assert.equal(result.count, 28);
+  assert.equal(fake.applied.size, 28);
   assert.deepEqual(loaded, MIGRATIONS.map(([, path]) => path));
   assert.ok(fake.calls.some(c => c.sql.includes("pg_advisory_lock")));
 });
@@ -64,9 +64,9 @@ test("migration runner rejects unsafe schema owner identifiers", async () => {
 });
 
 
-test("staff directory permission migration is registered last", () => {
+test("staff account-management permission migration is registered last", () => {
   assert.deepEqual(MIGRATIONS.at(-1), [
-    "027-staff-mfa-enrollment-session",
-    "../../docs/architecture/027-staff-mfa-enrollment-session.sql"
+    "028-staff-account-management-permissions",
+    "../../docs/architecture/028-staff-account-management-permissions.sql"
   ]);
 });
