@@ -70,9 +70,6 @@ BEGIN
   IF EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'elrazi_api') THEN
     GRANT EXECUTE ON FUNCTION public.consume_identity_login_rate_limit(text, bytea, integer, integer) TO elrazi_api;
   END IF;
-  IF EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'elrazi_maintenance') THEN
-    GRANT EXECUTE ON FUNCTION public.cleanup_expired_identity_login_rate_limit_buckets() TO elrazi_maintenance;
-  END IF;
 END;
 $$;
 
