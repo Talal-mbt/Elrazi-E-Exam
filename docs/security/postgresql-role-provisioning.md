@@ -74,4 +74,10 @@ After the full migration sequence has been applied and verified, a university DB
 
 The operation uses a transaction-scoped advisory lock, checks both the immutable bootstrap state and any existing `security.admin` assignment, verifies that the protected role contains the complete permission vocabulary, and writes the staff account, identity account, global role assignment, state record and audit event atomically. Concurrent or repeated executions are rejected.
 
+## Default exam role catalog
+
+Migration 030 seeds nine exam-only role definitions: Question Author, Question Reviewer, Examination Coordinator, Examination Invigilator, Results Reviewer, Results Approver, Identity Reviewer, Student Directory Reader and Audit Reader. These role definitions carry only their mapped permissions and are not assigned to any staff member by migration.
+
+After the security administrator has completed first-login password change and TOTP enrollment, staff accounts can be provisioned from the authenticated Staff & Roles interface. The caller must hold both `staff.manage` and `staff.roles.manage` at the selected college/department scope, and the selected role must be fully within the caller's permission ceiling. The UI reveals the temporary password only in the successful creation response; the administrator must deliver it separately. The recipient remains restricted until password change and mandatory MFA enrollment are complete.
+
 The public API has no first-admin bootstrap endpoint. Do not reset `security_bootstrap_state` to recover access. Loss of all security-administrator access requires a separately approved, audited DBA break-glass recovery procedure; that is not the same operation as initial bootstrap.
