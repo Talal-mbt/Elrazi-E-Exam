@@ -11,7 +11,7 @@ export function createStaffRepository(pool) {
         SELECT st.id AS staff_id, st.display_name, st.email, st.is_active,
           ia.status AS account_status, ia.mfa_enabled,
           COALESCE(jsonb_agg(jsonb_build_object(
-            'roleCode', r.code, 'collegeId', sra.college_id, 'departmentId', sra.department_id,
+            'assignmentId', sra.id, 'roleCode', r.code, 'collegeId', sra.college_id, 'departmentId', sra.department_id,
             'permissions', COALESCE((
               SELECT jsonb_agg(p.code ORDER BY p.code)
               FROM role_permissions rp JOIN permissions p ON p.id = rp.permission_id
