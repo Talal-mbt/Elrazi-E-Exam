@@ -100,7 +100,12 @@ export default function AdminQuestionBank({ courseId }: Props) {
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
   const [failure, setFailure] = useState("");
-  const [possibleDuplicates, setPossibleDuplicates] = useState<Array<{ id: string; course_id: string }>>([]);\n  const [showImport, setShowImport] = useState(false);\n  const [importFilename, setImportFilename] = useState("");\n  const [importDrafts, setImportDrafts] = useState<Draft[]>([]);\n  const [importFailure, setImportFailure] = useState("");\n  const [importBusy, setImportBusy] = useState(false);
+  const [possibleDuplicates, setPossibleDuplicates] = useState<Array<{ id: string; course_id: string }>>([]);
+  const [showImport, setShowImport] = useState(false);
+  const [importFilename, setImportFilename] = useState("");
+  const [importDrafts, setImportDrafts] = useState<Draft[]>([]);
+  const [importFailure, setImportFailure] = useState("");
+  const [importBusy, setImportBusy] = useState(false);
 
   const refresh = useCallback(async () => {
     setLoading(true);
