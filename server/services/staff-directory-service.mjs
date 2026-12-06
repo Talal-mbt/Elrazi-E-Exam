@@ -13,7 +13,7 @@ export function createStaffDirectoryService({ staffRepository }) {
         throw fail("AUTHENTICATION_REQUIRED");
       }
       if (typeof search !== "string" || search.length > 120 ||
-          (status !== null && !["ACTIVE", "INACTIVE", "INVITED", "DISABLED"].includes(status)) ||
+          (status !== null && !["ACTIVE", "INVITED", "LOCKED", "DISABLED"].includes(status)) ||
           !Number.isInteger(limit) || limit < 1 || limit > 100 ||
           !Number.isInteger(offset) || offset < 0 || offset > 100000) {
         throw fail("INVALID_STAFF_DIRECTORY_QUERY");
