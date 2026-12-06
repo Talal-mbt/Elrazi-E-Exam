@@ -201,7 +201,7 @@ export type AuditEvent = {
 };
 export type AdminStaffRoleCatalogEntry = { roleCode: string; name: string; description: string | null; permissions: string[] };
 export type AdminStaffDetail = AdminStaffRecord & {
-  assignments: Array<{ roleCode: string; collegeId: string | null; departmentId: string | null; permissions: string[] }>;
+  assignments: Array<{ assignmentId: string; roleCode: string; collegeId: string | null; departmentId: string | null; permissions: string[] }>;
 };
 export type AdminStaffRecord = {
   staffId: string;
