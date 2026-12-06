@@ -65,7 +65,7 @@ export function generateTotpCode(secret, { timestamp = Date.now(), stepSeconds =
 
 /** Return the matching, not-yet-accepted TOTP time step for replay-safe persistence. */
 export function findTotpStep(secret, code, { timestamp = Date.now(), lastAcceptedStep = null, window = 1, stepSeconds = STEP_SECONDS } = {}) {
-  if (typeof code !== "string" || !/^\\d{6}$/.test(code) ||
+  if (typeof code !== "string" || !/^[0-9]{6}$/.test(code) ||
       !Number.isFinite(timestamp) || !Number.isInteger(window) || window < 0 || window > 2 ||
       !Number.isInteger(stepSeconds) || stepSeconds < 15 || stepSeconds > 120) return null;
   const currentStep = Math.floor(timestamp / 1000 / stepSeconds);
