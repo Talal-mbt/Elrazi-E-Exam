@@ -1,7 +1,8 @@
+import { randomBytes } from "node:crypto";
 import { hasPermission } from "../domain/rbac.mjs";
 const fail = (code) => Object.assign(new Error(code), { code });
 
-export function createStaffDirectoryService({ staffRepository }) {
+export function createStaffDirectoryService({ staffRepository, passwordHasher = null, randomBytesImpl = randomBytes }) {
   if (!staffRepository || typeof staffRepository.listScopedStaff !== "function") {
     throw new TypeError("staffRepository.listScopedStaff is required.");
   }
@@ -71,6 +72,85 @@ export function createStaffDirectoryService({ staffRepository }) {
       };
     },
 
+
+    /**
+     * Provisions a staff identity and its first least-privilege role in one request transaction.
+     * The temporary password is returned once; only its Argon2id hash is persisted.
+     */
+    async createAccount({ principal, displayName, email = null, loginIdentifier, roleCode,
+      collegeId = null, departmentId = null, requestId = null }) {
+      if (!principal?.staffId || principal.type !== "STAFF" || !Array.isArray(principal.assignments)) {
+        throw fail("AUTHENTICATION_REQUIRED");
+      }
+      const name = typeof displayName === "string" ? displayName.trim() : "";
+      const mail = typeof email === "string" ? email.trim() : null;
+      const identifier = typeof loginIdentifier === "string" ? loginIdentifier.trim() : "";
+      if (!name || name.length > 160 ||
+          (mail !== null && (mail.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail))) ||
+          !identifier || identifier.length > 128 || /[\u0000-\u001f\u007f]/.test(identifier) ||
+          typeof roleCode !== "string" || !/^[A-Z][A-Z0-9_]{1,79}$/.test(roleCode) ||
+          (collegeId !== null && !/^[0-9a-f-]{36}$/i.test(collegeId)) ||
+          (departmentId !== null && !/^[0-9a-f-]{36}$/i.test(departmentId)) ||
+          (departmentId !== null && collegeId === null) ||
+          (requestId !== null && (typeof requestId !== "string" || requestId.length > 128))) {
+        throw fail("INVALID_STAFF_ACCOUNT");
+      }
+      if (typeof passwordHasher?.hash !== "function" || typeof randomBytesImpl !== "function" ||
+          typeof staffRepository.createStaffAccount !== "function" ||
+          typeof staffRepository.getRolePermissions !== "function") {
+        throw fail("STAFF_ACCOUNT_CREATE_UNAVAILABLE");
+      }
+      const scope = { collegeId, departmentId };
+      if (!hasPermission({ assignments: principal.assignments, permission: "staff.manage", ...scope }) ||
+          !hasPermission({ assignments: principal.assignments, permission: "staff.roles.manage", ...scope })) {
+        throw fail("FORBIDDEN");
+      }
+      const role = await staffRepository.getRolePermissions(roleCode);
+      if (!role || !Array.isArray(role.permissions) || role.permissions.length === 0) {
+        throw fail("STAFF_ROLE_NOT_FOUND");
+      }
+      const protectedPermissions = new Set(["security.admin", "staff.manage", "staff.roles.manage"]);
+      if (role.permissions.some((permission) => protectedPermissions.has(permission))) {
+        throw fail("PROTECTED_STAFF_ROLE");
+      }
+      if (!role.permissions.every((permission) =>
+        hasPermission({ assignments: principal.assignments, permission, ...scope })
+      )) {
+        throw fail("STAFF_ROLE_NOT_ASSIGNABLE");
+      }
+      const actorPermissions = [...new Set(principal.assignments.flatMap((assignment) =>
+        (Array.isArray(assignment.permissions) ? assignment.permissions : [])
+          .filter((permission) => hasPermission({ assignments: [assignment], permission, ...scope }))
+      ))];
+      const temporaryPassword = randomBytesImpl(24).toString("base64url");
+      const passwordHash = await passwordHasher.hash(temporaryPassword);
+      let created;
+      try {
+        created = await staffRepository.createStaffAccount({
+          actorStaffId: principal.staffId,
+          displayName: name,
+          email: mail || null,
+          loginIdentifier: identifier,
+          passwordHash,
+          roleCode,
+          ...scope,
+          actorPermissions,
+          requestId
+        });
+      } catch (error) {
+        if (error?.code === "23505" && error?.constraint === "uq_identity_accounts_login") {
+          throw fail("STAFF_LOGIN_IDENTIFIER_EXISTS");
+        }
+        throw error;
+      }
+      return {
+        ...created,
+        loginIdentifier: identifier,
+        temporaryPassword,
+        passwordChangeRequired: true,
+        mfaEnrollmentRequired: true
+      };
+    },
 
     async assignRole({ principal, targetStaffId, roleCode, collegeId = null, departmentId = null, requestId = null }) {
       if (!principal?.staffId || principal.type !== "STAFF" || !Array.isArray(principal.assignments)) {
