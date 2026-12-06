@@ -80,8 +80,8 @@ paths:
         Requires a full MFA-authenticated staff principal with global staff.manage permission.
         Disabling atomically revokes every active session. A transaction-scoped advisory lock
         serializes account-state changes, and the operation refuses to disable the last effective
-        global security administrator: an active staff record and identity account with
-        an unrevoked university-wide security.admin role. Temporary login lockout or incomplete
+        global security administrator: an active staff record and a non-disabled identity account with an unrevoked
+        university-wide security.admin role. Locked status, temporary login lockout, or incomplete
         MFA enrollment does not remove an account from this safeguard.
         Re-enable is permitted only from DISABLED, is audited, and does not restore previously
         revoked sessions. The actor cannot disable their own account.
