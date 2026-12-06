@@ -96,3 +96,11 @@ test("limiter rejects missing socket address instead of trusting forwarded heade
     { code: "PRE_AUTH_CLIENT_ADDRESS_UNAVAILABLE" }
   );
 });
+
+
+test("IPv6 socket addresses normalize to a stable 128-bit representation", () => {
+  assert.equal(
+    resolveLoginClientAddress(socket("2001:db8::1")),
+    "ipv6:20010db8000000000000000000000001"
+  );
+});
