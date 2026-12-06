@@ -34,3 +34,20 @@
 .student-record-timeline p{font-size:11px;color:#64748b;margin:5px 0 0}
 .student-record-privacy{margin-top:22px;padding:12px;background:#eef4f9;border-radius:9px;color:#63758a;font-size:10px;line-height:1.55}
 @media(max-width:560px){.student-record-drawer{padding:17px}.student-record-grid{grid-template-columns:1fr}.student-record-identity{align-items:flex-start;flex-direction:column}.student-record-timeline time{float:none;display:block;margin-top:4px}}
+
+.student-record-lifecycle-actions{margin-top:22px;padding:15px;background:#fff;border:1px solid #dce6ef;border-radius:12px}
+.student-record-lifecycle-actions>div:first-child strong{font-size:13px;color:#1c4268}
+.student-record-lifecycle-actions>div:first-child p{font-size:11px;line-height:1.55;color:#718096;margin:5px 0 12px}
+.student-record-action-buttons{display:flex;gap:7px;flex-wrap:wrap}
+.student-record-action-buttons button{border:1px solid #cbd9e6;border-radius:8px;background:#f7fafc;color:#244c71;padding:8px 11px;font-size:11px;font-weight:800;cursor:pointer}
+.student-record-event-form{display:grid;gap:10px;margin-top:14px;padding-top:14px;border-top:1px solid #e8edf2}
+.student-record-event-form h4{font-size:13px;margin:0;color:#24496e}
+.student-record-event-form label{display:grid;gap:5px;font-size:11px;font-weight:750;color:#52677e}
+.student-record-event-form input,.student-record-event-form textarea{width:100%;min-width:0;box-sizing:border-box;border:1px solid #d4e0eb;border-radius:8px;background:#fff;padding:9px 10px;color:#1d3048;font:inherit}
+.student-record-event-form textarea{min-height:76px;resize:vertical}
+.student-record-event-form>div{display:flex;justify-content:flex-end;gap:8px}
+.student-record-event-form>div button{border:1px solid #cbd9e6;border-radius:8px;background:#f4f7fa;color:#294c70;padding:9px 13px;font-size:11px;font-weight:800}
+.student-record-event-form>div button[type="submit"]{background:#164c7a;color:#fff;border-color:#164c7a}
+.student-record-event-form button:disabled{opacity:.5}
+.student-record-event-error{font-size:11px;color:#9b3030;background:#fff4f4;border-radius:8px;padding:9px}
+.student-record-event-success{font-size:11px;color:#176044;background:#eef8f0;border-radius:8px;padding:9px}
