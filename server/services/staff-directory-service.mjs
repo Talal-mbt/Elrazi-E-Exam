@@ -83,11 +83,13 @@ export function createStaffDirectoryService({ staffRepository, passwordHasher = 
         throw fail("AUTHENTICATION_REQUIRED");
       }
       const name = typeof displayName === "string" ? displayName.trim() : "";
+      const emailProvided = email !== null && email !== undefined;
       const mail = typeof email === "string" ? email.trim() : null;
       const identifier = typeof loginIdentifier === "string" ? loginIdentifier.trim() : "";
       if (!name || name.length > 160 ||
+          (emailProvided && typeof email !== "string") ||
           (mail !== null && (mail.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail))) ||
-          !identifier || identifier.length > 128 || /[\u0000-\u001f\u007f]/.test(identifier) ||
+          !identifier || identifier.length > 128 || /[\u0000-\u0020\u007f]/.test(identifier) ||
           typeof roleCode !== "string" || !/^[A-Z][A-Z0-9_]{1,79}$/.test(roleCode) ||
           (collegeId !== null && !/^[0-9a-f-]{36}$/i.test(collegeId)) ||
           (departmentId !== null && !/^[0-9a-f-]{36}$/i.test(departmentId)) ||
