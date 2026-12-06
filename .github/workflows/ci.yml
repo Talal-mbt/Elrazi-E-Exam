@@ -74,3 +74,5 @@ jobs:
         run: npm run test:staff-role-db
       - name: Verify atomic one-time security administrator bootstrap
         run: npm run test:security-admin-bootstrap-db
+      - name: Verify scoped staff account provisioning and credential safety
+        run: npm run test:staff-account-db
