@@ -173,6 +173,18 @@ export function createApiRouteHandler({ authenticationService, attemptService, s
       const execute = async () => {
       let result;
       switch (route.key) {
+        case "auth-mfa-enroll-start":
+          result = await authenticationService.startMfaEnrollment({
+            ...authenticated,
+            requestId: typeof req.headers?.["x-request-id"] === "string" ? req.headers["x-request-id"].slice(0, 128) : null
+          }); break;
+        case "auth-mfa-enroll-verify":
+          result = await authenticationService.verifyMfaEnrollment({
+            ...authenticated,
+            challengeToken: data.challengeToken,
+            code: data.code,
+            requestId: typeof req.headers?.["x-request-id"] === "string" ? req.headers["x-request-id"].slice(0, 128) : null
+          }); break;
         case "profile": result = await studentPortalService.profile({ principal }); break;
         case "examinations": result = await studentPortalService.examinations({ principal }); break;
         case "student-results": result = await resultService.studentResults({ principal }); break;
