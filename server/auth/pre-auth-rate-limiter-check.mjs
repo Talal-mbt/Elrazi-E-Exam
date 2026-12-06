@@ -83,7 +83,7 @@ test("limiter fails closed when KMS fingerprinting or PostgreSQL storage is unav
     pool: { async query() { throw new Error("database unavailable"); } },
     fingerprintProvider: { async fingerprint(value) { return createHmac("sha256", "test").update(value).digest(); } }
   });
-  await assert.rejects(unavailableDb.consume({ identifier: "student-1", request }));
+  await assert.rejects(unavailableDb.consume({ identifier: "student-1", request }), { code: "PRE_AUTH_RATE_LIMIT_UNAVAILABLE" });
 });
 
 test("limiter rejects missing socket address instead of trusting forwarded headers", async () => {
