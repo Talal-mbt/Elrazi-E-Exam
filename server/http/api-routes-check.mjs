@@ -309,3 +309,25 @@ test("identity review queue endpoint delegates scoped pagination to the authoriz
   assert.equal(received.offset, 20);
   assert.deepEqual(JSON.parse(response.body).data.items, []);
 });
+
+
+test("admin student directory endpoint delegates authenticated filters to scoped service", async () => {
+  let received;
+  const handler = createApiRouteHandler({
+    authenticationService: { authenticateAuthorizationHeader: async () => ({ type: "STAFF", staffId: "staff-directory", assignments: [] }) },
+    attemptService: {}, studentPortalService: {}, questionService: {}, examinationService: {}, resultService: {}, identityReviewService: {},
+    studentAdminService: { list: async (input) => { received = input; return { items: [], limit: input.limit, offset: input.offset, hasMore: false }; } }
+  });
+  const req = Object.assign(Readable.from([]), {
+    method: "GET", url: "/v1/admin/students?search=ELZ-10&status=ACTIVE&limit=10&offset=20",
+    headers: { authorization: "Bearer staff" }
+  });
+  const response = res();
+  await handler(req, response);
+  assert.equal(response.status, 200);
+  assert.equal(received.principal.staffId, "staff-directory");
+  assert.equal(received.search, "ELZ-10");
+  assert.equal(received.status, "ACTIVE");
+  assert.equal(received.limit, 10);
+  assert.equal(received.offset, 20);
+});
