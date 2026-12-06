@@ -33,7 +33,7 @@ const statusFor = (code) => ({
   HOST_NOT_ALLOWED: 403,
   MFA_REQUIRED: 403, MFA_ENROLLMENT_REQUIRED: 403, MFA_ENROLLMENT_CHALLENGE_INVALID: 401, MFA_ENROLLMENT_UNAVAILABLE: 503, INVALID_ACCESS_TOKEN: 401,
   ACCOUNT_INACTIVE_OR_UNLINKED: 403,
-  STUDENT_AUTHENTICATION_REQUIRED: 401, FORBIDDEN: 403, STUDENT_ADMIN_UNAVAILABLE: 503, STAFF_DIRECTORY_UNAVAILABLE: 503, AUDIT_LOG_UNAVAILABLE: 503, INVALID_AUDIT_QUERY: 400,
+  STUDENT_AUTHENTICATION_REQUIRED: 401, FORBIDDEN: 403, STUDENT_ADMIN_UNAVAILABLE: 503, STAFF_DIRECTORY_UNAVAILABLE: 503, STAFF_DETAIL_UNAVAILABLE: 503, INVALID_STAFF_ID: 400, STAFF_RECORD_NOT_FOUND: 404, AUDIT_LOG_UNAVAILABLE: 503, INVALID_AUDIT_QUERY: 400,
   COURSE_NOT_FOUND: 404, QUESTION_NOT_FOUND: 404, EXAM_NOT_FOUND: 404,
   COURSE_OFFERING_NOT_FOUND: 404, STUDENT_NOT_FOUND: 404,
   INVALID_JSON: 400, INVALID_PAGINATION: 400, INVALID_STUDENT_DIRECTORY_QUERY: 400, INVALID_STAFF_DIRECTORY_QUERY: 400, PAYLOAD_TOO_LARGE: 413,
@@ -70,6 +70,7 @@ export function createApiRouteHandler({ authenticationService, attemptService, s
       { method: "GET", regex: /^\/v1\/me\/results$/, key: "student-results" },
       { method: "GET", regex: /^\/v1\/admin\/students$/, key: "admin-students" },
       { method: "GET", regex: /^\/v1\/admin\/staff$/, key: "admin-staff-directory" },
+      { method: "GET", regex: /^\/v1\/admin\/staff\/([0-9a-f-]{36})$/i, key: "admin-staff-detail" },
       { method: "GET", regex: /^\/v1\/admin\/audit-events$/, key: "admin-audit-events" },
       { method: "GET", regex: /^\/v1\/admin\/students\/([0-9a-f-]{36})$/i, key: "admin-student-record" },
       { method: "POST", regex: /^\/v1\/admin\/students\/([0-9a-f-]{36})\/lifecycle$/i, key: "admin-student-lifecycle" },
@@ -202,6 +203,9 @@ export function createApiRouteHandler({ authenticationService, attemptService, s
         case "admin-staff-directory":
           if (!staffDirectoryService) throw Object.assign(new Error("STAFF_DIRECTORY_UNAVAILABLE"), { code: "STAFF_DIRECTORY_UNAVAILABLE" });
           result = await staffDirectoryService.list({ principal, search: url.searchParams.get("search") ?? "", status: url.searchParams.get("status") || null, limit: Math.min(100, Math.max(1, Number(url.searchParams.get("limit") ?? 25) || 25)), offset: Math.max(0, Number(url.searchParams.get("offset") ?? 0) || 0) }); break;
+        case "admin-staff-detail":
+          if (!staffDirectoryService) throw Object.assign(new Error("STAFF_DIRECTORY_UNAVAILABLE"), { code: "STAFF_DIRECTORY_UNAVAILABLE" });
+          result = await staffDirectoryService.getDetail({ principal, targetStaffId: route.match[1] }); break;
         case "admin-audit-events":
           if (!auditLogService) throw Object.assign(new Error("AUDIT_LOG_UNAVAILABLE"), { code: "AUDIT_LOG_UNAVAILABLE" });
           result = await auditLogService.list({ principal, eventCode: url.searchParams.get("eventCode") ?? "", outcome: url.searchParams.get("outcome") || null, limit: Math.min(100, Math.max(1, Number(url.searchParams.get("limit") ?? 25) || 25)), offset: Math.max(0, Number(url.searchParams.get("offset") ?? 0) || 0) }); break;
