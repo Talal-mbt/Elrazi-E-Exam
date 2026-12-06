@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { ApiError, authApi } from "../lib/api";
 import { Logo } from "../preview/PreviewPrimitives";
 import "./AuthenticationPages.css";
@@ -43,7 +43,7 @@ export default function StaffMfaEnrollmentPage({
 
   useEffect(() => { void begin(); }, []);
 
-  async function verify(event: React.FormEvent<HTMLFormElement>) {
+  async function verify(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!setup || code.length !== 6) return;
     setBusy(true);
