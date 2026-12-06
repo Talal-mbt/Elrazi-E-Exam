@@ -9,7 +9,7 @@ export function createStaffRepository(pool) {
           !Array.isArray(scopes) || scopes.length === 0) throw new TypeError("Invalid scoped staff detail query.");
       const result = await pool.query(`
         SELECT st.id AS staff_id, st.display_name, st.email, st.is_active,
-          ia.status AS account_status, ia.mfa_enabled,
+          ia.id IS NOT NULL AS has_identity_account, ia.status AS account_status, ia.mfa_enabled,
           COALESCE(jsonb_agg(jsonb_build_object(
             'assignmentId', sra.id, 'roleCode', r.code, 'collegeId', sra.college_id, 'departmentId', sra.department_id,
             'permissions', COALESCE((
@@ -57,14 +57,15 @@ export function createStaffRepository(pool) {
                   AND visible_assignment.college_id = caller_scope.college_id)
             )
         )
-        GROUP BY st.id, ia.status, ia.mfa_enabled
+        GROUP BY st.id, ia.id, ia.status, ia.mfa_enabled
         LIMIT 1
       `, [targetStaffId, JSON.stringify(scopes)]);
       const row = result.rows?.[0];
       if (!row) return null;
       return {
         staffId: row.staff_id, displayName: row.display_name, email: row.email,
-        isActive: row.is_active === true, accountStatus: row.account_status ?? "INVITED",
+        isActive: row.is_active === true, hasIdentityAccount: row.has_identity_account === true,
+        accountStatus: row.account_status ?? "INVITED",
         mfaEnabled: row.mfa_enabled === true, assignments: row.assignments ?? []
       };
     },
