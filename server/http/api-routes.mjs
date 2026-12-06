@@ -70,6 +70,7 @@ export function createApiRouteHandler({ authenticationService, attemptService, s
       { method: "GET", regex: /^\/v1\/me\/results$/, key: "student-results" },
       { method: "GET", regex: /^\/v1\/admin\/students$/, key: "admin-students" },
       { method: "GET", regex: /^\/v1\/admin\/staff$/, key: "admin-staff-directory" },
+      { method: "GET", regex: /^\/v1\/admin\/staff\/roles$/, key: "admin-staff-role-catalog" },
       { method: "GET", regex: /^\/v1\/admin\/staff\/([0-9a-f-]{36})$/i, key: "admin-staff-detail" },
       { method: "GET", regex: /^\/v1\/admin\/audit-events$/, key: "admin-audit-events" },
       { method: "GET", regex: /^\/v1\/admin\/students\/([0-9a-f-]{36})$/i, key: "admin-student-record" },
