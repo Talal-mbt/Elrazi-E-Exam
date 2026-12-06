@@ -180,3 +180,42 @@ test("staff account invitation rejects scoped-only managers, self-invites and un
   await assert.rejects(service.inviteAccount({ principal: global, targetStaffId: "11111111-1111-4111-8111-111111111111", loginIdentifier: "bad\nlogin" }), { code: "INVALID_STAFF_LOGIN_IDENTIFIER" });
   assert.equal(called, false);
 });
+
+
+test("staff account access requires global staff.manage and delegates the action", async () => {
+  let received;
+  const service = createStaffDirectoryService({ staffRepository: {
+    async listScopedStaff() { return { items: [], hasMore: false }; },
+    async updateStaffIdentityAccess(input) {
+      received = input;
+      return { staffId: input.targetStaffId, accountId: "account-2", status: input.action === "DISABLE" ? "DISABLED" : "ACTIVE", sessionsRevoked: input.action === "DISABLE" ? 2 : 0 };
+    }
+  }});
+  const manager = { type: "STAFF", staffId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", assignments: [
+    { isActive: true, collegeId: null, departmentId: null, permissions: ["staff.manage"] }
+  ] };
+  const result = await service.updateAccountAccess({
+    principal: manager, targetStaffId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", action: "DISABLE", requestId: "access-1"
+  });
+  assert.equal(result.status, "DISABLED");
+  assert.deepEqual(received, {
+    actorStaffId: manager.staffId, targetStaffId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+    action: "DISABLE", requestId: "access-1"
+  });
+});
+
+test("staff account access rejects scoped managers, self-disable and invalid actions", async () => {
+  let called = false;
+  const service = createStaffDirectoryService({ staffRepository: {
+    async listScopedStaff() { return { items: [], hasMore: false }; },
+    async updateStaffIdentityAccess() { called = true; }
+  }});
+  const scoped = { type: "STAFF", staffId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", assignments: [
+    { isActive: true, collegeId: "22222222-2222-4222-8222-222222222222", departmentId: null, permissions: ["staff.manage"] }
+  ] };
+  await assert.rejects(service.updateAccountAccess({ principal: scoped, targetStaffId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", action: "DISABLE" }), { code: "FORBIDDEN" });
+  const global = { ...scoped, assignments: [{ isActive: true, collegeId: null, departmentId: null, permissions: ["staff.manage"] }] };
+  await assert.rejects(service.updateAccountAccess({ principal: global, targetStaffId: global.staffId, action: "DISABLE" }), { code: "SELF_STAFF_ACCOUNT_DISABLE_NOT_ALLOWED" });
+  await assert.rejects(service.updateAccountAccess({ principal: global, targetStaffId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", action: "SUSPEND" }), { code: "INVALID_STAFF_ACCOUNT_ACTION" });
+  assert.equal(called, false);
+});
