@@ -59,7 +59,7 @@ test("student detail service requires scoped student.read and strips internal sc
   assert.equal(record.studentNumber, "ELZ-1001");
   assert.equal("collegeId" in record, false);
   await assert.rejects(service.getRecord({ principal: { ...principal, assignments: [] },
-    studentId: "00000000-0000-0000-0000-000000000001" }), { code: "STUDENT_RECORD_NOT_FOUND" });
+    studentId: "00000000-0000-0000-0000-000000000001" }), { code: "FORBIDDEN" });
 });
 
 test("student detail service rejects malformed identifiers and anonymous callers", async () => {
