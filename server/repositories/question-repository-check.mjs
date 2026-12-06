@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createQuestionRepository } from "./question-repository.mjs";
+import { validateQuestionDraft } from "../domain/question-validation.mjs";
 
 test("question bank repository lists only the requested course with bounded pagination", async () => {
   let received;
@@ -77,4 +78,93 @@ test("question retirement records a version and audit event", async () => {
   assert.equal(result.status, "RETIRED");
   assert.ok(calls.some((sql) => sql.includes("'RETIRED'") && sql.includes("question_bank_question_versions")));
   assert.ok(calls.some((sql) => sql.includes("QUESTION_RETIRED")));
+});
+
+test("bulk question import validates rows and commits drafts with provenance atomically", async () => {
+  const calls = [];
+  let insertedQuestions = 0;
+  const client = {
+    async query(sql, params = []) {
+      const text = String(sql);
+      calls.push({ sql: text, params });
+      if (text.includes("SELECT id FROM courses")) return { rows: [{ id: params[0] }] };
+      if (text.includes("SELECT id, content_hash")) return { rows: [] };
+      if (text.includes("INSERT INTO question_import_batches")) return { rows: [{
+        id: "00000000-0000-0000-0000-000000000030", course_id: params[0],
+        source_filename: params[1], total_rows: params[3], imported_rows: params[3]
+      }] };
+      if (text.includes("INSERT INTO question_bank_questions")) {
+        insertedQuestions++;
+        return { rows: [{ id: "00000000-0000-0000-0000-0000000000" + String(insertedQuestions).padStart(2, "0"), status: "DRAFT" }] };
+      }
+      return { rows: [] };
+    },
+    release() {}
+  };
+  const repository = createQuestionRepository({ query: async () => ({ rows: [] }), connect: async () => client });
+  const result = await repository.createBulkDrafts({
+    courseId: "00000000-0000-0000-0000-000000000001",
+    createdBy: "00000000-0000-0000-0000-000000000002",
+    sourceFilename: "questions.csv",
+    drafts: [
+      { ...validDraft, questionText: "First valid clinical question?" },
+      { ...validDraft, questionText: "Second valid clinical question?" }
+    ]
+  });
+  assert.equal(result.totalRows, 2);
+  assert.equal(result.importedRows, 2);
+  assert.equal(insertedQuestions, 2);
+  assert.ok(calls.some(call => call.sql.includes("question_bank_question_versions")));
+  assert.ok(calls.some(call => call.sql.includes("QUESTION_BANK_BULK_IMPORTED")));
+  assert.ok(calls.some(call => call.sql === "COMMIT"));
+});
+
+test("bulk question import rejects duplicates inside the file before opening a transaction", async () => {
+  let connected = false;
+  const repository = createQuestionRepository({
+    query: async () => ({ rows: [] }),
+    connect: async () => { connected = true; throw new Error("must not connect"); }
+  });
+  await assert.rejects(repository.createBulkDrafts({
+    courseId: "00000000-0000-0000-0000-000000000001",
+    createdBy: "00000000-0000-0000-0000-000000000002",
+    sourceFilename: "questions.csv",
+    drafts: [validDraft, validDraft]
+  }), { code: "QUESTION_IMPORT_DUPLICATES" });
+  assert.equal(connected, false);
+});
+
+test("bulk question import rejects invalid rows without exposing question text", async () => {
+  const secret = "PRIVATE-QUESTION-STEM-TEST";
+  const repository = createQuestionRepository({ query: async () => ({ rows: [] }), connect: async () => { throw new Error("must not connect"); } });
+  await assert.rejects(repository.createBulkDrafts({
+    courseId: "00000000-0000-0000-0000-000000000001",
+    createdBy: "00000000-0000-0000-0000-000000000002",
+    sourceFilename: "questions.csv",
+    drafts: [{ ...validDraft, questionText: secret, options: [] }]
+  }), error => error.code === "INVALID_QUESTION_IMPORT" && !JSON.stringify(error.details).includes(secret));
+});
+
+test("bulk question import rolls back when existing question hashes collide", async () => {
+  const calls = [];
+  const uniqueDraft = { ...validDraft, questionText: "A unique question about clinical care?" };
+  const existingHash = Buffer.from(validateQuestionDraft(uniqueDraft).value.contentHash, "hex");
+  const client = {
+    async query(sql) {
+      const text = String(sql); calls.push(text);
+      if (text.includes("SELECT id FROM courses")) return { rows: [{ id: "course" }] };
+      if (text.includes("SELECT id, content_hash")) return { rows: [{ id: "existing-question", content_hash: existingHash }] };
+      return { rows: [] };
+    },
+    release() {}
+  };
+  const repository = createQuestionRepository({ query: async () => ({ rows: [] }), connect: async () => client });
+  await assert.rejects(repository.createBulkDrafts({
+    courseId: "00000000-0000-0000-0000-000000000001",
+    createdBy: "00000000-0000-0000-0000-000000000002",
+    sourceFilename: "questions.csv",
+    drafts: [uniqueDraft]
+  }), { code: "QUESTION_IMPORT_DUPLICATES" });
+  assert.ok(calls.includes("ROLLBACK"));
+  assert.equal(calls.some(sql => sql.includes("INSERT INTO question_bank_questions")), false);
 });

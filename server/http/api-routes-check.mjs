@@ -402,3 +402,30 @@ test("student published results route delegates the verified student principal",
   assert.equal(received.principal.studentId, "student-owned");
   assert.deepEqual(JSON.parse(response.body).data, [{ grade: "A" }]);
 });
+
+test("question bulk import route enforces authenticated service delegation and returns 201", async () => {
+  let received;
+  const handler = createApiRouteHandler({
+    authenticationService: { authenticateAuthorizationHeader: async () => ({
+      type: "STAFF", staffId: "question-author", assignments: []
+    }) },
+    attemptService: {}, studentPortalService: {}, examinationService: {},
+    questionService: {
+      async bulkCreateDrafts(input) { received = input; return { batchId: "batch-1", importedRows: input.drafts.length }; }
+    },
+    resultService: {}, identityReviewService: {}
+  });
+  const courseId = "00000000-0000-0000-0000-000000000001";
+  const payload = { sourceFilename: "questions.csv", drafts: [{ questionText: "Question?", options: [], correctOptionKey: "A" }] };
+  const req = Object.assign(Readable.from([Buffer.from(JSON.stringify(payload))]), {
+    method: "POST", url: "/v1/admin/courses/" + courseId + "/questions/bulk-import",
+    headers: { authorization: "Bearer staff" }
+  });
+  const response = res();
+  await handler(req, response);
+  assert.equal(response.status, 201);
+  assert.equal(received.principal.staffId, "question-author");
+  assert.equal(received.courseId, courseId);
+  assert.equal(received.sourceFilename, "questions.csv");
+  assert.equal(JSON.parse(response.body).data.importedRows, 1);
+});

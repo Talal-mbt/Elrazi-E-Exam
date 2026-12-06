@@ -34,6 +34,17 @@ export function createQuestionService({ questionRepository }) {
       authorize(principal, "question.write", scope);
       return questionRepository.createDraft({ courseId, createdBy: principal.staffId, draft });
     },
+    async bulkCreateDrafts({ principal, courseId, sourceFilename, drafts }) {
+      const scope = await questionRepository.getCourseScope({ courseId });
+      if (!scope) throw Object.assign(new Error("COURSE_NOT_FOUND"), { code: "COURSE_NOT_FOUND" });
+      authorize(principal, "question.import", scope);
+      if (typeof questionRepository.createBulkDrafts !== "function") {
+        throw Object.assign(new Error("QUESTION_IMPORT_NOT_CONFIGURED"), { code: "QUESTION_IMPORT_NOT_CONFIGURED" });
+      }
+      return questionRepository.createBulkDrafts({
+        courseId, createdBy: principal.staffId, sourceFilename, drafts
+      });
+    },
     async updateDraft({ principal, questionId, draft, reason }) {
       if (typeof questionRepository.updateDraft !== "function") throw Object.assign(new Error("QUESTION_EDIT_NOT_CONFIGURED"), { code: "QUESTION_EDIT_NOT_CONFIGURED" });
       const scope = await questionRepository.getQuestionScope({ questionId });
