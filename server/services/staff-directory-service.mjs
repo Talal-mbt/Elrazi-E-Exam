@@ -1,3 +1,4 @@
+import { hasPermission } from "../domain/rbac.mjs";
 const fail = (code) => Object.assign(new Error(code), { code });
 
 export function createStaffDirectoryService({ staffRepository }) {
@@ -68,6 +69,58 @@ export function createStaffDirectoryService({ staffRepository }) {
         offset,
         hasMore: result.hasMore
       };
+    },
+
+
+    async assignRole({ principal, targetStaffId, roleCode, collegeId = null, departmentId = null, requestId = null }) {
+      if (!principal?.staffId || principal.type !== "STAFF" || !Array.isArray(principal.assignments)) {
+        throw fail("AUTHENTICATION_REQUIRED");
+      }
+      if (typeof targetStaffId !== "string" || !/^[0-9a-f-]{36}$/i.test(targetStaffId) ||
+          targetStaffId === principal.staffId) throw fail(targetStaffId === principal.staffId ? "SELF_ROLE_ASSIGNMENT_NOT_ALLOWED" : "INVALID_STAFF_ID");
+      if (typeof roleCode !== "string" || !/^[A-Z][A-Z0-9_]{1,79}$/.test(roleCode)) throw fail("INVALID_STAFF_ROLE");
+      if ((collegeId !== null && !/^[0-9a-f-]{36}$/i.test(collegeId)) ||
+          (departmentId !== null && !/^[0-9a-f-]{36}$/i.test(departmentId)) ||
+          (departmentId !== null && collegeId === null)) throw fail("INVALID_STAFF_SCOPE");
+      if (!hasPermission({ assignments: principal.assignments, permission: "staff.roles.manage", collegeId, departmentId })) {
+        throw fail("FORBIDDEN");
+      }
+      if (typeof staffRepository.getRolePermissions !== "function" ||
+          typeof staffRepository.assignScopedRole !== "function") throw fail("STAFF_ROLE_MANAGEMENT_UNAVAILABLE");
+      const role = await staffRepository.getRolePermissions(roleCode);
+      if (!role || !Array.isArray(role.permissions) || role.permissions.length === 0) throw fail("STAFF_ROLE_NOT_FOUND");
+      const protectedPermissions = new Set(["security.admin", "staff.manage", "staff.roles.manage"]);
+      if (role.permissions.some((permission) => protectedPermissions.has(permission))) throw fail("PROTECTED_STAFF_ROLE");
+      if (!role.permissions.every((permission) => hasPermission({ assignments: principal.assignments, permission, collegeId, departmentId }))) {
+        throw fail("STAFF_ROLE_NOT_ASSIGNABLE");
+      }
+      const actorPermissions = [...new Set(principal.assignments.flatMap((assignment) =>
+        (Array.isArray(assignment.permissions) ? assignment.permissions : [])
+          .filter((permission) => hasPermission({ assignments: [assignment], permission, collegeId, departmentId }))
+      ))];
+      return staffRepository.assignScopedRole({
+        actorStaffId: principal.staffId, targetStaffId, roleCode, collegeId, departmentId,
+        actorPermissions, requestId
+      });
+    },
+
+    async revokeRole({ principal, targetStaffId, assignmentId, requestId = null }) {
+      if (!principal?.staffId || principal.type !== "STAFF" || !Array.isArray(principal.assignments)) throw fail("AUTHENTICATION_REQUIRED");
+      if (typeof targetStaffId !== "string" || !/^[0-9a-f-]{36}$/i.test(targetStaffId) ||
+          typeof assignmentId !== "string" || !/^[0-9a-f-]{36}$/i.test(assignmentId)) throw fail("INVALID_STAFF_ROLE_ASSIGNMENT");
+      if (targetStaffId === principal.staffId) throw fail("SELF_ROLE_ASSIGNMENT_NOT_ALLOWED");
+      if (typeof staffRepository.getScopedRoleAssignment !== "function" ||
+          typeof staffRepository.revokeScopedRole !== "function") throw fail("STAFF_ROLE_MANAGEMENT_UNAVAILABLE");
+      const assignment = await staffRepository.getScopedRoleAssignment({ targetStaffId, assignmentId });
+      if (!assignment) throw fail("STAFF_ROLE_ASSIGNMENT_NOT_FOUND");
+      const scope = { collegeId: assignment.collegeId, departmentId: assignment.departmentId };
+      if (!hasPermission({ assignments: principal.assignments, permission: "staff.roles.manage", ...scope })) throw fail("FORBIDDEN");
+      const protectedPermissions = new Set(["security.admin", "staff.manage", "staff.roles.manage"]);
+      if (assignment.permissions.some((permission) => protectedPermissions.has(permission))) throw fail("PROTECTED_STAFF_ROLE");
+      if (!assignment.permissions.every((permission) => hasPermission({ assignments: principal.assignments, permission, ...scope }))) {
+        throw fail("STAFF_ROLE_NOT_ASSIGNABLE");
+      }
+      return staffRepository.revokeScopedRole({ actorStaffId: principal.staffId, targetStaffId, assignmentId, requestId });
     },
 
     /** Only expose roles whose every permission the actor already holds. */
