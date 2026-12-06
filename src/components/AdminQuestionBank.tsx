@@ -31,6 +31,60 @@ const blankDraft = (): Draft => ({
   sourceReference: ""
 });
 
+function parseCsvRecords(source: string): string[][] {
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let field = "";
+  let quoted = false;
+  for (let index = 0; index < source.length; index++) {
+    const char = source[index];
+    if (quoted) {
+      if (char === '"' && source[index + 1] === '"') { field += '"'; index++; }
+      else if (char === '"') quoted = false;
+      else field += char;
+    } else if (char === '"') {
+      if (field.length) throw new Error("CSV_QUOTE_POSITION_INVALID");
+      quoted = true;
+    } else if (char === ",") {
+      row.push(field); field = "";
+    } else if (char === "\n" || char === "\r") {
+      if (char === "\r" && source[index + 1] === "\n") index++;
+      row.push(field); field = "";
+      if (row.some(value => value.trim() !== "")) rows.push(row);
+      row = [];
+    } else field += char;
+  }
+  if (quoted) throw new Error("CSV_UNCLOSED_QUOTE");
+  row.push(field);
+  if (row.some(value => value.trim() !== "")) rows.push(row);
+  return rows;
+}
+
+function parseQuestionImportCsv(source: string): Draft[] {
+  const rows = parseCsvRecords(source);
+  if (rows.length < 2) throw new Error("CSV_NO_QUESTION_ROWS");
+  const headers = rows[0].map(value => value.trim().toLowerCase().replace(/^\uFEFF/, ""));
+  const required = ["question_text", "option_a", "option_b", "option_c", "option_d", "correct_option_key", "source_reference"];
+  const missing = required.filter(name => !headers.includes(name));
+  if (missing.length) throw new Error("CSV_MISSING_COLUMNS: " + missing.join(", "));
+  const index = new Map(headers.map((name, position) => [name, position]));
+  const drafts = rows.slice(1).map((values, rowIndex) => {
+    if (values.length > headers.length) throw new Error("CSV_EXTRA_COLUMNS_AT_ROW_" + (rowIndex + 2));
+    const value = (name: string) => values[index.get(name) ?? -1]?.trim() ?? "";
+    const options = ["A", "B", "C", "D", "E"].map(key => ({ key, text: value("option_" + key.toLowerCase()) }))
+      .filter((option, position) => position < 4 || option.text.length > 0);
+    return {
+      questionText: value("question_text"),
+      options,
+      correctOptionKey: value("correct_option_key").toUpperCase(),
+      explanation: value("explanation"),
+      sourceReference: value("source_reference")
+    };
+  });
+  if (drafts.length > 500) throw new Error("CSV_ROW_LIMIT_EXCEEDED: maximum 500 questions per import.");
+  return drafts;
+}
+
 type Props = { courseId: string };
 
 export default function AdminQuestionBank({ courseId }: Props) {
@@ -46,7 +100,7 @@ export default function AdminQuestionBank({ courseId }: Props) {
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
   const [failure, setFailure] = useState("");
-  const [possibleDuplicates, setPossibleDuplicates] = useState<Array<{ id: string; course_id: string }>>([]);
+  const [possibleDuplicates, setPossibleDuplicates] = useState<Array<{ id: string; course_id: string }>>([]);\n  const [showImport, setShowImport] = useState(false);\n  const [importFilename, setImportFilename] = useState("");\n  const [importDrafts, setImportDrafts] = useState<Draft[]>([]);\n  const [importFailure, setImportFailure] = useState("");\n  const [importBusy, setImportBusy] = useState(false);
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -116,6 +170,47 @@ export default function AdminQuestionBank({ courseId }: Props) {
       setSaving(false);
     }
   };
+  const readImportFile = async (file?: File) => {
+    setImportFailure("");
+    setImportDrafts([]);
+    setImportFilename("");
+    if (!file) return;
+    if (!file.name.toLowerCase().endsWith(".csv")) {
+      setImportFailure("Please choose a UTF-8 CSV file. Excel workbooks must be exported as CSV first.");
+      return;
+    }
+    try {
+      const parsed = parseQuestionImportCsv(await file.text());
+      setImportFilename(file.name);
+      setImportDrafts(parsed);
+    } catch (cause) {
+      setImportFailure(cause instanceof Error ? cause.message : "QUESTION_CSV_PARSE_FAILED");
+    }
+  };
+
+  const submitImport = async () => {
+    if (!importFilename || importDrafts.length === 0) return;
+    setImportBusy(true);
+    setImportFailure("");
+    setFailure("");
+    setMessage("");
+    try {
+      const result = await adminApi.bulkImportQuestions(courseId, {
+        sourceFilename: importFilename.replace(/[^A-Za-z0-9._-]/g, "_").slice(0, 120),
+        drafts: importDrafts
+      });
+      setMessage(`Imported ${result.importedRows} question drafts in batch ${result.batchId.slice(0, 8).toUpperCase()}. Each draft must pass independent review before exam use.`);
+      setShowImport(false);
+      setImportDrafts([]);
+      setImportFilename("");
+      await refresh();
+    } catch (cause) {
+      setImportFailure(cause instanceof Error ? cause.message : "QUESTION_BULK_IMPORT_FAILED");
+    } finally {
+      setImportBusy(false);
+    }
+  };
+
   const action = async (questionId: string, kind: "submit" | "approve" | "retire") => {
     setFailure("");
     setMessage("");
@@ -131,7 +226,7 @@ export default function AdminQuestionBank({ courseId }: Props) {
   };
 
   return <section className="admin-qbank">
-    <header className="admin-qbank-heading"><div><span>ELRAZI CONTROL CENTER</span><h2>Question Bank</h2><p>Manage sourced questions, independent review, approval and retirement.</p></div><button onClick={beginCreate}>＋ Add question</button></header>
+    <header className="admin-qbank-heading"><div><span>ELRAZI CONTROL CENTER</span><h2>Question Bank</h2><p>Manage sourced questions, independent review, approval and retirement.</p></div><div className="qbank-heading-actions"><button type="button" className="qbank-import-trigger" onClick={() => { setShowImport(true); setImportFailure(""); }}>Import CSV</button><button type="button" onClick={beginCreate}>＋ Add question</button></div></header>
     {message && <div className="qbank-message" role="status">{message}</div>}
     {failure && <div className="qbank-error" role="alert">{failure}</div>}
     {possibleDuplicates.length > 0 && <div className="qbank-warning" role="alert">Possible duplicate content detected. Review these existing records before approving: {possibleDuplicates.map((item) => item.id.slice(0, 8).toUpperCase()).join(", ")}.</div>}
@@ -151,6 +246,16 @@ export default function AdminQuestionBank({ courseId }: Props) {
       </article>)}
     </div>}
     <footer className="qbank-pagination"><button disabled={page === 0} onClick={() => setPage((value) => Math.max(0, value - 1))}>Previous</button><span>Page {page + 1} · {Math.min(total, (page + 1) * 50)} of {total}</span><button disabled={(page + 1) * 50 >= total} onClick={() => setPage((value) => value + 1)}>Next</button></footer>
+    {showImport && <div className="qbank-backdrop"><section className="qbank-editor qbank-import-editor">
+      <div className="qbank-editor-title"><div><span>BULK QUESTION IMPORT</span><h2>Import question bank CSV</h2></div><button type="button" className="close" onClick={() => setShowImport(false)}>×</button></div>
+      <p className="qbank-import-intro">Upload a UTF-8 CSV with one question per row. The server validates every row and commits the entire batch atomically. Duplicate or invalid rows reject the whole batch; no partial import is saved.</p>
+      <div className="qbank-import-columns"><strong>Required columns</strong><code>question_text, option_A, option_B, option_C, option_D, correct_option_key, source_reference</code><strong>Optional columns</strong><code>option_E, explanation</code></div>
+      <a className="qbank-template-link" download="elrazi-question-bank-template.csv" href="data:text/csv;charset=utf-8,question_text%2Coption_A%2Coption_B%2Coption_C%2Coption_D%2Coption_E%2Ccorrect_option_key%2Cexplanation%2Csource_reference%0A">Download CSV template</a>
+      <label className="qbank-file-label">Choose CSV file<input type="file" accept=".csv,text/csv" onChange={event => void readImportFile(event.target.files?.[0])}/></label>
+      {importFilename && <div className="qbank-import-preview"><strong>{importFilename}</strong><span>{importDrafts.length} question rows ready for validation</span><small>All imported questions will be saved as DRAFT. They are not usable in an examination until independently reviewed and approved.</small></div>}
+      {importFailure && <div className="qbank-error" role="alert">{importFailure}</div>}
+      <div className="qbank-editor-actions"><button type="button" className="cancel" onClick={() => setShowImport(false)}>Cancel</button><button type="button" disabled={importBusy || importDrafts.length === 0} onClick={() => void submitImport()}>{importBusy ? "Importing…" : `Validate and import ${importDrafts.length || ""} rows`}</button></div>
+    </section></div>}
     {showEditor && <div className="qbank-backdrop"><form className="qbank-editor" onSubmit={saveDraft}>
       <div className="qbank-editor-title"><div><span>QUESTION AUTHORING</span><h2>{editing ? "Revise draft" : "Create question"}</h2></div><button type="button" className="close" onClick={() => setShowEditor(false)}>×</button></div>
       <label>Question text<textarea required minLength={10} maxLength={12000} value={draft.questionText} onChange={(event) => setDraft((value) => ({ ...value, questionText: event.target.value }))} /></label>
