@@ -38,3 +38,16 @@ test("rejects malformed or unsupported principals", async () => {
   const limiter = createRateLimiter({ query: async () => ({ rows: [] }) });
   await assert.rejects(() => limiter.consume({ principal: { type: "SERVICE" }, routeKey: "attempt-start" }), { code: "RATE_LIMIT_PRINCIPAL_INVALID" });
 });
+
+test("applies the strict account-provisioning quota to the actual authenticated route key", async () => {
+  const limiter = createRateLimiter({ query: async (_sql, params) => ({
+    rows: [{ hit_count: 1, retry_after_seconds: 60 }]
+  }) });
+  const result = await limiter.consume({
+    principal: { type: "STAFF", staffId: "00000000-0000-4000-8000-000000000003" },
+    routeKey: "admin-staff-account-create"
+  });
+  assert.equal(result.allowed, true);
+  assert.equal(result.limit, 8);
+  assert.equal(result.remaining, 7);
+});
