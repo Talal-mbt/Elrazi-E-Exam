@@ -20,7 +20,7 @@ export function createStudentRepository(pool) {
         SELECT s.id AS student_id, s.student_number, s.academic_status,
           s.current_academic_year, co.code AS cohort_code, co.name AS cohort_name,
           p.name_en AS programme_name, d.name_en AS department_name,
-          c.name_en AS college_name
+          c.name_en AS college_name, c.id AS college_id, d.id AS department_id
         FROM students s
         LEFT JOIN cohorts co ON co.id = s.cohort_id
         LEFT JOIN programmes p ON p.id = co.programme_id
