@@ -65,3 +65,40 @@ test("student directory rejects malformed filters and pagination", async () => {
   await assert.rejects(repository.listScopedStudents({ staffId: "staff-1", status: "INVALID" }), /Invalid scoped student directory query/);
   await assert.rejects(repository.listScopedStudents({ staffId: "staff-1", limit: 1000 }), /Invalid scoped student directory query/);
 });
+
+test("student detail query enforces staff scope and returns only academic metadata", async () => {
+  const calls = [];
+  const repository = createStudentRepository({ async query(sql, params) {
+    calls.push({ sql: String(sql), params });
+    if (String(sql).includes("FROM students s")) return { rows: [{
+      student_id: "00000000-0000-0000-0000-000000000001", student_number: "ELZ-1001",
+      academic_status: "ACTIVE", current_academic_year: 3, admitted_on: "2024-09-01",
+      registration_method: "BULK", cohort_code: "MED-2024", cohort_name: "Medicine 2024",
+      programme_name: "Medicine", department_name: "Clinical Sciences", college_name: "Medicine",
+      college_id: "college-1", department_id: "department-1", identity_status: "APPROVED"
+    }] };
+    if (String(sql).includes("FROM course_registrations")) return { rows: [{
+      course_code: "MED301", course_name: "Clinical Medicine", academic_year_level: 3,
+      semester_name: "Semester 1", academic_year: "2026/2027", status: "REGISTERED",
+      registered_at: "2026-10-01T00:00:00Z"
+    }] };
+    return { rows: [{ event_type: "PROMOTED", effective_on: "2026-09-01",
+      previous_year_level: 2, new_year_level: 3, previous_status: "ACTIVE",
+      new_status: "ACTIVE", reason_code: "PASSED", recorded_at: "2026-09-01T00:00:00Z" }] };
+  }});
+  const record = await repository.getScopedStudentRecord({
+    staffId: "staff-1", studentId: "00000000-0000-0000-0000-000000000001"
+  });
+  assert.equal(calls.length, 3);
+  assert.match(calls[0].sql, /perm.code = 'student.read'/);
+  assert.deepEqual(calls[0].params, ["staff-1", "00000000-0000-0000-0000-000000000001"]);
+  assert.equal(record.studentNumber, "ELZ-1001");
+  assert.equal(record.registrations[0].courseCode, "MED301");
+  assert.equal(record.events[0].eventType, "PROMOTED");
+  assert.equal("nationalId" in record, false);
+});
+
+test("student detail repository rejects malformed identifiers without querying", async () => {
+  const repository = createStudentRepository({ async query() { throw new Error("must not query"); } });
+  await assert.rejects(repository.getScopedStudentRecord({ staffId: "staff-1", studentId: "not-a-uuid" }), /Invalid scoped student record identifiers/);
+});
