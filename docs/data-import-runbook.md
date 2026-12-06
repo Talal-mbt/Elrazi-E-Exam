@@ -63,6 +63,22 @@ This is an adapter boundary, not a live KMS integration. A cloud-specific adapte
 Migration `010-import-review-approval` adds explicit `APPROVED` and `REJECTED` states. Approval requires a separate `data.import.approve` permission, a different staff member from the batch creator, a fully validated batch with zero invalid rows, and a transactional row lock plus audit event. Rejection requires a reason and is audited. This is a backend workflow foundation; it is not yet exposed as a production route or connected to an official registry approval process.
 
 
+
+## Question-bank CSV import
+
+The authenticated Control Center now supports a separate question-authoring CSV import for one course at a time:
+
+- Required columns: `question_text, option_A, option_B, option_C, option_D, correct_option_key, source_reference`.
+- Optional columns: `option_E, explanation`.
+- UTF-8 CSV only; export Excel workbooks to CSV before upload.
+- Maximum 500 questions and 4 MB per request.
+- All rows are validated before insertion. The transaction is all-or-nothing: malformed rows or duplicate content reject the batch without partial writes.
+- Duplicate fingerprints are checked both within the file and against the existing question bank.
+- Successful imports create DRAFT questions, immutable version snapshots, a batch provenance record and an audit event. They do not auto-approve questions or make them available in examinations.
+- A separate `question.import` permission is required in the assigned course scope. Imported drafts must still be submitted and independently approved under the existing question review workflow.
+
+This feature imports question text, options, answer keys, explanations and source references only. It does not parse arbitrary .xlsx files, extract questions from PDFs, infer references, or validate the copyright/licensing status of supplied content.
+
 ## 12,000-student demo dataset
 
 See `docs/demo-environment.md` and `docs/academic-catalog-demo.md`. The guarded seed creates exactly 12,000 synthetic students across eight configurable demo programme models, historical progression, course offerings and current registrations. Every generated academic entity is marked `is_demo=true`; programme durations without adequate current confirmation are explicitly provisional. This dataset is for workflow rehearsal only and does not represent an approved university registry export.
