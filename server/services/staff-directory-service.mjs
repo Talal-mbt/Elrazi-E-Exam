@@ -106,9 +106,9 @@ export function createStaffDirectoryService({ staffRepository }) {
 
     async revokeRole({ principal, targetStaffId, assignmentId, requestId = null }) {
       if (!principal?.staffId || principal.type !== "STAFF" || !Array.isArray(principal.assignments)) throw fail("AUTHENTICATION_REQUIRED");
+      if (targetStaffId === principal.staffId) throw fail("SELF_ROLE_ASSIGNMENT_NOT_ALLOWED");
       if (typeof targetStaffId !== "string" || !/^[0-9a-f-]{36}$/i.test(targetStaffId) ||
           typeof assignmentId !== "string" || !/^[0-9a-f-]{36}$/i.test(assignmentId)) throw fail("INVALID_STAFF_ROLE_ASSIGNMENT");
-      if (targetStaffId === principal.staffId) throw fail("SELF_ROLE_ASSIGNMENT_NOT_ALLOWED");
       if (typeof staffRepository.getScopedRoleAssignment !== "function" ||
           typeof staffRepository.revokeScopedRole !== "function") throw fail("STAFF_ROLE_MANAGEMENT_UNAVAILABLE");
       const assignment = await staffRepository.getScopedRoleAssignment({ targetStaffId, assignmentId });
