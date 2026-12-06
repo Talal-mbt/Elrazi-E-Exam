@@ -171,8 +171,8 @@ test("staff account disable refuses to remove the last effective global security
   const repo = createStaffRepository({ async query(sql) {
     statements.push(String(sql));
     if (String(sql).includes("SELECT st.id AS staff_id, ia.id AS account_id")) return { rows: [{
-      account_id: "account-1", account_status: "ACTIVE", mfa_enabled: true,
-      locked_until: null, has_global_security_admin: true
+      account_id: "account-1", account_status: "ACTIVE", mfa_enabled: false,
+      locked_until: "2099-01-01T00:00:00.000Z", has_global_security_admin: true
     }] };
     if (String(sql).includes("active_security_admins")) return { rows: [{ active_security_admins: 1 }] };
     return { rows: [], rowCount: 0 };
@@ -207,4 +207,15 @@ test("staff account re-enable is audited and never restores revoked sessions", a
   assert.match(statements[2], /SET status = 'ACTIVE'/);
   assert.match(statements[3], /STAFF_ACCOUNT_ENABLED/);
   assert.doesNotMatch(statements.join("\n"), /UPDATE identity_sessions/);
+});
+
+
+test("repository independently refuses self-disable before starting a transaction", async () => {
+  let called = false;
+  const repo = createStaffRepository({ async query() { called = true; return { rows: [] }; } });
+  const id = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  await assert.rejects(repo.updateStaffIdentityAccess({
+    actorStaffId: id, targetStaffId: id, action: "DISABLE"
+  }), { code: "SELF_STAFF_ACCOUNT_DISABLE_NOT_ALLOWED" });
+  assert.equal(called, false);
 });
