@@ -20,7 +20,12 @@ async function body(req, limit = 65536) {
 }
 const statusFor = (code) => ({
   STUDENT_RECORD_NOT_FOUND: 404, INVALID_STUDENT_ID: 400, INVALID_STUDENT_LIFECYCLE_EVENT: 422,
-  STUDENT_LIFECYCLE_TRANSITION_INVALID: 409, STUDENT_ADMISSION_REQUIREMENTS_NOT_MET: 409,\n  PROGRAMME_YEAR_LIMIT_REACHED: 409, STUDENT_ACADEMIC_YEAR_MISSING: 409,\n  TRANSFER_COHORT_NOT_AVAILABLE: 409, TRANSFER_REQUIRES_CREDIT_MAPPING: 409,\n  PROGRAMME_COMPLETION_NOT_REACHED: 409, CURRICULUM_NOT_CONFIGURED: 409,\n  CURRICULUM_REQUIREMENTS_INCOMPLETE: 409, COURSE_REGISTRATIONS_OUTSTANDING: 409,\n  STUDENT_LIFECYCLE_NOT_CONFIGURED: 503,
+  STUDENT_LIFECYCLE_TRANSITION_INVALID: 409, STUDENT_ADMISSION_REQUIREMENTS_NOT_MET: 409,
+  PROGRAMME_YEAR_LIMIT_REACHED: 409, STUDENT_ACADEMIC_YEAR_MISSING: 409,
+  TRANSFER_COHORT_NOT_AVAILABLE: 409, TRANSFER_REQUIRES_CREDIT_MAPPING: 409,
+  PROGRAMME_COMPLETION_NOT_REACHED: 409, CURRICULUM_NOT_CONFIGURED: 409,
+  CURRICULUM_REQUIREMENTS_INCOMPLETE: 409, COURSE_REGISTRATIONS_OUTSTANDING: 409,
+  STUDENT_LIFECYCLE_NOT_CONFIGURED: 503,
   EXAM_ATTEMPTS_IN_PROGRESS: 409, EXAM_NOT_CLOSABLE: 409, RESULTS_NOT_READY: 409, RESULTS_EMPTY: 409, INVALID_RESULT_PUBLICATION: 400, BULK_GRADING_UNAVAILABLE: 503, STUDENT_RESULTS_UNAVAILABLE: 503,
   INVALID_QUESTION_IMPORT: 422, QUESTION_IMPORT_DUPLICATES: 409, QUESTION_IMPORT_NOT_CONFIGURED: 503,
   AUTHENTICATION_REQUIRED: 401, INVALID_CREDENTIALS: 401, PASSWORD_POLICY_VIOLATION: 422, PASSWORD_INVALID: 422, PASSWORD_CHANGE_FAILED: 409, PASSWORD_CHANGE_REQUIRED: 403, CSRF_VALIDATION_FAILED: 403, STAFF_MFA_ENROLLMENT_REQUIRED: 403, STAFF_MFA_UNAVAILABLE: 503, MFA_REQUIRED: 401, MFA_INVALID_OR_REPLAYED: 401,
@@ -170,7 +175,8 @@ export function createApiRouteHandler({ authenticationService, attemptService, s
         case "student-results": result = await resultService.studentResults({ principal }); break;
         case "admin-student-lifecycle":
           if (!studentAdminService) throw Object.assign(new Error("STUDENT_ADMIN_UNAVAILABLE"), { code: "STUDENT_ADMIN_UNAVAILABLE" });
-          result = await studentAdminService.recordLifecycleEvent({ principal, studentId: route.match[1], eventType: data.eventType, effectiveOn: data.effectiveOn, reasonCode: data.reasonCode, reason: data.reason, targetCohortId: data.targetCohortId ?? null }); break;\n        case "admin-student-record":
+          result = await studentAdminService.recordLifecycleEvent({ principal, studentId: route.match[1], eventType: data.eventType, effectiveOn: data.effectiveOn, reasonCode: data.reasonCode, reason: data.reason, targetCohortId: data.targetCohortId ?? null }); break;
+        case "admin-student-record":
           if (!studentAdminService) throw Object.assign(new Error("STUDENT_ADMIN_UNAVAILABLE"), { code: "STUDENT_ADMIN_UNAVAILABLE" });
           result = await studentAdminService.getRecord({ principal, studentId: route.match[1] }); break;
         case "admin-students":
