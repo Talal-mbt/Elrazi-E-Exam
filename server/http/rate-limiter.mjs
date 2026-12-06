@@ -11,6 +11,7 @@ const policies = Object.freeze({
   "exam-create": { limit: 10, windowSeconds: 60 },
   "exam-activate": { limit: 10, windowSeconds: 60 },
   "identity-decision": { limit: 30, windowSeconds: 60 },
+  "identity-queue": { limit: 60, windowSeconds: 60 },
   "admin-results": { limit: 60, windowSeconds: 60 },
   "question-list": { limit: 120, windowSeconds: 60 },
   profile: { limit: 60, windowSeconds: 60 },
