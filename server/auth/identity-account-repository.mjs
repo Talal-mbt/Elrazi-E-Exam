@@ -123,7 +123,7 @@ export function createIdentityAccountRepository(pool) {
       return result.rowCount === 1;
     },
 
-    async createMfaEnrollmentChallenge({ accountId, challengeHash, pendingSecretCiphertext, pendingSecretNonce, pendingSecretKeyVersion, expiresAt }) {
+    async createMfaEnrollmentChallenge({ accountId, challengeHash, pendingSecretCiphertext, pendingSecretNonce, pendingSecretKeyVersion, expiresAt, requestId = null }) {
       const client = await pool.connect();
       try {
         await client.query("BEGIN");
@@ -145,9 +145,9 @@ export function createIdentityAccountRepository(pool) {
         if (!result.rows?.[0]) { await client.query("ROLLBACK"); return null; }
         await client.query(`
           INSERT INTO identity_audit_events
-            (actor_account_id, target_account_id, event_code, outcome, metadata)
-          VALUES ($1, $1, 'STAFF_MFA_ENROLLMENT_STARTED', 'SUCCESS', '{}'::jsonb)
-        `, [accountId]);
+            (actor_account_id, target_account_id, event_code, outcome, request_id, metadata)
+          VALUES ($1, $1, 'STAFF_MFA_ENROLLMENT_STARTED', 'SUCCESS', $2, '{}'::jsonb)
+        `, [accountId, requestId]);
         await client.query("COMMIT");
         return { id: result.rows[0].id, expiresAt: result.rows[0].expires_at };
       } catch (error) {
