@@ -37,9 +37,16 @@ function addressBytes(input) {
   if ((halves.length === 1 && missing !== 0) || (halves.length === 2 && missing < 1)) return null;
   const groups = [...left, ...Array(missing).fill("0"), ...right];
   if (groups.length !== 8 || groups.some(group => !/^[0-9a-f]{1,4}$/.test(group))) return null;
+  const numericGroups = groups.map(group => Number.parseInt(group, 16));
+  if (numericGroups.slice(0, 5).every(group => group === 0) && numericGroups[5] === 0xffff) {
+    return Buffer.from([4,
+      numericGroups[6] >> 8, numericGroups[6] & 255,
+      numericGroups[7] >> 8, numericGroups[7] & 255
+    ]);
+  }
   const bytes = Buffer.alloc(17);
   bytes[0] = 6;
-  groups.forEach((group, index) => bytes.writeUInt16BE(Number.parseInt(group, 16), 1 + index * 2));
+  numericGroups.forEach((group, index) => bytes.writeUInt16BE(group, 1 + index * 2));
   return bytes;
 }
 
