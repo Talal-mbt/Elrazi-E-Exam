@@ -261,6 +261,53 @@ paths:
         '200': { description: Submitted; repeating a closed attempt returns a conflict }
         '403': { description: Attempt is not owned by the student }
         '409': { description: Attempt cannot be submitted in its current state }
+  /admin/staff/{staffId}/invite:
+    post:
+      tags: [Administration]
+      summary: Create a first-party identity account for an existing verified staff record
+      description: >
+        Requires an MFA-authenticated staff principal with global staff.manage permission.
+        The operation does not assign a role. It creates an active identity account that
+        requires a password change and staff TOTP enrollment. A cryptographically random
+        temporary password is returned once and must be delivered through a separately
+        verified secure channel. The creation and audit event share the authenticated
+        request transaction.
+      parameters:
+        - name: staffId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [loginIdentifier]
+              properties:
+                loginIdentifier: { type: string, minLength: 1, maxLength: 128 }
+      responses:
+        '201':
+          description: Account created; temporary credential is disclosed once in this response
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [accountId, loginIdentifier, temporaryPassword, passwordChangeRequired, mfaEnrollmentRequired]
+                    properties:
+                      accountId: { type: string, format: uuid }
+                      loginIdentifier: { type: string }
+                      temporaryPassword: { type: string, writeOnly: true }
+                      passwordChangeRequired: { type: boolean, const: true }
+                      mfaEnrollmentRequired: { type: boolean, const: true }
+        '403': { description: Global staff.manage permission and full MFA authentication are required }
+        '404': { description: Existing active staff record not found }
+        '409': { description: Staff account already exists or login identifier is already taken }
+        '429': { description: Rate limit exceeded }
   /admin/attempts/{attemptId}/grade:
     post:
       tags: [Administration, Attempts]
