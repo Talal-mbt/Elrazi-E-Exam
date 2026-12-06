@@ -29,8 +29,8 @@ test("migration runner applies migrations in order and records checksums", async
     loadMigration: async (path) => { loaded.push(path); return "-- " + path + "\nBEGIN;\nCOMMIT;"; }
   });
   assert.deepEqual(result.applied, MIGRATIONS.map(([id]) => id));
-  assert.equal(result.count, 24);
-  assert.equal(fake.applied.size, 24);
+  assert.equal(result.count, 25);
+  assert.equal(fake.applied.size, 25);
   assert.deepEqual(loaded, MIGRATIONS.map(([, path]) => path));
   assert.ok(fake.calls.some(c => c.sql.includes("pg_advisory_lock")));
 });
@@ -64,9 +64,9 @@ test("migration runner rejects unsafe schema owner identifiers", async () => {
 });
 
 
-test("question bulk import migration is registered last", () => {
+test("student lifecycle management permission migration is registered last", () => {
   assert.deepEqual(MIGRATIONS.at(-1), [
-    "024-question-bank-bulk-import",
-    "../../docs/architecture/024-question-bank-bulk-import.sql"
+    "025-student-lifecycle-management-permission",
+    "../../docs/architecture/025-student-lifecycle-management-permission.sql"
   ]);
 });
