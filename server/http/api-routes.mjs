@@ -33,7 +33,7 @@ const statusFor = (code) => ({
   HOST_NOT_ALLOWED: 403,
   MFA_REQUIRED: 403, MFA_ENROLLMENT_REQUIRED: 403, MFA_ENROLLMENT_CHALLENGE_INVALID: 401, MFA_ENROLLMENT_UNAVAILABLE: 503, INVALID_ACCESS_TOKEN: 401,
   ACCOUNT_INACTIVE_OR_UNLINKED: 403,
-  STUDENT_AUTHENTICATION_REQUIRED: 401, FORBIDDEN: 403, STUDENT_ADMIN_UNAVAILABLE: 503, STAFF_DIRECTORY_UNAVAILABLE: 503, STAFF_DETAIL_UNAVAILABLE: 503, STAFF_ROLE_CATALOG_UNAVAILABLE: 503, STAFF_ROLE_MANAGEMENT_UNAVAILABLE: 503, STAFF_ROLE_AUDIT_FAILED: 503, STAFF_ACCOUNT_INVITATION_UNAVAILABLE: 503, STAFF_ACCOUNT_AUDIT_FAILED: 503, STAFF_ACCOUNT_ALREADY_EXISTS_OR_LOGIN_TAKEN: 409, INVALID_STAFF_LOGIN_IDENTIFIER: 400, SELF_STAFF_ACCOUNT_INVITE_NOT_ALLOWED: 409, STAFF_ACCOUNT_NOT_ASSIGNABLE: 409, STAFF_SCOPE_NOT_FOUND: 404, INVALID_STAFF_SCOPE: 400, STAFF_ROLE_NOT_FOUND: 404, STAFF_ROLE_NOT_ASSIGNABLE: 403, STAFF_ROLE_ALREADY_ASSIGNED: 409, STAFF_ROLE_ASSIGNMENT_NOT_FOUND: 404, INVALID_STAFF_ROLE: 400, INVALID_STAFF_ROLE_ASSIGNMENT: 400, SELF_ROLE_ASSIGNMENT_NOT_ALLOWED: 409, PROTECTED_STAFF_ROLE: 403, INVALID_STAFF_ID: 400, STAFF_RECORD_NOT_FOUND: 404, AUDIT_LOG_UNAVAILABLE: 503, INVALID_AUDIT_QUERY: 400,
+  STUDENT_AUTHENTICATION_REQUIRED: 401, FORBIDDEN: 403, STUDENT_ADMIN_UNAVAILABLE: 503, STAFF_DIRECTORY_UNAVAILABLE: 503, STAFF_DETAIL_UNAVAILABLE: 503, STAFF_ROLE_CATALOG_UNAVAILABLE: 503, STAFF_ROLE_MANAGEMENT_UNAVAILABLE: 503, STAFF_ROLE_AUDIT_FAILED: 503, STAFF_ACCOUNT_INVITATION_UNAVAILABLE: 503, STAFF_ACCOUNT_ACCESS_UNAVAILABLE: 503, STAFF_ACCOUNT_AUDIT_FAILED: 503, STAFF_ACCOUNT_ALREADY_EXISTS_OR_LOGIN_TAKEN: 409, STAFF_ACCOUNT_NOT_FOUND: 404, STAFF_ACCOUNT_ALREADY_DISABLED: 409, STAFF_ACCOUNT_NOT_DISABLED: 409, LAST_SECURITY_ADMIN_CANNOT_BE_DISABLED: 409, SELF_STAFF_ACCOUNT_DISABLE_NOT_ALLOWED: 409, INVALID_STAFF_ACCOUNT_ACTION: 400, INVALID_STAFF_LOGIN_IDENTIFIER: 400, SELF_STAFF_ACCOUNT_INVITE_NOT_ALLOWED: 409, STAFF_ACCOUNT_NOT_ASSIGNABLE: 409, STAFF_SCOPE_NOT_FOUND: 404, INVALID_STAFF_SCOPE: 400, STAFF_ROLE_NOT_FOUND: 404, STAFF_ROLE_NOT_ASSIGNABLE: 403, STAFF_ROLE_ALREADY_ASSIGNED: 409, STAFF_ROLE_ASSIGNMENT_NOT_FOUND: 404, INVALID_STAFF_ROLE: 400, INVALID_STAFF_ROLE_ASSIGNMENT: 400, SELF_ROLE_ASSIGNMENT_NOT_ALLOWED: 409, PROTECTED_STAFF_ROLE: 403, INVALID_STAFF_ID: 400, STAFF_RECORD_NOT_FOUND: 404, AUDIT_LOG_UNAVAILABLE: 503, INVALID_AUDIT_QUERY: 400,
   COURSE_NOT_FOUND: 404, QUESTION_NOT_FOUND: 404, EXAM_NOT_FOUND: 404,
   COURSE_OFFERING_NOT_FOUND: 404, STUDENT_NOT_FOUND: 404,
   INVALID_JSON: 400, INVALID_PAGINATION: 400, INVALID_STUDENT_DIRECTORY_QUERY: 400, INVALID_STAFF_DIRECTORY_QUERY: 400, PAYLOAD_TOO_LARGE: 413,
@@ -72,6 +72,7 @@ export function createApiRouteHandler({ authenticationService, attemptService, s
       { method: "GET", regex: /^\/v1\/admin\/staff$/, key: "admin-staff-directory" },
       { method: "GET", regex: /^\/v1\/admin\/staff\/roles$/, key: "admin-staff-role-catalog" },
       { method: "POST", regex: /^\/v1\/admin\/staff\/([0-9a-f-]{36})\/invite$/i, key: "admin-staff-invite" },
+      { method: "POST", regex: /^\/v1\/admin\/staff\/([0-9a-f-]{36})\/access$/i, key: "admin-staff-access" },
       { method: "POST", regex: /^\/v1\/admin\/staff\/([0-9a-f-]{36})\/roles$/i, key: "admin-staff-role-assign" },
       { method: "DELETE", regex: /^\/v1\/admin\/staff\/([0-9a-f-]{36})\/roles\/([0-9a-f-]{36})$/i, key: "admin-staff-role-revoke" },
       { method: "GET", regex: /^\/v1\/admin\/staff\/([0-9a-f-]{36})$/i, key: "admin-staff-detail" },
@@ -158,6 +159,11 @@ export function createApiRouteHandler({ authenticationService, attemptService, s
         ? await authenticationService.authenticateRequest(req)
         : { principal: await authenticationService.authenticateAuthorizationHeader(req.headers?.authorization) };
       const principal = authenticated.principal;
+      if (["admin-staff-invite", "admin-staff-access"].includes(route.key) &&
+          (principal?.type !== "STAFF" || authenticated.authLevel !== "MFA")) {
+        send(res, 403, { error: "MFA_REQUIRED" });
+        return true;
+      }
       if (authenticated.authLevel === "ENROLLMENT" && !["auth-session", "auth-logout", "auth-password", "auth-mfa-enroll-start", "auth-mfa-enroll-verify"].includes(route.key)) {
         send(res, 403, { error: "MFA_ENROLLMENT_REQUIRED" });
         return true;
@@ -208,6 +214,12 @@ export function createApiRouteHandler({ authenticationService, attemptService, s
           if (!staffDirectoryService) throw Object.assign(new Error("STAFF_ACCOUNT_INVITATION_UNAVAILABLE"), { code: "STAFF_ACCOUNT_INVITATION_UNAVAILABLE" });
           result = await staffDirectoryService.inviteAccount({
             principal, targetStaffId: route.match[1], loginIdentifier: data.loginIdentifier,
+            requestId: typeof req.headers?.["x-request-id"] === "string" ? req.headers["x-request-id"].slice(0, 128) : null
+          }); break;
+        case "admin-staff-access":
+          if (!staffDirectoryService) throw Object.assign(new Error("STAFF_ACCOUNT_ACCESS_UNAVAILABLE"), { code: "STAFF_ACCOUNT_ACCESS_UNAVAILABLE" });
+          result = await staffDirectoryService.updateAccountAccess({
+            principal, targetStaffId: route.match[1], action: data.action,
             requestId: typeof req.headers?.["x-request-id"] === "string" ? req.headers["x-request-id"].slice(0, 128) : null
           }); break;
         case "admin-staff-role-assign":
