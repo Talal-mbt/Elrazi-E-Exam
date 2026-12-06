@@ -326,7 +326,7 @@ export function createStaffRepository(pool) {
         INSERT INTO identity_audit_events
           (actor_account_id, target_account_id, event_code, outcome, request_id, metadata)
         SELECT actor.id, target.id, 'STAFF_IDENTITY_INVITED', 'SUCCESS', $3,
-          jsonb_build_object('loginIdentifierNormalized', lower(btrim($4)), 'passwordChangeRequired', true, 'mfaEnrollmentRequired', true)
+          jsonb_build_object('passwordChangeRequired', true, 'mfaEnrollmentRequired', true)
         FROM identity_accounts actor
         JOIN identity_accounts target ON target.id = $2
         WHERE actor.account_type = 'STAFF' AND actor.staff_id = $1 AND actor.status = 'ACTIVE'
