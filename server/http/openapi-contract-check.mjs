@@ -43,6 +43,6 @@ test("staff account provisioning is documented with scope and one-time credentia
   assert.match(contract, /same scope/i);
   assert.match(contract, /temporaryPassword/);
   assert.match(contract, /x-one-time-secret: true/);
-  assert.match(contract, /must change its password and complete mandatory TOTP MFA/i);
+  assert.match(contract, /must change its\s+password and complete mandatory TOTP MFA/i);
   assert.match(contract, /does not send email/i);
 });
