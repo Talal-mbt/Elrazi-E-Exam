@@ -195,7 +195,22 @@ export type AdminStudentDetail = AdminStudentRecord & {
 
 export type IdentityReviewCase = { caseId: string; studentNumber: string | null; status: "PENDING" | "IN_REVIEW" | "NEEDS_RESUBMISSION"; submittedAt: string };
 
+export type AdminStaffRecord = {
+  staffId: string;
+  displayName: string | null;
+  email: string | null;
+  isActive: boolean;
+  accountStatus: "ACTIVE" | "INVITED" | "LOCKED" | "DISABLED";
+  mfaEnabled: boolean;
+  roles: string[];
+};
 export const adminApi = {
+  listStaff: (input: { search?: string; status?: string; offset?: number } = {}) => {
+    const params = new URLSearchParams({ limit: "25", offset: String(Math.max(0, input.offset ?? 0)) });
+    if (input.search?.trim()) params.set("search", input.search.trim());
+    if (input.status) params.set("status", input.status);
+    return request<{ items: AdminStaffRecord[]; limit: number; offset: number; hasMore: boolean }>(`/v1/admin/staff?${params.toString()}`);
+  },
   getStudent: (studentId: string) => request<AdminStudentDetail>(`/v1/admin/students/${encodeURIComponent(studentId)}`),
   recordStudentLifecycle: (studentId: string, event: { eventType: string; effectiveOn: string; reasonCode: string; reason: string; targetCohortId?: string }) =>
     request<{ id: string; event_type: string; academicStatus: string; academicYearLevel: number | null }>(
