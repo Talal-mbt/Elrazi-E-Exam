@@ -57,7 +57,7 @@ test("staff role assignment locks an active linked account, validates scope, ass
   });
   assert.equal(result.assignmentId, "assignment-1");
   assert.match(queries[0].sql, /FOR UPDATE OF st, ia/);
-  assert.match(queries[3].sql, /FOR SHARE/);
+  assert.match(queries[3].sql, /FOR UPDATE OF r/);
   assert.match(queries[5].sql, /INSERT INTO staff_role_assignments/);
   assert.match(queries[6].sql, /STAFF_ROLE_ASSIGNED/);
   assert.equal(queries[6].values[0], "manager-1");
@@ -85,10 +85,10 @@ test("staff role revocation is transactional, audited and denies protected role 
   }});
   const result = await repo.revokeScopedRole({
     actorStaffId: "manager-1", targetStaffId: "11111111-1111-4111-8111-111111111111",
-    assignmentId: "44444444-4444-4444-8444-444444444444", requestId: "req-2"
+    assignmentId: "44444444-4444-4444-8444-444444444444", actorPermissions: ["exam.read"], requestId: "req-2"
   });
   assert.equal(result.revoked, true);
-  assert.match(statements[0], /FOR UPDATE OF st, ia, sra/);
+  assert.match(statements[0], /FOR UPDATE OF st, ia, sra, r/);
   assert.match(statements[1], /SET revoked_at = now\(\)/);
   assert.match(statements[2], /STAFF_ROLE_REVOKED/);
 });
