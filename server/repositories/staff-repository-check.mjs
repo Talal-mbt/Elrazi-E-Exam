@@ -136,3 +136,75 @@ test("staff identity invitation fails closed for an inactive record and duplicat
     loginIdentifier: "staff@example.test", passwordHash: "$argon2id$hash"
   }), { code: "STAFF_ACCOUNT_ALREADY_EXISTS_OR_LOGIN_TAKEN" });
 });
+
+
+test("staff account disable serializes the last-admin check, revokes sessions and audits", async () => {
+  const statements = [];
+  const repo = createStaffRepository({ async query(sql, values) {
+    statements.push({ sql: String(sql), values });
+    if (String(sql).includes("SELECT st.id AS staff_id, ia.id AS account_id")) return { rows: [{
+      staff_id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", account_id: "account-2",
+      account_status: "ACTIVE", mfa_enabled: true, locked_until: null, has_global_security_admin: true
+    }] };
+    if (String(sql).includes("active_security_admins")) return { rows: [{ active_security_admins: 2 }] };
+    if (String(sql).includes("UPDATE identity_accounts")) return { rowCount: 1, rows: [{ id: "account-2" }] };
+    if (String(sql).includes("UPDATE identity_sessions")) return { rowCount: 2, rows: [{ id: "s1" }, { id: "s2" }] };
+    if (String(sql).includes("INSERT INTO identity_audit_events")) return { rowCount: 1, rows: [] };
+    return { rows: [], rowCount: 0 };
+  }});
+  const result = await repo.updateStaffIdentityAccess({
+    actorStaffId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    targetStaffId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", action: "DISABLE", requestId: "access-1"
+  });
+  assert.equal(result.status, "DISABLED");
+  assert.equal(result.sessionsRevoked, 2);
+  assert.match(statements[0].sql, /pg_advisory_xact_lock/);
+  assert.match(statements[1].sql, /FOR UPDATE OF st, ia/);
+  assert.match(statements[2].sql, /count\(DISTINCT ia\.id\)/);
+  assert.match(statements[3].sql, /SET status = 'DISABLED'/);
+  assert.match(statements[4].sql, /revoke_reason = 'STAFF_ACCOUNT_DISABLED'/);
+  assert.match(statements[5].sql, /STAFF_ACCOUNT_DISABLED/);
+});
+
+test("staff account disable refuses to remove the last effective global security administrator", async () => {
+  const statements = [];
+  const repo = createStaffRepository({ async query(sql) {
+    statements.push(String(sql));
+    if (String(sql).includes("SELECT st.id AS staff_id, ia.id AS account_id")) return { rows: [{
+      account_id: "account-1", account_status: "ACTIVE", mfa_enabled: true,
+      locked_until: null, has_global_security_admin: true
+    }] };
+    if (String(sql).includes("active_security_admins")) return { rows: [{ active_security_admins: 1 }] };
+    return { rows: [], rowCount: 0 };
+  }});
+  await assert.rejects(repo.updateStaffIdentityAccess({
+    actorStaffId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    targetStaffId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", action: "DISABLE"
+  }), { code: "LAST_SECURITY_ADMIN_CANNOT_BE_DISABLED" });
+  assert.equal(statements.length, 3);
+  assert.doesNotMatch(statements.join("\n"), /UPDATE identity_accounts|UPDATE identity_sessions|INSERT INTO identity_audit_events/);
+});
+
+test("staff account re-enable is audited and never restores revoked sessions", async () => {
+  const statements = [];
+  const repo = createStaffRepository({ async query(sql) {
+    statements.push(String(sql));
+    if (String(sql).includes("SELECT st.id AS staff_id, ia.id AS account_id")) return { rows: [{
+      account_id: "account-2", account_status: "DISABLED", mfa_enabled: true,
+      locked_until: null, has_global_security_admin: false
+    }] };
+    if (String(sql).includes("UPDATE identity_accounts")) return { rowCount: 1, rows: [{ id: "account-2" }] };
+    if (String(sql).includes("INSERT INTO identity_audit_events")) return { rowCount: 1, rows: [] };
+    return { rows: [], rowCount: 0 };
+  }});
+  const result = await repo.updateStaffIdentityAccess({
+    actorStaffId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    targetStaffId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", action: "ENABLE", requestId: "access-2"
+  });
+  assert.equal(result.status, "ACTIVE");
+  assert.equal(result.sessionsRevoked, 0);
+  assert.match(statements[0], /pg_advisory_xact_lock/);
+  assert.match(statements[2], /SET status = 'ACTIVE'/);
+  assert.match(statements[3], /STAFF_ACCOUNT_ENABLED/);
+  assert.doesNotMatch(statements.join("\n"), /UPDATE identity_sessions/);
+});
