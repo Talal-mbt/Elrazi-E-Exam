@@ -86,6 +86,7 @@ export default function AdminStudentDirectoryPanel() {
         </tbody>
       </table>
     </div>
-    {selectedStudentId && <AdminStudentRecordDrawer studentId={selectedStudentId} onClose={() => setSelectedStudentId(null)} />}\n    <footer className="student-directory-pagination"><span>Page {page + 1} · {items.length} records shown</span><div><button type="button" onClick={() => void load(Math.max(0, page - 1))} disabled={loading || page === 0}>Previous</button><button type="button" onClick={() => void load(page + 1)} disabled={loading || !hasMore}>Next</button></div></footer>
+    {selectedStudentId && <AdminStudentRecordDrawer studentId={selectedStudentId} onClose={() => setSelectedStudentId(null)} />}
+    <footer className="student-directory-pagination"><span>Page {page + 1} · {items.length} records shown</span><div><button type="button" onClick={() => void load(Math.max(0, page - 1))} disabled={loading || page === 0}>Previous</button><button type="button" onClick={() => void load(page + 1)} disabled={loading || !hasMore}>Next</button></div></footer>
   </section>;
 }
