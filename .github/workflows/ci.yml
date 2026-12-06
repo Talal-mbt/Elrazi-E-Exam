@@ -70,3 +70,5 @@ jobs:
         run: npm run test:demo-db
       - name: Verify actor-scoped PostgreSQL RLS
         run: npm run test:rls-db
+      - name: Verify scoped staff role lifecycle and audit transactions
+        run: npm run test:staff-role-db
